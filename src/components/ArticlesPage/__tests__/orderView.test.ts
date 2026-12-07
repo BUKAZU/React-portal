@@ -70,7 +70,9 @@ function create(
   const submit = () => $<HTMLButtonElement>('[type=submit]');
   const send = () => $('form').dispatchEvent(new Event('submit'));
   const chip = (value: string) =>
-    $<HTMLButtonElement>(`[data-value="${value}"]`);
+    Array.from(view.querySelectorAll<HTMLButtonElement>('.bu-chip')).find(
+      (node) => node.dataset.value === value || node.textContent === value
+    )!;
   return { view, $, submit, send, chip, onBack, onPlaced };
 }
 
@@ -161,6 +163,47 @@ describe('article order view', () => {
     await flush();
     expect(summary.textContent).toMatch(/Return: .+, 12:00/);
   });
+
+  it('locks the form while the order is being placed', async () => {
+    const pending = deferred<never>();
+    create_.mockReturnValue(pending.promise);
+    const { $, send, submit, chip } = create();
+    await flush();
+    change($('[name=email]'), 'a@b.test');
+    send();
+
+    expect($<HTMLInputElement>('[name=email]').disabled).toBe(true);
+    expect(chip('60').disabled).toBe(true);
+    expect(create_.mock.calls[0][1].email).toBe('a@b.test');
+
+    pending.reject(new Error('x'));
+    await flush();
+    expect($<HTMLInputElement>('[name=email]').disabled).toBe(false);
+    expect(submit().disabled).toBe(false);
+  });
+
+  it.each(['order', 'payment', 'failure'])(
+    'does nothing once the guest left during the %s',
+    async (stage) => {
+      const pending = deferred<unknown>();
+      if (stage === 'payment') pay.mockReturnValue(pending.promise);
+      else create_.mockReturnValue(pending.promise);
+      let active = true;
+      const { send, onPlaced } = create({}, () => active);
+      await flush();
+      send();
+      await flush();
+
+      active = false;
+      if (stage === 'failure') pending.reject(new Error('x'));
+      else if (stage === 'payment') pending.resolve('https://pay.test');
+      else pending.resolve(order({ access_token: 'tok' }));
+      await flush();
+
+      expect(redirectTo).not.toHaveBeenCalled();
+      expect(onPlaced).not.toHaveBeenCalled();
+    }
+  );
 
   it('reloads when date, duration, time or quantity change', async () => {
     const { chip, $, view } = create();

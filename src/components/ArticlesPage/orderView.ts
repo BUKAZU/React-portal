@@ -93,6 +93,8 @@ export function createOrderView({
     ? choice.minutes
     : durations[0];
   let time: string | null = choice.time;
+  /** The chosen start instant; `time` alone is ambiguous in a repeated hour. */
+  let start: string | null = null;
   let quantity = Math.min(choice.quantity, maxQuantity);
   let windows: TimeWindow[] = [];
   let quote: ArticleQuote | null = null;
@@ -130,9 +132,11 @@ export function createOrderView({
   );
 
   function selectedWindow(): TimeWindow | undefined {
-    return timed && time
-      ? buildWindow(date, time, minutes, article.time_zone)
-      : undefined;
+    if (!start) return undefined;
+    return {
+      starts_at: start,
+      ends_at: new Date(Date.parse(start) + minutes * 60_000).toISOString()
+    };
   }
 
   function render(): void {
@@ -140,6 +144,7 @@ export function createOrderView({
     dayChips.replaceChildren(
       ...chips(days, date, dateLabel, (value) => {
         date = value;
+        start = null;
         void reload();
       })
     );
@@ -149,24 +154,30 @@ export function createOrderView({
         void reload();
       })
     );
-    const times = startOptions(
+    const slots = startOptions(
       windows,
       article.start_step_minutes,
       minutes,
       article.time_zone
     );
     timeChips.replaceChildren(
-      ...(times.length
-        ? chips(times, time, String, (value) => {
-            time = value;
-            void reload();
-          })
+      ...(slots.length
+        ? chips(
+            slots.map((slot) => slot.at),
+            start,
+            (at) => slots.find((slot) => slot.at === at)!.time,
+            (at) => {
+              start = at;
+              time = slots.find((slot) => slot.at === at)!.time;
+              void reload();
+            }
+          )
         : [el('span', {}, t('no_times_available'))])
     );
     quantityValue.textContent = String(quantity);
     when.textContent = [
       `${quantity} × ${article.name}`,
-      timed && time
+      timed && start
         ? `${dateLabel(date)}, ${time}, ${durationLabel(minutes)}`
         : ''
     ]
@@ -195,6 +206,10 @@ export function createOrderView({
             amount: money(amount, article.currency)
           })
         : '';
+    // Nothing may change while an order is being placed.
+    Array.from(form.elements).forEach((control) =>
+      control.toggleAttribute('disabled', submitting)
+    );
     submit.disabled = submitting || !(priced && quote!.available);
     barSubmit.disabled = submit.disabled;
   }
@@ -217,15 +232,20 @@ export function createOrderView({
         );
         if (mine !== run || !isActive()) return;
         windows = free;
-        const times = startOptions(
+        const slots = startOptions(
           windows,
           article.start_step_minutes,
           minutes,
           article.time_zone
         );
-        if (!time || !times.includes(time)) time = times[0] ?? null;
+        const slot =
+          slots.find((option) => option.at === start) ??
+          slots.find((option) => option.time === time) ??
+          slots[0];
+        start = slot?.at ?? null;
+        time = slot?.time ?? time;
         render();
-        if (!time) return;
+        if (!start) return;
       }
       const answer = await fetchQuote(
         config,
@@ -248,6 +268,7 @@ export function createOrderView({
   dateInput.addEventListener('change', () => {
     if (!isBookable(dateInput.value)) return;
     date = dateInput.value;
+    start = null;
     void reload();
   });
 
@@ -388,26 +409,30 @@ export function createOrderView({
   }
 
   async function placeOrder(): Promise<void> {
+    // Read before the fields are disabled: FormData skips disabled controls.
+    const request = payload();
     submitting = true;
     message.textContent = t('loading');
     render();
     /** Set once the order exists. */
     let token: string | undefined;
     try {
-      const order = await createOrder(config, payload());
+      const order = await createOrder(config, request);
+      // The guest left: do not pull them back to this order.
+      if (!isActive()) return;
       token = order.access_token!;
       if (Number(order.balance_due) <= 0) {
         onPlaced(token);
         return;
       }
-      redirectTo(
-        await startPayment(
-          config,
-          token,
-          withOrderToken(window.location.href, token)
-        )
+      const checkout = await startPayment(
+        config,
+        token,
+        withOrderToken(window.location.href, token)
       );
+      if (isActive()) redirectTo(checkout);
     } catch (error) {
+      if (!isActive()) return;
       // The order exists; the status view offers to pay it again.
       if (token) {
         onPlaced(token);

@@ -107,8 +107,11 @@ export function createStatusView({
     pay.addEventListener('click', () => {
       pay.disabled = true;
       startPayment(config, token, withOrderToken(window.location.href, token))
-        .then(redirectTo)
+        .then((checkout) => {
+          if (isActive()) redirectTo(checkout);
+        })
         .catch((error: unknown) => {
+          if (!isActive()) return;
           pay.disabled = false;
           message.textContent = errorMessage(error);
         });

@@ -260,5 +260,6 @@
   "order_cancelled_title": "Deze bestelling is geannuleerd",
   "order_cancelled_text": "Je hoeft niets meer te doen.",
   "show_photo": "Toon foto {number}",
-  "return_at": "Terugbrengen: {time}"
+  "return_at": "Terugbrengen: {time}",
+  "article_other_duration": "Andere duur"
 }

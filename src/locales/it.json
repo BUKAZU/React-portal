@@ -250,5 +250,6 @@
   "order_cancelled_title": "Questo ordine è annullato",
   "order_cancelled_text": "Non devi fare altro.",
   "show_photo": "Mostra foto {number}",
-  "return_at": "Riconsegna: {time}"
+  "return_at": "Riconsegna: {time}",
+  "article_other_duration": "Altre durate"
 }

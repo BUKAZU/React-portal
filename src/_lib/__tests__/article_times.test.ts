@@ -64,12 +64,25 @@ describe('article times', () => {
         ends_at: '2026-07-10T11:00:00+02:00'
       }
     ];
-    expect(startOptions(windows, 30, 60, zone)).toEqual([
+    expect(startOptions(windows, 30, 60, zone).map((s) => s.time)).toEqual([
       '09:00',
       '09:30',
       '10:00'
     ]);
     expect(startOptions(windows, 30, 180, zone)).toEqual([]);
+  });
+
+  it('keeps both instants of a repeated hour apart', () => {
+    const slots = startOptions(
+      [{ starts_at: '2026-10-25T00:00:00Z', ends_at: '2026-10-25T02:00:00Z' }],
+      60,
+      60,
+      zone
+    );
+    expect(slots).toEqual([
+      { at: '2026-10-25T00:00:00.000Z', time: '02:00' },
+      { at: '2026-10-25T01:00:00.000Z', time: '02:00' }
+    ]);
   });
 
   it('adds days across a month boundary', () => {

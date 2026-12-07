@@ -1,5 +1,5 @@
 /* Articles: search, order and order status. */
-#bukazu-app .bu-articles {
+:is(#bukazu-app, .bu-portal) .bu-articles {
   --bu-line: rgba(69, 74, 83, 0.2);
   color: rgba(26, 25, 25, 1);
 
@@ -308,9 +308,6 @@
       color: #fff;
       font-weight: bold;
     }
-    .bu-article-results {
-      padding-bottom: 96px;
-    }
     .bu-article-summary > .bu-article-order {
       display: none;
     }
@@ -338,6 +335,10 @@
     .bu-article-results,
     .bu-article-detail {
       padding: 16px;
+    }
+    /* Room for the floating filters button below the last result. */
+    .bu-article-results {
+      padding-bottom: 96px;
     }
   }
 }

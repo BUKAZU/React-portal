@@ -130,6 +130,47 @@ describe('article search view', () => {
     expect(view.querySelectorAll('.bu-pill')).toHaveLength(2);
   });
 
+  it('opens an article whose durations the search does not offer', async () => {
+    list.mockResolvedValue([article({ max_duration_minutes: 60 })]);
+    price.mockResolvedValue(quote({ available: false }));
+    const { $, onOrder } = create();
+    await flush();
+    expect($('.bu-article-badge').textContent).toBe('Other durations');
+    $<HTMLButtonElement>('.bu-article-order').click();
+    expect(onOrder).toHaveBeenCalled();
+  });
+
+  it('keeps keyboard focus in the open filter sheet', () => {
+    const { view, $ } = create();
+    document.body.append(view);
+    const fab = $<HTMLButtonElement>('.bu-article-fab');
+    const date = $<HTMLInputElement>('[name=date]');
+    const apply = $<HTMLButtonElement>('.bu-article-apply');
+    const tab = (shiftKey = false) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey,
+        bubbles: true,
+        cancelable: true
+      });
+      document.activeElement!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    date.focus();
+    expect(tab(true)).toBe(false); // closed: the page tabs as usual
+    fab.click();
+    expect(document.activeElement).toBe(date);
+    expect(tab()).toBe(false);
+    expect(tab(true)).toBe(true);
+    expect(document.activeElement).toBe(apply);
+    expect(tab()).toBe(true);
+    expect(document.activeElement).toBe(date);
+    apply.click();
+    expect(document.activeElement).toBe(fab);
+    view.remove();
+  });
+
   it('searches again when the period or quantity changes', async () => {
     const { $, onChoice } = create();
     await flush();

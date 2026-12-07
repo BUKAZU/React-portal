@@ -5,7 +5,11 @@ import {
   type Article,
   type ArticleQuote
 } from '../../_lib/articles';
-import { addDays, buildWindow } from '../../_lib/article_times';
+import {
+  addDays,
+  buildWindow,
+  durationOptions
+} from '../../_lib/article_times';
 import { el } from '../../_lib/dom';
 import {
   dateLabel,
@@ -47,13 +51,22 @@ const isOrderable = ({ quote }: Result): boolean =>
 
 function card(
   result: Result,
+  minutes: number,
   onOrder: (article: Article) => void
 ): HTMLElement {
   const { article, quote } = result;
   const orderable = isOrderable(result);
+  // The search cannot ask for this article's durations; the order page can.
+  const otherDuration =
+    !orderable &&
+    isStandalone(article) &&
+    article.article_type !== 'sellable' &&
+    !durationOptions(article).includes(minutes);
+  const openable = orderable || otherDuration;
   const deposit = Number(article.deposit_amount);
   let badge = t('article_unavailable');
   if (!isStandalone(article)) badge = t('article_stay_only');
+  else if (otherDuration) badge = t('article_other_duration');
   else if (orderable) {
     badge =
       quote!.remaining === null
@@ -63,8 +76,8 @@ function card(
 
   const button = el(
     'button',
-    { type: 'button', class: 'bu-article-order', disabled: !orderable },
-    orderable
+    { type: 'button', class: 'bu-article-order', disabled: !openable },
+    openable
       ? t('order')
       : isStandalone(article)
         ? t('article_unavailable')
@@ -206,9 +219,12 @@ export function createSearchView({
 
   /** Opens or closes the phone bottom sheet. */
   function setSheet(open: boolean): void {
+    const wasOpen = filters.classList.contains('bu-open');
     filters.classList.toggle('bu-open', open);
     backdrop.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
+    if (open) filters.querySelector<HTMLElement>('input, select')!.focus();
+    else if (wasOpen) toggle.focus();
   }
   toggle.addEventListener('click', () => setSheet(true));
   [backdrop, apply].forEach((node) =>
@@ -216,6 +232,15 @@ export function createSearchView({
   );
   filters.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setSheet(false);
+    if (event.key !== 'Tab' || !filters.classList.contains('bu-open')) return;
+    // Keep keyboard focus inside the open sheet.
+    const controls = Array.from(
+      filters.querySelectorAll<HTMLElement>('button, input, select')
+    );
+    const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? controls[controls.length - 1] : controls[0]).focus();
   });
 
   function pill(label: string, remove: () => void): HTMLElement {
@@ -265,7 +290,9 @@ export function createSearchView({
       list.replaceChildren(el('p', {}, t('no_articles_found')));
       return;
     }
-    list.replaceChildren(...matching.map((result) => card(result, onOrder)));
+    list.replaceChildren(
+      ...matching.map((result) => card(result, current.minutes, onOrder))
+    );
   }
 
   async function quote(article: Article): Promise<Result> {

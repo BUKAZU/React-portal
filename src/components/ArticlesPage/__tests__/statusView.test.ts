@@ -14,6 +14,7 @@ import {
 import {
   article,
   config,
+  deferred,
   flush,
   order
 } from '../../../__mocks__/articleFixtures';
@@ -129,6 +130,24 @@ describe('order status view', () => {
     await flush();
     expect(redirectTo).toHaveBeenCalledWith('https://pay.test');
   });
+
+  it.each(['resolve', 'reject'] as const)(
+    'does not act on a payment that would %s after leaving',
+    async (outcome) => {
+      read.mockResolvedValue(pending);
+      const answer = deferred<string>();
+      pay.mockReturnValue(answer.promise);
+      let active = true;
+      const { view, payButton } = create(() => active);
+      await flush();
+      payButton().click();
+      active = false;
+      answer[outcome]('https://pay.test');
+      await flush();
+      expect(redirectTo).not.toHaveBeenCalled();
+      expect(view.textContent).toContain('Waiting for your payment');
+    }
+  );
 
   it('shows a load error', async () => {
     read.mockRejectedValue(new Error('x'));

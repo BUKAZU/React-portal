@@ -254,5 +254,6 @@
   "order_cancelled_title": "Este pedido está cancelado",
   "order_cancelled_text": "No tienes que hacer nada más.",
   "show_photo": "Ver foto {number}",
-  "return_at": "Devolución: {time}"
+  "return_at": "Devolución: {time}",
+  "article_other_duration": "Otras duraciones"
 }

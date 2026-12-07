@@ -72,8 +72,15 @@ export function durationOptions(article: Article): number[] {
     .slice(0, MAX_DURATION_CHOICES);
 }
 
+export interface Slot {
+  /** The instant, ISO 8601. */
+  at: string;
+  /** Article-local `HH:mm`; repeats when the clocks go back. */
+  time: string;
+}
+
 /**
- * Start times (`HH:mm`, article-local) that leave room for `minutes` inside one
+ * Start times that leave room for `minutes` inside one
  * of the free windows.
  */
 export function startOptions(
@@ -81,8 +88,8 @@ export function startOptions(
   stepMinutes: number,
   minutes: number,
   timeZone: string
-): string[] {
-  const result: string[] = [];
+): Slot[] {
+  const result: Slot[] = [];
   windows.forEach((window) => {
     const last = Date.parse(window.ends_at) - minutes * MINUTE;
     for (
@@ -90,7 +97,10 @@ export function startOptions(
       at <= last;
       at += stepMinutes * MINUTE
     ) {
-      result.push(wallClock(at, timeZone).slice(11));
+      result.push({
+        at: new Date(at).toISOString(),
+        time: wallClock(at, timeZone).slice(11)
+      });
     }
   });
   return result;

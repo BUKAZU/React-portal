@@ -259,5 +259,6 @@
   "order_cancelled_title": "This order is cancelled",
   "order_cancelled_text": "Nothing more needs to be done.",
   "show_photo": "Show photo {number}",
-  "return_at": "Return: {time}"
+  "return_at": "Return: {time}",
+  "article_other_duration": "Other durations"
 }
