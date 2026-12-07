@@ -5,13 +5,15 @@ import SearchPage from './SearchPage/SearchPage';
 import CalendarPage from './CalendarPage/CalendarPage';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
+import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
-import { GraphQLError } from 'graphql';
 import { AppContext } from './AppContext';
+import { CurrencyProvider } from './CurrencyContext';
 import { FiltersType } from './SearchPage/filters/filter_types';
 import { ColorsType } from '../types';
 import { loadPortalSite, type AppPortalSite } from './loadPortalSite';
+import { loadTranslations } from '../intl';
 
 interface Props {
   pageType?: string;
@@ -21,20 +23,28 @@ interface Props {
 
 type AppState =
   | { status: 'loading' }
-  | { status: 'error'; error: GraphQLError[] }
+  | { status: 'error'; error: Error }
   | { status: 'ready'; portalSite: AppPortalSite };
 
 function App({ pageType, locale, filters = {} }: Props): JSX.Element {
-  const { portalCode, objectCode, apiUrl, locale: contextLocale } =
-    useContext(AppContext);
+  const {
+    portalCode,
+    objectCode,
+    apiUrl,
+    locale: contextLocale
+  } = useContext(AppContext);
   const [state, setState] = useState<AppState>({ status: 'loading' });
 
-  const isSearchPage = !objectCode;
-  const isBookingPage = !!objectCode && pageType !== 'reviews';
+  const isArticlesPage = pageType === 'articles';
+  const isSearchPage = !objectCode && !isArticlesPage;
+  const isBookingPage =
+    !!objectCode && pageType !== 'reviews' && !isArticlesPage;
 
   useEffect(() => {
     let isMounted = true;
     setState({ status: 'loading' });
+
+    const translationsPromise = loadTranslations(contextLocale);
 
     void loadPortalSite({
       portalCode,
@@ -43,18 +53,23 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
       apiUrl,
       locale: contextLocale
     })
-      .then((portalSite) => {
+      .then(async (portalSite) => {
+        await translationsPromise;
         if (!isMounted) {
           return;
         }
         setState({ status: 'ready', portalSite });
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
+        await translationsPromise;
         if (!isMounted) {
           return;
         }
-        const message = error instanceof Error ? error.message : 'A portal settings request failed';
-        setState({ status: 'error', error: [new GraphQLError(message)] });
+        const wrappedError =
+          error instanceof Error
+            ? error
+            : new Error('A portal settings request failed');
+        setState({ status: 'error', error: wrappedError });
       });
 
     return () => {
@@ -86,7 +101,18 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
 
   let page;
 
-  if (objectCode && objectCode !== null && pageType !== 'reviews') {
+  if (isArticlesPage) {
+    page = (
+      <ErrorBoundary>
+        <ArticlesPageMount
+          portalCode={portalCode}
+          apiUrl={apiUrl}
+          locale={contextLocale}
+          currencies={portalSite.currencies}
+        />
+      </ErrorBoundary>
+    );
+  } else if (objectCode && objectCode !== null && pageType !== 'reviews') {
     page = (
       <ErrorBoundary>
         <CalendarPage portalSite={portalSite} />
@@ -94,7 +120,13 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
       </ErrorBoundary>
     );
   } else if (objectCode && objectCode !== null && pageType === 'reviews') {
-    page = <ReviewsPageMount objectCode={objectCode} portalCode={portalCode} apiUrl={apiUrl} />;
+    page = (
+      <ReviewsPageMount
+        objectCode={objectCode}
+        portalCode={portalCode}
+        apiUrl={apiUrl}
+      />
+    );
   } else {
     page = (
       <SearchPage
@@ -106,7 +138,11 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
     );
   }
 
-  return <>{page}</>;
+  return (
+    <CurrencyProvider currencies={portalSite.currencies}>
+      {page}
+    </CurrencyProvider>
+  );
 }
 
 export default App;

@@ -8,10 +8,10 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import CostSummary from '../CostSummary';
+import { ArticleRefusedError } from '../../../../_lib/article_extras';
 import { AppContext } from '../../../AppContext';
-import { BOOKING_PRICE_TOTAL_QUERY } from '../../../../_lib/gql';
 
-const mockUseQuery = jest.fn();
+const mockFetchPrice = jest.fn();
 const mockRentAndDiscount = jest.fn(() => (
   <div data-testid="rent-and-discount" />
 ));
@@ -24,13 +24,9 @@ const mockOptionalNotOnSite = jest.fn(() => (
 const mockOnSite = jest.fn(() => <div data-testid="on-site" />);
 const mockTotals = jest.fn(() => <div data-testid="totals" />);
 
-jest.mock('@apollo/client', () => {
-  const actual = jest.requireActual('@apollo/client');
-  return {
-    ...actual,
-    useQuery: (...args: unknown[]) => mockUseQuery(...args)
-  };
-});
+jest.mock('../../../../_lib/price', () => ({
+  fetchPrice: (...args: unknown[]) => mockFetchPrice(...args)
+}));
 
 jest.mock('../RentAndDiscount', () => ({
   __esModule: true,
@@ -95,7 +91,7 @@ const house = {
   babies_extra: 1
 } as any;
 
-function renderComponent(values = baseValues) {
+function renderComponent(values = baseValues, onPrices?: (p: unknown) => void) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   let root: ReturnType<typeof createRoot> | null = null;
@@ -106,9 +102,14 @@ function renderComponent(values = baseValues) {
   act(() => {
     root?.render(
       <AppContext.Provider
-        value={{ portalCode: 'portal', objectCode: 'object', locale: 'en' }}
+        value={{
+          portalCode: 'portal',
+          objectCode: 'object',
+          locale: 'en',
+          apiUrl: 'https://api.bukazu.com/graphql'
+        }}
       >
-        <CostSummary values={values} house={house} />
+        <CostSummary values={values} house={house} onPrices={onPrices} />
       </AppContext.Provider>
     );
   });
@@ -122,11 +123,7 @@ describe('CostSummary', () => {
   });
 
   it('renders loading state', () => {
-    mockUseQuery.mockReturnValue({
-      loading: true,
-      error: undefined,
-      data: undefined
-    });
+    mockFetchPrice.mockReturnValue(new Promise(() => {}));
 
     const { container, root } = renderComponent();
 
@@ -137,20 +134,33 @@ describe('CostSummary', () => {
     container.remove();
   });
 
-  it('renders error state when query fails', () => {
-    const error = { message: 'Network error' };
-    mockUseQuery.mockReturnValue({ loading: false, error, data: undefined });
+  it('shows why an article was refused', async () => {
+    mockFetchPrice.mockRejectedValue(
+      new ArticleRefusedError('The boat is full', ['boat'])
+    );
+    const { container, root } = await renderComponentAsync();
 
-    const { container, root } = renderComponent();
-
-    expect(container.textContent).toContain(JSON.stringify(error));
+    expect(container.textContent).toBe('The boat is full');
     act(() => {
       root?.unmount();
     });
     container.remove();
   });
 
-  it('renders price sections when data is available and passes query variables', () => {
+  it('renders error state when the price request fails', async () => {
+    const error = new Error('Network error');
+    mockFetchPrice.mockRejectedValue(error);
+
+    const { container, root } = await renderComponentAsync();
+
+    expect(container.textContent).toContain('Error');
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
+  });
+
+  it('renders price sections when data is available and requests the expected price params', async () => {
     const prices = {
       rent_price: 100,
       discount: 5,
@@ -165,27 +175,22 @@ describe('CostSummary', () => {
       optional_house_costs: [],
       required_house_costs: []
     };
-    mockUseQuery.mockReturnValue({
-      loading: false,
-      error: undefined,
-      data: { PortalSite: { houses: [{ booking_price: prices }] } }
-    });
+    mockFetchPrice.mockResolvedValue(prices);
 
-    const { container, root } = renderComponent();
+    const { container, root } = await renderComponentAsync();
 
-    expect(mockUseQuery).toHaveBeenCalledWith(BOOKING_PRICE_TOTAL_QUERY, {
-      variables: {
-        id: 'portal',
-        persons: 4,
-        house_id: 'object',
-        starts_at: JSON.stringify(baseValues.arrivalDate.date),
-        ends_at: JSON.stringify(baseValues.departureDate.date),
-        costs: JSON.stringify(baseValues.costs),
-        discount: baseValues.discount,
-        discount_code: baseValues.discount_code,
-        cancel_insurance: Number(baseValues.cancel_insurance)
-      },
-      fetchPolicy: 'network-only'
+    expect(mockFetchPrice).toHaveBeenCalledWith({
+      apiUrl: 'https://api.bukazu.com/graphql',
+      locale: 'en',
+      portalCode: 'portal',
+      objectCode: 'object',
+      startsAt: baseValues.arrivalDate.date,
+      endsAt: baseValues.departureDate.date,
+      persons: 4,
+      costs: baseValues.costs,
+      discount: baseValues.discount,
+      discountCode: baseValues.discount_code,
+      cancelInsurance: Number(baseValues.cancel_insurance)
     });
 
     expect(mockRentAndDiscount).toHaveBeenCalledWith({ prices });
@@ -205,21 +210,65 @@ describe('CostSummary', () => {
     container.remove();
   });
 
-  it('caps babies calculation at zero when extra exceeds provided', () => {
+  it('caps babies calculation at zero when extra exceeds provided', async () => {
     const fewerBabies = { ...baseValues, babies: 0 };
-    mockUseQuery.mockReturnValue({ loading: true });
+    mockFetchPrice.mockReturnValue(new Promise(() => {}));
 
     const { container, root } = renderComponent(fewerBabies);
 
-    expect(mockUseQuery).toHaveBeenCalledWith(
-      BOOKING_PRICE_TOTAL_QUERY,
+    expect(mockFetchPrice).toHaveBeenCalledWith(
       expect.objectContaining({
-        variables: expect.objectContaining({
-          persons: baseValues.adults + baseValues.children // babies are capped at 0
-        })
+        persons: baseValues.adults + baseValues.children // babies are capped at 0
       })
     );
 
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
+  });
+});
+
+async function renderComponentAsync(
+  values = baseValues,
+  onPrices?: (p: unknown) => void
+) {
+  let result!: ReturnType<typeof renderComponent>;
+  await act(async () => {
+    result = renderComponent(values, onPrices);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  return result;
+}
+
+describe('CostSummary – reporting upward', () => {
+  it('reports the calculated prices to the parent', async () => {
+    const prices = {
+      total_costs: { sub_total: 10, total_price: 10 },
+      currency: 'EUR'
+    };
+    mockFetchPrice.mockResolvedValue(prices);
+    const onPrices = jest.fn();
+    const { container, root } = await renderComponentAsync(
+      baseValues,
+      onPrices
+    );
+    expect(onPrices).toHaveBeenCalledWith(prices);
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
+  });
+
+  it('reports null when the price request fails', async () => {
+    mockFetchPrice.mockRejectedValue(new Error('down'));
+    const onPrices = jest.fn();
+    const { container, root } = await renderComponentAsync(
+      baseValues,
+      onPrices
+    );
+    expect(onPrices).toHaveBeenCalledWith(null);
     act(() => {
       root?.unmount();
     });
