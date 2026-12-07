@@ -76,14 +76,18 @@ export function createOrderView({
 }: OrderViewOptions): HTMLElement {
   const timed = article.article_type !== 'sellable';
   const durations = durationOptions(article);
-  const advance = article.max_advance_days ?? DAYS_SHOWN - 1;
+  const advance = article.max_advance_days;
   const maxQuantity = article.max_quantity_per_order ?? 10;
   const days = Array.from(
-    { length: Math.min(DAYS_SHOWN, advance + 1) },
+    { length: Math.min(DAYS_SHOWN, (advance ?? DAYS_SHOWN) + 1) },
     (_, index) => addDays(new Date(), index)
   );
 
-  let date = days.includes(choice.date) ? choice.date : days[0];
+  const lastDay = advance === null ? undefined : addDays(new Date(), advance);
+  /** `yyyy-MM-dd` strings compare in date order. */
+  const isBookable = (value: string): boolean =>
+    value >= days[0] && (!lastDay || value <= lastDay);
+  let date = isBookable(choice.date) ? choice.date : days[0];
   let minutes = durations.includes(choice.minutes)
     ? choice.minutes
     : durations[0];
@@ -95,6 +99,12 @@ export function createOrderView({
   let run = 0;
   let key = newKey();
 
+  const dateInput = el('input', {
+    type: 'date',
+    min: days[0],
+    max: lastDay,
+    'aria-label': t('date')
+  });
   const dayChips = el('div', { class: 'bu-chips' });
   const durationChips = el('div', { class: 'bu-chips' });
   const timeChips = el('div', { class: 'bu-chips' });
@@ -124,6 +134,7 @@ export function createOrderView({
   }
 
   function render(): void {
+    dateInput.value = date;
     dayChips.replaceChildren(
       ...chips(days, date, dateLabel, (value) => {
         date = value;
@@ -221,6 +232,13 @@ export function createOrderView({
     }
   }
 
+  // The chips only cover the coming days; this reaches any later date.
+  dateInput.addEventListener('change', () => {
+    if (!isBookable(dateInput.value)) return;
+    date = dateInput.value;
+    void reload();
+  });
+
   const step = (change: number, label: string, symbol: string) => {
     const button = el(
       'button',
@@ -267,6 +285,7 @@ export function createOrderView({
         ...(timed
           ? [
               el('span', {}, t('date')),
+              dateInput,
               dayChips,
               el('span', {}, t('duration')),
               durationChips,

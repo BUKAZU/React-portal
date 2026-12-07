@@ -11,6 +11,9 @@ export interface Choice {
   quantity: number;
   /** Undefined on a single-currency portal. */
   currency?: string;
+  /** Result filters, kept so that returning to the search restores them. */
+  category?: string;
+  onlyAvailable?: boolean;
 }
 
 export interface ViewContext {

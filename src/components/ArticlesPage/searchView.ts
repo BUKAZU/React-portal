@@ -120,8 +120,8 @@ export function createSearchView({
 }: SearchViewOptions): HTMLElement {
   let current = { ...choice };
   let articles: Article[] | null = null;
-  let category = '';
-  let onlyAvailable = false;
+  let category = choice.category ?? '';
+  let onlyAvailable = choice.onlyAvailable ?? false;
   let results: Result[] = [];
   let run = 0;
 
@@ -130,6 +130,7 @@ export function createSearchView({
   const pills = el('div', { class: 'bu-pills' });
   const categorySelect = select('category', [['', t('all_categories')]], '');
   const only = el('input', { type: 'checkbox', name: 'only' });
+  only.checked = onlyAvailable;
   const filters = el(
     'form',
     { class: 'bu-article-filters' },
@@ -232,6 +233,8 @@ export function createSearchView({
   }
 
   function render(): void {
+    current = { ...current, category, onlyAvailable };
+    onChoice(current);
     const matching = results.filter(
       (result) =>
         (!category || result.article.category?.name === category) &&
@@ -306,6 +309,7 @@ export function createSearchView({
             el('option', { value: name }, name)
           )
         );
+        categorySelect.value = category;
       }
       const quoted = await Promise.all(articles.map(quote));
       if (mine !== run || !isActive()) return;

@@ -118,6 +118,38 @@ describe('article order view', () => {
     expect(create_.mock.calls[0][1].currency).toBe('GBP');
   });
 
+  it('keeps a searched date beyond the day chips', async () => {
+    const later = addDays(new Date(), 60);
+    const { $ } = create({}, () => true, {
+      date: later,
+      time: '11:00',
+      minutes: 120,
+      quantity: 1
+    });
+    await flush();
+    const input = $<HTMLInputElement>('input[type=date]');
+    expect(input.value).toBe(later);
+    expect(input.max).toBe('');
+    expect(free.mock.calls[0][2]).toBe(later);
+
+    const furthest = addDays(new Date(), 200);
+    change(input, furthest);
+    await flush();
+    expect(free.mock.calls[1][2]).toBe(furthest);
+  });
+
+  it('refuses dates outside the booking range', async () => {
+    const { $ } = create({ max_advance_days: 30 });
+    await flush();
+    const input = $<HTMLInputElement>('input[type=date]');
+    expect(input.max).toBe(addDays(new Date(), 30));
+
+    change(input, addDays(new Date(), 31));
+    change(input, '');
+    await flush();
+    expect(free).toHaveBeenCalledTimes(1);
+  });
+
   it('reloads when date, duration, time or quantity change', async () => {
     const { chip, $, view } = create();
     await flush();

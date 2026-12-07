@@ -111,6 +111,25 @@ describe('article search view', () => {
     expect($<HTMLSelectElement>('[name=category]').value).toBe('');
   });
 
+  it('restores the result filters from an earlier visit', async () => {
+    const view = createSearchView({
+      config,
+      isActive: () => true,
+      choice: { ...choice, category: 'Land', onlyAvailable: true },
+      currencies: [],
+      onChoice: jest.fn(),
+      onOrder: jest.fn()
+    });
+    await flush();
+    expect(
+      view.querySelector<HTMLSelectElement>('[name=category]')!.value
+    ).toBe('Land');
+    expect(view.querySelector<HTMLInputElement>('[name=only]')!.checked).toBe(
+      true
+    );
+    expect(view.querySelectorAll('.bu-pill')).toHaveLength(2);
+  });
+
   it('searches again when the period or quantity changes', async () => {
     const { $, onChoice } = create();
     await flush();
@@ -122,12 +141,13 @@ describe('article search view', () => {
     await flush();
 
     expect(onChoice).toHaveBeenLastCalledWith({
+      category: '',
+      onlyAvailable: false,
       date: '2026-07-11',
       time: '11:00',
       minutes: 120,
       quantity: 2
     });
-    expect(onChoice).toHaveBeenCalledTimes(3);
     expect(list).toHaveBeenCalledTimes(1);
   });
 
@@ -167,7 +187,9 @@ describe('article search view', () => {
 
     change($('[name=currency]'), 'GBP');
     await flush();
-    expect(onChoice.mock.calls[0][0].currency).toBe('GBP');
+    expect(onChoice).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currency: 'GBP' })
+    );
     expect(price.mock.calls[price.mock.calls.length - 1][4]).toBe('GBP');
   });
 
