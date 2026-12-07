@@ -258,5 +258,6 @@
   "order_unfulfillable_text": "Jemand anderes war schneller. Deine Zahlung wird erstattet.",
   "order_cancelled_title": "Diese Bestellung ist storniert",
   "order_cancelled_text": "Du musst nichts weiter tun.",
-  "show_photo": "Foto {number} anzeigen"
+  "show_photo": "Foto {number} anzeigen",
+  "return_at": "Rückgabe: {time}"
 }

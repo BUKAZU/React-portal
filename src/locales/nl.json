@@ -259,5 +259,6 @@
   "order_unfulfillable_text": "Iemand anders was je voor. Je betaling wordt terugbetaald.",
   "order_cancelled_title": "Deze bestelling is geannuleerd",
   "order_cancelled_text": "Je hoeft niets meer te doen.",
-  "show_photo": "Toon foto {number}"
+  "show_photo": "Toon foto {number}",
+  "return_at": "Terugbrengen: {time}"
 }

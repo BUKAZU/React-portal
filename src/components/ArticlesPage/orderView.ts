@@ -14,6 +14,7 @@ import {
   buildWindow,
   durationOptions,
   startOptions,
+  wallClock,
   withOrderToken
 } from '../../_lib/article_times';
 import { loadCountries } from '../../_lib/countries';
@@ -111,6 +112,7 @@ export function createOrderView({
   const quantityValue = el('strong', {});
   const when = el('span', { class: 'bu-article-muted' });
   const price = el('strong', {});
+  const returns = el('strong', {});
   const deposit = el('span', {});
   const message = el('p', { class: 'bu-article-message', role: 'status' });
   const submit = el(
@@ -174,7 +176,17 @@ export function createOrderView({
     price.textContent = priced
       ? money(quote!.sub_total!, quote!.currency)
       : '–';
-    barWhen.textContent = when.textContent;
+    const period = selectedWindow();
+    returns.textContent = '';
+    if (period) {
+      const [day, at] = wallClock(period.ends_at, article.time_zone).split(' ');
+      returns.textContent = t('return_at', {
+        time: `${dateLabel(day)}, ${at}`
+      });
+    }
+    barWhen.textContent = [when.textContent, returns.textContent]
+      .filter(Boolean)
+      .join(' · ');
     barPrice.textContent = price.textContent;
     const amount = Number(article.deposit_amount) * quantity;
     deposit.textContent =
@@ -331,6 +343,7 @@ export function createOrderView({
       { class: 'bu-article-summary' },
       el('h3', {}, t('your_order')),
       when,
+      returns,
       el(
         'div',
         { class: 'bu-article-total' },

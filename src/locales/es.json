@@ -253,5 +253,6 @@
   "order_unfulfillable_text": "Otra persona se adelantó. Se te devolverá el pago.",
   "order_cancelled_title": "Este pedido está cancelado",
   "order_cancelled_text": "No tienes que hacer nada más.",
-  "show_photo": "Ver foto {number}"
+  "show_photo": "Ver foto {number}",
+  "return_at": "Devolución: {time}"
 }

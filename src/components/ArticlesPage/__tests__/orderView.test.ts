@@ -150,6 +150,18 @@ describe('article order view', () => {
     expect(free).toHaveBeenCalledTimes(1);
   });
 
+  it('shows when the article has to be returned', async () => {
+    const { $, chip } = create();
+    await flush();
+    const summary = $('.bu-article-summary');
+    expect(summary.textContent).toMatch(/Return: .+, 13:00/);
+    expect($('.bu-article-bar').textContent).toContain('Return:');
+
+    chip('60').click();
+    await flush();
+    expect(summary.textContent).toMatch(/Return: .+, 12:00/);
+  });
+
   it('reloads when date, duration, time or quantity change', async () => {
     const { chip, $, view } = create();
     await flush();
@@ -240,6 +252,7 @@ describe('article order view', () => {
     });
     await flush();
     expect(free).not.toHaveBeenCalled();
+    expect(view.textContent).not.toContain('Return:');
     expect($('[type=checkbox]')).toBeNull();
     expect(view.textContent).toContain('Small boat');
     expect(submit().disabled).toBe(false);

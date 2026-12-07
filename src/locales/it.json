@@ -249,5 +249,6 @@
   "order_unfulfillable_text": "Qualcun altro è stato più veloce. Il pagamento sarà rimborsato.",
   "order_cancelled_title": "Questo ordine è annullato",
   "order_cancelled_text": "Non devi fare altro.",
-  "show_photo": "Mostra foto {number}"
+  "show_photo": "Mostra foto {number}",
+  "return_at": "Riconsegna: {time}"
 }
