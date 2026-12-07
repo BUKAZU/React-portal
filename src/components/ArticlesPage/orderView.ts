@@ -22,6 +22,12 @@ import { el } from '../../_lib/dom';
 import { redirectTo } from '../../_lib/navigation';
 import { createGallery } from './gallery';
 import {
+  sumAmounts,
+  toOrderLines,
+  type CartLine
+} from '../../_lib/article_cart';
+import {
+  chips,
   dateLabel,
   durationLabel,
   errorMessage,
@@ -32,8 +38,13 @@ import {
 } from './shared';
 
 interface OrderViewOptions extends ViewContext {
-  article: Article;
+  /** Absent when checking out what is already in the order. */
+  article?: Article;
   choice: Choice;
+  /** Articles added earlier; `onRemove` takes one out of this same array. */
+  cart: CartLine[];
+  onRemove: (id: string) => void;
+  onAdd: (line: CartLine) => void;
   onBack: () => void;
   /** The order exists but there is nothing (left) to redirect to. */
   onPlaced: (token: string) => void;
@@ -45,40 +56,24 @@ function newKey(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-function chips<T extends string | number>(
-  values: T[],
-  selected: T | null,
-  label: (value: T) => string,
-  pick: (value: T) => void
-): HTMLElement[] {
-  return values.map((value) => {
-    const chip = el(
-      'button',
-      {
-        type: 'button',
-        class: 'bu-chip',
-        'aria-pressed': String(value === selected),
-        'data-value': String(value)
-      },
-      label(value)
-    );
-    chip.addEventListener('click', () => pick(value));
-    return chip;
-  });
-}
-
 export function createOrderView({
   config,
   isActive,
   article,
   choice,
+  cart,
+  onRemove,
+  onAdd,
   onBack,
   onPlaced
 }: OrderViewOptions): HTMLElement {
-  const timed = article.article_type !== 'sellable';
-  const durations = durationOptions(article);
-  const advance = article.max_advance_days;
-  const maxQuantity = article.max_quantity_per_order ?? 10;
+  const timed = !!article && article.article_type !== 'sellable';
+  const service = article?.article_type === 'service';
+  const quantityLabel = t(service ? 'persons_label' : 'quantity');
+  const termsTitle = t(service ? 'terms_title' : 'rental_terms');
+  const durations = article ? durationOptions(article) : [];
+  const advance = article?.max_advance_days ?? null;
+  const maxQuantity = article?.max_quantity_per_order ?? 10;
   const days = Array.from(
     { length: Math.min(DAYS_SHOWN, (advance ?? DAYS_SHOWN) + 1) },
     (_, index) => addDays(new Date(), index)
@@ -123,6 +118,12 @@ export function createOrderView({
     t('order_and_pay')
   );
 
+  const added = el('div', { class: 'bu-article-lines' });
+  const addMore = el(
+    'button',
+    { type: 'button', class: 'bu-extra-secondary', disabled: true },
+    t('add_and_choose_more')
+  );
   const barWhen = el('span', { class: 'bu-article-muted' });
   const barPrice = el('strong', {});
   const barSubmit = el(
@@ -139,7 +140,31 @@ export function createOrderView({
     };
   }
 
-  function render(): void {
+  /** The article being configured, once it can be ordered as chosen. */
+  function currentLine(): CartLine | null {
+    const period = selectedWindow();
+    if (!article || (timed && !period)) return null;
+    if (!quote?.available || !quote.priced || quote.sub_total === null) {
+      return null;
+    }
+    return {
+      id: newKey(),
+      code: article.code,
+      quantity,
+      window: period,
+      title: `${quantity} × ${article.name}`,
+      period: period
+        ? `${dateLabel(date)}, ${time}, ${durationLabel(minutes)}`
+        : '',
+      amount: Number(quote.sub_total),
+      currency: quote.currency,
+      deposit: Number(article.deposit_amount) * quantity,
+      depositCurrency: article.currency,
+      terms: article.terms
+    };
+  }
+
+  function renderPicker(current: Article): void {
     dateInput.value = date;
     dayChips.replaceChildren(
       ...chips(days, date, dateLabel, (value) => {
@@ -156,9 +181,9 @@ export function createOrderView({
     );
     const slots = startOptions(
       windows,
-      article.start_step_minutes,
+      current.start_step_minutes,
       minutes,
-      article.time_zone
+      current.time_zone
     );
     timeChips.replaceChildren(
       ...(slots.length
@@ -176,46 +201,98 @@ export function createOrderView({
     );
     quantityValue.textContent = String(quantity);
     when.textContent = [
-      `${quantity} × ${article.name}`,
+      `${quantity} × ${current.name}`,
       timed && start
         ? `${dateLabel(date)}, ${time}, ${durationLabel(minutes)}`
         : ''
     ]
       .filter(Boolean)
       .join(' · ');
-    const priced = quote?.priced && quote.sub_total !== null;
-    price.textContent = priced
-      ? money(quote!.sub_total!, quote!.currency)
-      : '–';
     const period = selectedWindow();
     returns.textContent = '';
     if (period) {
-      const [day, at] = wallClock(period.ends_at, article.time_zone).split(' ');
-      returns.textContent = t('return_at', {
+      const [day, at] = wallClock(period.ends_at, current.time_zone).split(' ');
+      returns.textContent = t(service ? 'ends_at' : 'return_at', {
         time: `${dateLabel(day)}, ${at}`
       });
     }
-    barWhen.textContent = [when.textContent, returns.textContent]
-      .filter(Boolean)
-      .join(' · ');
+  }
+
+  function renderAdded(): void {
+    added.replaceChildren(
+      ...cart.map((line) => {
+        const remove = el(
+          'button',
+          { type: 'button', class: 'bu-link-button' },
+          t('remove')
+        );
+        remove.addEventListener('click', () => {
+          onRemove(line.id);
+          key = newKey();
+          render();
+        });
+        return el(
+          'div',
+          { class: 'bu-article-total' },
+          el(
+            'span',
+            {},
+            line.title,
+            line.period ? el('br') : null,
+            line.period
+          ),
+          el('span', {}, money(line.amount, line.currency), el('br'), remove)
+        );
+      })
+    );
+  }
+
+  function render(): void {
+    if (article) renderPicker(article);
+    renderAdded();
+    const line = currentLine();
+    const lines = line ? [...cart, line] : cart;
+    const ready = article ? !!line : cart.length > 0;
+    price.textContent = ready
+      ? money(sumAmounts(lines), lines[0].currency)
+      : '–';
+    barWhen.textContent = cart.length
+      ? t('articles_count', { count: lines.length })
+      : [when.textContent, returns.textContent].filter(Boolean).join(' · ');
     barPrice.textContent = price.textContent;
-    const amount = Number(article.deposit_amount) * quantity;
-    deposit.textContent =
-      amount > 0
-        ? t('article_deposit_note', {
-            amount: money(amount, article.currency)
-          })
-        : '';
+    // Deposits are in each article's own currency, so they add up per currency.
+    const deposits = new Map<string, number>();
+    const addDeposit = (currency: string, amount: number): void => {
+      if (amount > 0) {
+        deposits.set(currency, (deposits.get(currency) ?? 0) + amount);
+      }
+    };
+    cart.forEach((item) => addDeposit(item.depositCurrency, item.deposit));
+    if (article) {
+      addDeposit(article.currency, Number(article.deposit_amount) * quantity);
+    }
+    deposit.textContent = deposits.size
+      ? t('article_deposit_note', {
+          amount: Array.from(deposits, ([currency, amount]) =>
+            money(amount, currency)
+          ).join(' + ')
+        })
+      : '';
     // Nothing may change while an order is being placed.
     Array.from(form.elements).forEach((control) =>
       control.toggleAttribute('disabled', submitting)
     );
-    submit.disabled = submitting || !(priced && quote!.available);
+    submit.disabled = submitting || !ready;
     barSubmit.disabled = submit.disabled;
+    addMore.disabled = submitting || !line;
   }
 
   /** Refreshes the free start times and the quote for the current choices. */
   async function reload(): Promise<void> {
+    if (!article) {
+      render();
+      return;
+    }
     const mine = ++run;
     // Different choices make a different order, which needs its own key.
     key = newKey();
@@ -305,36 +382,48 @@ export function createOrderView({
     // Country is optional: without the list the field simply stays empty.
     .catch(() => undefined);
 
+  const terms = [
+    ...new Set(
+      [...cart.map((line) => line.terms), article?.terms].filter(
+        (text): text is string => !!text
+      )
+    )
+  ];
+
   const form = el(
     'form',
     { class: 'bu-article-form' },
     el(
       'div',
       { class: 'bu-article-main' },
-      el(
-        'section',
-        {},
-        el('h3', {}, t('when_and_how_many')),
-        ...(timed
-          ? [
-              el('span', {}, t('date')),
-              dateInput,
-              dayChips,
-              el('span', {}, t('duration')),
-              durationChips,
-              el('span', {}, t('start_time')),
-              timeChips
-            ]
-          : []),
-        el(
-          'div',
-          { class: 'bu-article-quantity' },
-          el('span', {}, t('quantity')),
-          step(-1, t('one_fewer'), '−'),
-          quantityValue,
-          step(1, t('one_more'), '+')
-        )
-      ),
+      article
+        ? el(
+            'section',
+            {},
+            el('h3', {}, t('when_and_how_many')),
+            ...(timed
+              ? [
+                  el('span', {}, t('date')),
+                  dateInput,
+                  dayChips,
+                  // One fixed length leaves nothing to choose.
+                  ...(service && durations.length === 1
+                    ? []
+                    : [el('span', {}, t('duration')), durationChips]),
+                  el('span', {}, t('start_time')),
+                  timeChips
+                ]
+              : []),
+            el(
+              'div',
+              { class: 'bu-article-quantity' },
+              el('span', {}, quantityLabel),
+              step(-1, t('one_fewer'), '−'),
+              quantityValue,
+              step(1, t('one_more'), '+')
+            )
+          )
+        : null,
       el(
         'section',
         {},
@@ -350,19 +439,20 @@ export function createOrderView({
           field(t('comments'), el('textarea', { name: 'notes', rows: '3' }))
         )
       ),
-      article.terms
-        ? el(
-            'section',
-            {},
-            el('h3', {}, t('rental_terms')),
-            el('p', { class: 'bu-article-text' }, article.terms)
-          )
-        : null
+      ...terms.map((text) =>
+        el(
+          'section',
+          {},
+          el('h3', {}, termsTitle),
+          el('p', { class: 'bu-article-text' }, text)
+        )
+      )
     ),
     el(
       'aside',
       { class: 'bu-article-summary' },
       el('h3', {}, t('your_order')),
+      added,
       when,
       returns,
       el(
@@ -372,16 +462,17 @@ export function createOrderView({
         price
       ),
       deposit,
-      article.terms
+      terms.length
         ? el(
             'label',
             { class: 'bu-article-check' },
             el('input', { type: 'checkbox', required: true }),
-            el('span', {}, t('accept_rental_terms'))
+            el('span', {}, t(service ? 'accept_terms' : 'accept_rental_terms'))
           )
         : null,
       message,
-      submit
+      submit,
+      article ? addMore : null
     ),
     el(
       'div',
@@ -404,7 +495,7 @@ export function createOrderView({
       currency: choice.currency,
       language: config.locale,
       idempotency_key: key,
-      lines: [{ code: article.code, quantity, ...selectedWindow() }]
+      lines: toOrderLines(article ? [...cart, currentLine()!] : cart)
     };
   }
 
@@ -453,6 +544,8 @@ export function createOrderView({
     key = newKey();
   });
 
+  addMore.addEventListener('click', () => onAdd(currentLine()!));
+
   const back = el(
     'button',
     { type: 'button', class: 'bu-link-button' },
@@ -466,22 +559,24 @@ export function createOrderView({
     'div',
     { class: 'bu-article-detail' },
     back,
-    el(
-      'header',
-      {},
-      createGallery(article),
-      el(
-        'div',
-        {},
-        el('span', { class: 'bu-article-muted' }, article.category?.name),
-        el('h2', {}, article.name),
-        el(
-          'p',
-          { class: 'bu-article-text' },
-          article.description ?? article.short_description
+    article
+      ? el(
+          'header',
+          {},
+          createGallery(article),
+          el(
+            'div',
+            {},
+            el('span', { class: 'bu-article-muted' }, article.category?.name),
+            el('h2', {}, article.name),
+            el(
+              'p',
+              { class: 'bu-article-text' },
+              article.description ?? article.short_description
+            )
+          )
         )
-      )
-    ),
+      : el('h2', {}, t('your_order')),
     form
   );
 }

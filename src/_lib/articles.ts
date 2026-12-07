@@ -158,14 +158,16 @@ export function fetchQuote(
   code: string,
   quantity: number,
   window?: TimeWindow,
-  currency?: string
+  currency?: string,
+  objectCode?: string
 ): Promise<ArticleQuote> {
   return request(
     config,
     buildArticleUrl(config, `articles/${encodeURIComponent(code)}/quote`, {
       quantity: String(quantity),
       ...window,
-      ...(currency && { currency })
+      ...(currency && { currency }),
+      ...(objectCode && { object_code: objectCode })
     })
   );
 }
@@ -174,14 +176,19 @@ export async function fetchFreeWindows(
   config: ApiConfig,
   code: string,
   date: string,
-  quantity: number
+  quantity: number,
+  objectCode?: string
 ): Promise<TimeWindow[]> {
   const response = await request<{ windows: TimeWindow[] }>(
     config,
     buildArticleUrl(
       config,
       `articles/${encodeURIComponent(code)}/availability`,
-      { date, quantity: String(quantity) }
+      {
+        date,
+        quantity: String(quantity),
+        ...(objectCode && { object_code: objectCode })
+      }
     )
   );
   return response.windows;

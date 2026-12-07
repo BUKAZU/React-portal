@@ -235,3 +235,46 @@ describe('price REST client', () => {
     });
   });
 });
+
+describe('articles on a price request', () => {
+  const params = {
+    apiUrl: 'https://api.bukazu.com/graphql',
+    portalCode: 'TEST',
+    objectCode: 'HOUSE1',
+    startsAt: '2025-06-01',
+    endsAt: '2025-06-08',
+    locale: 'en',
+    articles: [{ code: 'boat', quantity: 1 }]
+  };
+  const refuse = (body: () => Promise<unknown>) => {
+    const error = new HTTPError(
+      { status: 422, json: body } as unknown as Response,
+      { method: 'GET', url: 'https://example.com' } as Request,
+      {} as never
+    );
+    (mockHttp.get as jest.Mock).mockReturnValue({
+      json: jest.fn().mockRejectedValue(error)
+    });
+  };
+
+  it('sends the lines', () => {
+    expect(
+      new URL(buildPriceUrl(params)).searchParams.get('articles[][code]')
+    ).toBe('boat');
+  });
+
+  it('tells a refused article apart from a missing price', async () => {
+    const refused_articles = [{ article: 'boat' }];
+    refuse(() => Promise.resolve({ error: 'Full', refused_articles }));
+    await expect(fetchPrice(params)).rejects.toMatchObject({
+      message: 'Full',
+      codes: ['boat']
+    });
+    refuse(() => Promise.resolve({ refused_articles }));
+    await expect(fetchPrice(params)).rejects.toMatchObject({ message: '' });
+    refuse(() => Promise.reject(new SyntaxError('x')));
+    await expect(fetchPrice(params)).rejects.toBeInstanceOf(
+      PriceUnavailableError
+    );
+  });
+});

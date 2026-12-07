@@ -96,4 +96,12 @@ describe('articles REST client', () => {
     get.mockReturnValue(fails(new Error('offline')));
     await expect(fetchArticles(config)).rejects.toThrow('offline');
   });
+
+  it('names the accommodation on quotes and availability', async () => {
+    get.mockReturnValue(answers({ windows: [] }));
+    await fetchQuote(config, 'a', 1, undefined, undefined, 'NL1');
+    await fetchFreeWindows(config, 'a', '2026-01-01', 1, 'NL1');
+    expect(get.mock.calls[0][0]).toContain('object_code=NL1');
+    expect(get.mock.calls[1][0]).toContain('object_code=NL1');
+  });
 });

@@ -342,3 +342,150 @@
     }
   }
 }
+
+/* Extras inside the accommodation booking form. */
+:is(#bukazu-app, .bu-portal) .bu-articles.bu-extras-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .bu-extras-controls,
+  .bu-extras-list,
+  .bu-extra-config {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bu-extras-notice:not(:empty) {
+    padding: 12px;
+    border: 1px solid #f1b8b2;
+    border-radius: 8px;
+    background: #fdecea;
+    color: #8a1c12;
+  }
+  .bu-extra-item {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--bu-line);
+    border-radius: 8px;
+    &.bu-added {
+      border-color: var(--bukazu-button, #0055a5);
+    }
+  }
+  .bu-extra-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    img {
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    > div {
+      display: flex;
+      flex: 1 1 160px;
+      min-width: 0;
+      flex-direction: column;
+    }
+  }
+  .bu-extra-free,
+  .bu-extra-full {
+    font-size: 13px;
+    font-weight: bold;
+    color: #1b7f3b;
+  }
+  .bu-extra-full {
+    color: #b42318;
+  }
+  .bu-extra-secondary {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--bukazu-button, #0055a5);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--bukazu-button, #0055a5);
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .bu-extras-browse,
+  .bu-extras-done,
+  [hidden] {
+    display: none;
+  }
+
+  @container (max-width: 825px) {
+    &.bu-searchable {
+      .bu-extras-browse:not([hidden]) {
+        display: block;
+      }
+      /* The form shows what was added; searching happens full screen. */
+      &:not(.bu-open) {
+        .bu-extras-controls,
+        .bu-extra-item:not(.bu-added),
+        .bu-extras-list > p,
+        .bu-extra-secondary:not(.bu-extras-browse) {
+          display: none;
+        }
+      }
+      &.bu-open {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 16px;
+        overflow-y: auto;
+        background: #fff;
+        .bu-extras-browse {
+          display: none;
+        }
+        .bu-extras-done {
+          display: block;
+          position: sticky;
+          bottom: 0;
+          flex-shrink: 0;
+        }
+      }
+    }
+  }
+}
+
+:is(#bukazu-app, .bu-portal) .bu-articles {
+  .bu-article-cart {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px;
+    border: 1px solid var(--bukazu-button, #0055a5);
+    border-radius: 8px;
+  }
+  .bu-article-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: right;
+    > div > span:first-child {
+      text-align: left;
+    }
+  }
+  .bu-article-summary > .bu-extra-secondary {
+    min-height: 44px;
+    border: 1px solid var(--bukazu-button, #0055a5);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--bukazu-button, #0055a5);
+    font-weight: bold;
+    cursor: pointer;
+  }
+}
+
+:is(#bukazu-app, .bu-portal) .bu-cost-period {
+  display: block;
+  color: #5f6368;
+}

@@ -62,6 +62,9 @@ function create(
     isActive,
     article: article({ time_zone: 'UTC', ...values }),
     choice,
+    cart: [],
+    onAdd: jest.fn(),
+    onRemove: jest.fn(),
     onBack,
     onPlaced
   });
@@ -363,5 +366,151 @@ describe('article order view', () => {
     slow.reject(new Error('late'));
     await flush();
     expect(view.$('.bu-article-message').textContent).toBe('');
+  });
+
+  it('adds the chosen article to the order and pays all at once', async () => {
+    const earlier = {
+      id: '1',
+      code: 'wood',
+      quantity: 2,
+      title: '2 × Firewood',
+      period: '',
+      amount: 10,
+      currency: 'EUR',
+      deposit: 5,
+      depositCurrency: 'EUR',
+      terms: 'Dry only'
+    };
+    const cart = [earlier, { ...earlier, id: '2', period: 'Fri' }];
+    const onAdd = jest.fn();
+    const view = createOrderView({
+      config,
+      isActive: () => true,
+      article: article({ time_zone: 'UTC' }),
+      choice: { date: tomorrow, time: '11:00', minutes: 120, quantity: 1 },
+      cart,
+      onAdd,
+      onRemove: (id) => {
+        cart.splice(
+          cart.findIndex((line) => line.id === id),
+          1
+        );
+      },
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    await flush();
+    const summary = view.querySelector('.bu-article-summary')!;
+    expect(summary.textContent).toContain('€45.00');
+    expect(summary.textContent).toContain('A deposit of €60.00');
+    expect(view.querySelector('.bu-article-bar')!.textContent).toContain(
+      '3 articles'
+    );
+    expect(view.textContent).toContain('Dry only');
+
+    summary.querySelector<HTMLButtonElement>('.bu-link-button')!.click();
+    expect(summary.textContent).toContain('€35.00');
+
+    summary.querySelector<HTMLButtonElement>('.bu-extra-secondary')!.click();
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'boat', amount: 25 })
+    );
+
+    view.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await flush();
+    expect(
+      create_.mock.calls[0][1].lines.map((l: { code: string }) => l.code)
+    ).toEqual(['wood', 'boat']);
+  });
+
+  it('checks out the order without opening an article', async () => {
+    const line = {
+      id: '1',
+      code: 'wood',
+      quantity: 2,
+      title: '2 × Firewood',
+      period: '',
+      amount: 10,
+      currency: 'EUR',
+      deposit: 5,
+      depositCurrency: 'EUR',
+      terms: null
+    };
+    const cart = [line];
+    const view = createOrderView({
+      config,
+      isActive: () => true,
+      choice: { date: tomorrow, time: '11:00', minutes: 120, quantity: 1 },
+      cart,
+      onAdd: jest.fn(),
+      onRemove: () => cart.splice(0, 1),
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    await flush();
+    expect(free).not.toHaveBeenCalled();
+    const submit = view.querySelector<HTMLButtonElement>('[type=submit]')!;
+    expect(submit.disabled).toBe(false);
+    view.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await flush();
+    expect(create_.mock.calls[0][1].lines).toEqual([
+      { code: 'wood', quantity: 2 }
+    ]);
+
+    const empty = [line];
+    const other = createOrderView({
+      config,
+      isActive: () => true,
+      choice: { date: tomorrow, time: '11:00', minutes: 120, quantity: 1 },
+      cart: empty,
+      onAdd: jest.fn(),
+      onRemove: () => empty.splice(0, 1),
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    other.querySelector<HTMLButtonElement>('.bu-article-lines button')!.click();
+    expect(
+      other.querySelector<HTMLButtonElement>('[type=submit]')!.disabled
+    ).toBe(true);
+  });
+
+  it('words a service with one fixed length as a session', async () => {
+    const { view } = create({
+      article_type: 'service',
+      min_duration_minutes: 60,
+      max_duration_minutes: 60
+    });
+    await flush();
+    expect(view.textContent).toContain('Persons');
+    expect(view.textContent).toContain('Ends:');
+    expect(view.textContent).toContain('I accept the terms');
+    expect(view.textContent).not.toContain('Duration');
+  });
+
+  it('adds up deposits per currency', async () => {
+    const line = {
+      id: '1',
+      code: 'a',
+      quantity: 1,
+      title: 'A',
+      period: '',
+      amount: 10,
+      currency: 'EUR',
+      deposit: 20,
+      depositCurrency: 'GBP',
+      terms: null
+    };
+    const view = createOrderView({
+      config,
+      isActive: () => true,
+      choice: { date: tomorrow, time: '11:00', minutes: 120, quantity: 1 },
+      cart: [line, { ...line, id: '2', depositCurrency: 'EUR', deposit: 50 }],
+      onAdd: jest.fn(),
+      onRemove: jest.fn(),
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    await flush();
+    expect(view.textContent).toContain('£20.00 + €50.00');
   });
 });

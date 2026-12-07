@@ -11,6 +11,7 @@ import {
   type SettingsCurrencies
 } from '../../_lib/currencies';
 import { createOrderView } from './orderView';
+import type { CartLine } from '../../_lib/article_cart';
 import { createSearchView } from './searchView';
 import { createStatusView } from './statusView';
 import type { Choice } from './shared';
@@ -21,6 +22,7 @@ export function mountArticlesPage(
   currencies?: SettingsCurrencies
 ): () => void {
   let view = 0;
+  const cart: CartLine[] = [];
   const allowed =
     currencies?.multi_currency && currencies.allowed.length > 1
       ? currencies.allowed
@@ -50,7 +52,10 @@ export function mountArticlesPage(
         config,
         isActive,
         choice,
-        currencies: allowed,
+        // One order has one currency, so it is fixed once something is added.
+        currencies: cart.length ? [] : allowed,
+        cart,
+        onCheckout: () => order(),
         onChoice: (next) => {
           if (next.currency) storeCurrency(next.currency);
           choice = next;
@@ -60,15 +65,27 @@ export function mountArticlesPage(
     );
   }
 
-  function order(article: Article): void {
+  function order(article?: Article): void {
     show((isActive) =>
       createOrderView({
         config,
         isActive,
         article,
         choice,
+        cart,
+        onAdd: (line) => {
+          cart.push(line);
+          search();
+        },
+        onRemove: (id) => {
+          cart.splice(
+            cart.findIndex((line) => line.id === id),
+            1
+          );
+        },
         onBack: search,
         onPlaced: (token) => {
+          cart.length = 0;
           window.history.replaceState(
             null,
             '',

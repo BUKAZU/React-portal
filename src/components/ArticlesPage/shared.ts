@@ -1,3 +1,4 @@
+import { wallClock } from '../../_lib/article_times';
 import { formatNumber, t } from '../../intl';
 import { FormatIntl, Parse_EN_US } from '../../_lib/date_helper';
 import { ArticleApiError, type ApiConfig } from '../../_lib/articles';
@@ -57,6 +58,42 @@ export function errorBox(error: unknown): HTMLElement {
     { class: 'bukazu-error-message', role: 'alert' },
     errorMessage(error)
   );
+}
+
+export function chips<T extends string | number>(
+  values: T[],
+  selected: T | null,
+  label: (value: T) => string,
+  pick: (value: T) => void
+): HTMLElement[] {
+  return values.map((value) => {
+    const chip = el(
+      'button',
+      {
+        type: 'button',
+        class: 'bu-chip',
+        'aria-pressed': String(value === selected),
+        'data-value': String(value)
+      },
+      label(value)
+    );
+    chip.addEventListener('click', () => pick(value));
+    return chip;
+  });
+}
+
+/** `Sun 27 Dec, 09:00 – 11:00 · 2 h`, in the article's own time zone. */
+export function periodLabel(
+  startsAt: string,
+  endsAt: string,
+  timeZone: string
+): string {
+  const [startDay, startTime] = wallClock(startsAt, timeZone).split(' ');
+  const [endDay, endTime] = wallClock(endsAt, timeZone).split(' ');
+  const end =
+    endDay === startDay ? endTime : `${dateLabel(endDay)}, ${endTime}`;
+  const minutes = (Date.parse(endsAt) - Date.parse(startsAt)) / 60_000;
+  return `${dateLabel(startDay)}, ${startTime} – ${end} · ${durationLabel(minutes)}`;
 }
 
 export function field(label: string, control: HTMLElement): HTMLElement {
