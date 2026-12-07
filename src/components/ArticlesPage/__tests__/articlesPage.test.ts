@@ -70,4 +70,29 @@ describe('articles page', () => {
     expect(status.mock.calls[0][0].token).toBe('tok');
     expect(searching).not.toHaveBeenCalled();
   });
+
+  it('keeps added articles until the order is placed', () => {
+    const currencies = {
+      multi_currency: true,
+      default: 'EUR',
+      allowed: ['EUR', 'GBP']
+    };
+    mountArticlesPage(document.createElement('div'), config, currencies);
+    searching.mock.calls[0][0].onOrder(article());
+    const first = ordering.mock.calls[0][0];
+    first.onAdd({ id: '1' });
+    first.onAdd({ id: '2' });
+
+    const search = searching.mock.calls[searching.mock.calls.length - 1][0];
+    expect(search.cart).toHaveLength(2);
+    expect(search.currencies).toEqual([]);
+
+    search.onCheckout();
+    const checkout = ordering.mock.calls[1][0];
+    expect(checkout.article).toBeUndefined();
+    checkout.onRemove('1');
+    expect(checkout.cart).toEqual([{ id: '2' }]);
+    checkout.onPlaced('tok');
+    expect(checkout.cart).toEqual([]);
+  });
 });

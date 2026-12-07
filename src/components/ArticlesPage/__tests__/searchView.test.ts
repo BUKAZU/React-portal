@@ -1,5 +1,6 @@
 import { fetchArticles, fetchQuote } from '../../../_lib/articles';
 import { createSearchView } from '../searchView';
+import type { CartLine } from '../../../_lib/article_cart';
 import {
   article,
   change,
@@ -28,7 +29,9 @@ function create(isActive = () => true, currencies: string[] = []) {
     choice: { ...choice, currency: currencies[0] },
     currencies,
     onChoice,
-    onOrder
+    onOrder,
+    cart: [],
+    onCheckout: jest.fn()
   });
   const $ = <T extends Element = HTMLElement>(selector: string) =>
     view.querySelector(selector) as T;
@@ -118,7 +121,9 @@ describe('article search view', () => {
       choice: { ...choice, category: 'Land', onlyAvailable: true },
       currencies: [],
       onChoice: jest.fn(),
-      onOrder: jest.fn()
+      onOrder: jest.fn(),
+      cart: [],
+      onCheckout: jest.fn()
     });
     await flush();
     expect(
@@ -261,5 +266,23 @@ describe('article search view', () => {
     first.reject(new Error('late'));
     await flush();
     expect(cards()).toHaveLength(5);
+  });
+
+  it('offers checkout once something is in the order', () => {
+    const onCheckout = jest.fn();
+    const view = createSearchView({
+      config,
+      isActive: () => true,
+      choice,
+      currencies: [],
+      onChoice: jest.fn(),
+      onOrder: jest.fn(),
+      cart: [{ amount: 10, currency: 'EUR' } as CartLine],
+      onCheckout
+    });
+    const basket = view.querySelector('.bu-article-cart')!;
+    expect(basket.textContent).toContain('1 in your order · €10.00');
+    basket.querySelector('button')!.click();
+    expect(onCheckout).toHaveBeenCalled();
   });
 });

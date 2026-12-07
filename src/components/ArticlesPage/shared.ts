@@ -59,6 +59,28 @@ export function errorBox(error: unknown): HTMLElement {
   );
 }
 
+export function chips<T extends string | number>(
+  values: T[],
+  selected: T | null,
+  label: (value: T) => string,
+  pick: (value: T) => void
+): HTMLElement[] {
+  return values.map((value) => {
+    const chip = el(
+      'button',
+      {
+        type: 'button',
+        class: 'bu-chip',
+        'aria-pressed': String(value === selected),
+        'data-value': String(value)
+      },
+      label(value)
+    );
+    chip.addEventListener('click', () => pick(value));
+    return chip;
+  });
+}
+
 export function field(label: string, control: HTMLElement): HTMLElement {
   return el('label', { class: 'bu-field' }, el('span', {}, label), control);
 }

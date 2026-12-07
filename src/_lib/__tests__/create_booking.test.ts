@@ -203,3 +203,23 @@ describe('bookings REST client', () => {
     });
   });
 });
+
+describe('refused articles', () => {
+  it('names the articles that held up the booking', async () => {
+    (mockHttp.post as jest.Mock).mockReturnValue({
+      json: jest.fn().mockRejectedValue(
+        httpErrorWith(422, {
+          error: 'Full',
+          refused_articles: [{ article: 'boat' }]
+        })
+      )
+    });
+    await expect(
+      createBooking({
+        apiUrl: 'https://api.bukazu.com/graphql',
+        locale: 'en',
+        payload: {} as CreateBookingPayload
+      })
+    ).rejects.toMatchObject({ refusedArticles: ['boat'] });
+  });
+});

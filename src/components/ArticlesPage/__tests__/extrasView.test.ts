@@ -1,0 +1,357 @@
+import {
+  fetchFreeWindows,
+  fetchQuote,
+  type Article
+} from '../../../_lib/articles';
+import { createExtrasView } from '../extrasView';
+import {
+  article,
+  change,
+  config,
+  deferred,
+  flush,
+  quote
+} from '../../../__mocks__/articleFixtures';
+
+jest.mock('../../../_lib/articles', () => ({
+  ...jest.requireActual('../../../_lib/articles'),
+  fetchFreeWindows: jest.fn(),
+  fetchQuote: jest.fn()
+}));
+
+const free = fetchFreeWindows as jest.Mock;
+const price = fetchQuote as jest.Mock;
+
+const boat = article({ time_zone: 'UTC', deposit_amount: '50' });
+const tour = article({
+  code: 'tour',
+  name: 'Tour',
+  article_type: 'service',
+  min_duration_minutes: 60,
+  max_duration_minutes: 60,
+  category: { name: 'Fun' },
+  image_url: null,
+  deposit_amount: null,
+  max_quantity_per_order: null,
+  time_zone: 'UTC'
+});
+const wood = article({
+  code: 'wood',
+  name: 'Firewood',
+  article_type: 'sellable',
+  category: { name: 'Shop' },
+  short_description: null,
+  deposit_amount: null
+});
+const bike = article({ code: 'bike', name: 'Bike', time_zone: 'UTC' });
+
+const windowsFor = (date: string) => [
+  { starts_at: `${date}T09:00:00Z`, ends_at: `${date}T13:00:00Z` }
+];
+
+function create(articles: Article[] = [boat, tour, wood, bike]) {
+  const onChange = jest.fn();
+  const view = createExtrasView({
+    config,
+    objectCode: 'NL1',
+    articles,
+    currency: 'EUR',
+    onChange
+  });
+  document.body.replaceChildren(view.element);
+  view.setStay('2026-07-10', '2026-07-12');
+  const $ = <T extends Element = HTMLElement>(selector: string) =>
+    view.element.querySelector(selector) as T;
+  const item = (code: string) => $(`[data-code="${code}"]`);
+  const codes = () =>
+    Array.from(view.element.querySelectorAll('.bu-extra-item')).map(
+      (node) => (node as HTMLElement).dataset.code
+    );
+  const click = (root: Element, text: string) =>
+    Array.from(root.querySelectorAll('button'))
+      .find(
+        (node) =>
+          node.textContent === text || node.getAttribute('aria-label') === text
+      )!
+      .click();
+  const lines = () => onChange.mock.calls[onChange.mock.calls.length - 1][0];
+  const incomplete = () =>
+    onChange.mock.calls[onChange.mock.calls.length - 1][1];
+  const selects = () => view.element.querySelectorAll('select');
+  return {
+    view,
+    $,
+    item,
+    codes,
+    click,
+    lines,
+    incomplete,
+    selects,
+    onChange
+  };
+}
+
+describe('extras section of the booking form', () => {
+  beforeAll(() => {
+    // jsdom has no CSS.escape.
+    Object.assign(globalThis, {
+      CSS: { escape: (value: string) => value.replace(/"/g, '\\"') }
+    });
+  });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    free.mockImplementation((_c, _code, date: string) =>
+      Promise.resolve(windowsFor(date))
+    );
+    price.mockResolvedValue(quote());
+  });
+
+  it('shows three articles first and no search with only a few', () => {
+    const many = create();
+    expect(many.codes()).toEqual(['boat', 'tour', 'wood']);
+    many.click(many.view.element, 'Show all 4 extras');
+    expect(many.codes()).toHaveLength(4);
+
+    const few = create([boat]);
+    expect(few.$('input[type=search]')).toBeNull();
+    expect(few.codes()).toEqual(['boat']);
+  });
+
+  it('adds a rental for a day of the stay and can change it', async () => {
+    const { item, click, lines, incomplete, codes } = create();
+    click(item('boat'), 'Add');
+    expect(incomplete()).toEqual(['boat']);
+    await flush();
+
+    expect(lines()).toEqual([
+      {
+        code: 'boat',
+        quantity: 1,
+        starts_at: '2026-07-10T09:00:00.000Z',
+        duration_minutes: 60
+      }
+    ]);
+    expect(item('boat').textContent).toContain('Return:');
+    expect(item('boat').textContent).toContain('€25.00');
+    expect(item('boat').textContent).toContain('A deposit of €50.00');
+    expect(free.mock.calls[0][4]).toBe('NL1');
+    expect(price.mock.calls[0][5]).toBe('NL1');
+
+    const press = async (selector: string, index: number) => {
+      (
+        item('boat').querySelectorAll(selector)[index] as HTMLButtonElement
+      ).click();
+      await flush();
+    };
+    await press('.bu-extra-day button', 1);
+    await press('.bu-extra-duration button', 1);
+    await press('.bu-extra-time button', 2);
+    click(item('boat'), 'One more');
+    await flush();
+    expect(lines()[0]).toMatchObject({
+      quantity: 2,
+      duration_minutes: 120,
+      starts_at: '2026-07-11T11:00:00.000Z'
+    });
+    const calls = price.mock.calls.length;
+    click(item('boat'), 'One more'); // at the maximum
+    expect(price.mock.calls.length).toBe(calls);
+    click(item('boat'), 'One fewer');
+    await flush();
+    expect(codes()[0]).toBe('boat');
+
+    click(item('boat'), 'Remove');
+    expect(lines()).toEqual([]);
+  });
+
+  it('words services and products differently', async () => {
+    price.mockResolvedValue(quote({ remaining: 2 }));
+    const { item, click, lines } = create();
+    click(item('tour'), 'Add');
+    click(item('wood'), 'Add');
+    await flush();
+
+    expect(item('tour').textContent).toContain('Persons');
+    expect(item('tour').textContent).toContain('Ends:');
+    expect(item('tour').querySelector('.bu-extra-duration')).toBeNull();
+    expect(item('wood').textContent).toContain('Only 2 left');
+    expect(item('wood').querySelector('.bu-extra-day')).toBeNull();
+    expect(lines()[1]).toEqual({ code: 'wood', quantity: 1 });
+    click(item('tour'), 'One more');
+    await flush();
+    expect(lines()[0].quantity).toBe(2);
+  });
+
+  it('explains why an added article cannot be booked', async () => {
+    const { item, click, incomplete } = create();
+    free.mockResolvedValueOnce([]);
+    click(item('boat'), 'Add');
+    await flush();
+    expect(item('boat').textContent).toContain('No times available');
+
+    price.mockResolvedValueOnce(quote({ available: false }));
+    click(item('wood'), 'Add');
+    await flush();
+    expect(item('wood').textContent).toContain('Not available');
+
+    free.mockRejectedValueOnce(new Error('x'));
+    click(item('tour'), 'Add');
+    await flush();
+    expect(item('tour').textContent).toContain('something went wrong');
+    expect(incomplete()).toEqual(['boat', 'tour', 'wood']);
+  });
+
+  it('never offers a time that ends after departure', async () => {
+    free.mockResolvedValue([
+      { starts_at: '2026-07-12T23:00:00Z', ends_at: '2026-07-13T02:00:00Z' }
+    ]);
+    const { item, click, incomplete } = create();
+    click(item('boat'), 'Add');
+    await flush();
+    expect(incomplete()).toEqual(['boat']);
+  });
+
+  it('ignores answers for a removed or changed article', async () => {
+    const windows = deferred<unknown>();
+    const failure = deferred<unknown>();
+    const answer = deferred<unknown>();
+    free.mockReturnValueOnce(windows.promise);
+    free.mockReturnValueOnce(failure.promise);
+    price.mockReturnValueOnce(answer.promise);
+    const { item, click, lines } = create();
+    click(item('boat'), 'Add');
+    click(item('tour'), 'Add');
+    click(item('wood'), 'Add');
+    click(item('boat'), 'Remove');
+    click(item('tour'), 'Remove');
+    click(item('wood'), 'Remove');
+    windows.resolve([]);
+    failure.reject(new Error('late'));
+    answer.resolve(quote());
+    await flush();
+    expect(lines()).toEqual([]);
+  });
+
+  it('searches by text, type and category', async () => {
+    const { $, item, click, codes, view } = create();
+    const search = $<HTMLInputElement>('input[type=search]');
+    search.value = 'fire';
+    search.dispatchEvent(new Event('input'));
+    expect(codes()).toEqual(['wood']);
+    search.value = 'zzz';
+    search.dispatchEvent(new Event('input'));
+    expect(view.element.textContent).toContain('No articles found');
+    click(view.element, 'Clear filters');
+
+    click(view.element, 'Services');
+    expect(codes()).toEqual(['tour']);
+    expect((document.activeElement as HTMLElement).textContent).not.toBeNull();
+    click(view.element, 'Everything');
+    click(view.element, 'Shop');
+    expect(codes()).toEqual(['wood']);
+    click(view.element, 'All categories');
+
+    click(item('boat'), 'Add');
+    await flush();
+    click(view.element, 'Products');
+    expect(codes()).toEqual(['boat', 'wood']);
+  });
+
+  it('keeps focus on a control across redraws', async () => {
+    const { view } = create();
+    const chip = Array.from(view.element.querySelectorAll('button')).find(
+      (node) => node.textContent === 'Services'
+    )!;
+    chip.focus();
+    chip.click();
+    expect(document.activeElement!.textContent).toBe('Services');
+  });
+
+  it('shows availability on the chosen day and time', async () => {
+    free.mockImplementation((_c, code: string, date: string) => {
+      if (code === 'boat') return Promise.resolve([]);
+      if (code === 'bike') return Promise.reject(new Error('x'));
+      return Promise.resolve(windowsFor(date));
+    });
+    const { selects, item, codes, view, click } = create();
+    const [day, time] = selects();
+    expect(time.disabled).toBe(true);
+    change(day, '2026-07-11');
+    await flush();
+    expect(item('boat').textContent).toContain('Not free on');
+    expect(item('boat').querySelector('button')).toBeNull();
+    expect(item('tour').textContent).toContain('Free on');
+    expect(item('bike').textContent).not.toContain('ree on');
+    expect(codes()[codes().length - 1]).toBe('boat');
+
+    change(time, '15:00');
+    expect(item('tour').textContent).toContain('Not free on');
+    change(time, '10:00');
+    click(item('tour'), 'Add');
+    await flush();
+    expect(
+      item('tour').querySelector('[aria-pressed=true][data-value*="T10:00"]')
+    ).not.toBeNull();
+
+    click(view.element, 'Clear filters');
+    expect(time.disabled).toBe(true);
+  });
+
+  it('drops articles that fall outside new dates and rechecks the rest', async () => {
+    const { view, item, click, lines, selects } = create();
+    click(item('boat'), 'Add');
+    click(item('wood'), 'Add');
+    change(selects()[0], '2026-07-11');
+    await flush();
+
+    view.setStay('2026-08-01', '2026-08-02');
+    await flush();
+    expect(view.element.textContent).toContain('Boat fell outside');
+    expect(lines()).toEqual([{ code: 'wood', quantity: 1 }]);
+    expect(selects()[0].value).toBe('');
+  });
+
+  it('points at refused articles and rechecks them', async () => {
+    const { view, item, click, lines } = create();
+    click(item('boat'), 'Add');
+    await flush();
+    const calls = price.mock.calls.length;
+    view.refuse(['boat', 'bike']);
+    await flush();
+    expect(view.element.textContent).toContain('has not been made');
+    expect(price.mock.calls.length).toBe(calls + 1);
+    click(view.element.querySelector('.bu-extras-notice')!, 'Remove');
+    expect(lines()).toEqual([]);
+  });
+
+  it('scrolls to a refusal and copes with a missing category', () => {
+    const { view } = create([article({ category: null })]);
+    view.element.scrollIntoView = jest.fn();
+    view.refuse([]);
+    expect(view.element.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('opens the phone search panel and keeps Enter from booking', () => {
+    const { view, $, click } = create();
+    const open = () => view.element.classList.contains('bu-open');
+    const key = (node: Element, name: string) => {
+      const event = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        cancelable: true
+      });
+      node.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    click(view.element, 'Search extras');
+    expect(open()).toBe(true);
+    click(view.element, 'Done');
+    expect(open()).toBe(false);
+    click(view.element, 'Search extras');
+    expect(key($('input[type=search]'), 'Enter')).toBe(true);
+    expect(key(view.element, 'Enter')).toBe(false);
+    key(view.element, 'Escape');
+    expect(open()).toBe(false);
+  });
+});

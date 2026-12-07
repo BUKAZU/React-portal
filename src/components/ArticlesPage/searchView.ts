@@ -11,6 +11,7 @@ import {
   durationOptions
 } from '../../_lib/article_times';
 import { el } from '../../_lib/dom';
+import { sumAmounts, type CartLine } from '../../_lib/article_cart';
 import {
   dateLabel,
   durationLabel,
@@ -28,6 +29,9 @@ interface SearchViewOptions extends ViewContext {
   currencies: string[];
   onChoice: (choice: Choice) => void;
   onOrder: (article: Article) => void;
+  /** What the guest already added to the order. */
+  cart: CartLine[];
+  onCheckout: () => void;
 }
 
 interface Result {
@@ -129,7 +133,9 @@ export function createSearchView({
   choice,
   currencies,
   onChoice,
-  onOrder
+  onOrder,
+  cart,
+  onCheckout
 }: SearchViewOptions): HTMLElement {
   let current = { ...choice };
   let articles: Article[] | null = null;
@@ -370,6 +376,26 @@ export function createSearchView({
     }
   });
 
+  let basket: HTMLElement | null = null;
+  if (cart.length) {
+    const checkout = el(
+      'button',
+      { type: 'button', class: 'bu-article-order' },
+      t('checkout')
+    );
+    checkout.addEventListener('click', onCheckout);
+    basket = el(
+      'div',
+      { class: 'bu-article-cart' },
+      el(
+        'span',
+        {},
+        `${t('in_your_order', { count: cart.length })} · ${money(sumAmounts(cart), cart[0].currency)}`
+      ),
+      checkout
+    );
+  }
+
   void search();
 
   return el(
@@ -383,6 +409,7 @@ export function createSearchView({
       { class: 'bu-article-results' },
       el('h2', {}, t('articles_title')),
       summary,
+      basket,
       list
     )
   );

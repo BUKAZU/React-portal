@@ -1,3 +1,4 @@
+import type { BookingArticleLine } from './article_extras';
 import type { PossibleValues } from '../components/CalendarPage/formParts/form_types';
 
 /**
@@ -42,6 +43,8 @@ export interface CreateBookingPayload {
   discount_code?: string;
   discount_reason?: string;
   currency?: string;
+  /** Booked and paid together with the stay; all or nothing. */
+  articles?: BookingArticleLine[];
 }
 
 interface BuildBookingPayloadParams {
@@ -50,6 +53,7 @@ interface BuildBookingPayloadParams {
   portalCode: string;
   locale: string;
   sessionIdentifier: string | null;
+  articles?: BookingArticleLine[];
 }
 
 /**
@@ -128,7 +132,8 @@ export function buildBookingPayload({
   objectCode,
   portalCode,
   locale,
-  sessionIdentifier
+  sessionIdentifier,
+  articles
 }: BuildBookingPayloadParams): CreateBookingPayload {
   const payload: CreateBookingPayload = {
     portal_code: portalCode,
@@ -160,6 +165,10 @@ export function buildBookingPayload({
     if (value !== undefined) {
       payload[field] = value;
     }
+  }
+
+  if (articles?.length) {
+    payload.articles = articles;
   }
 
   return payload;

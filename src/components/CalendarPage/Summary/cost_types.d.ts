@@ -32,6 +32,13 @@ export type PricesType = {
   discounted_price: number;
   /** Total_price plus the costs left out of it (e.g. a deposit). Absent on older backends. */
   amount_due?: number;
+  /** Present when the price request carried articles. */
+  article_costs?: {
+    code: string;
+    name: string;
+    quantity: number;
+    amount: number;
+  }[];
   /** ISO 4217 currency code, e.g. "EUR". Returned by the REST price endpoint. */
   currency: string;
 };

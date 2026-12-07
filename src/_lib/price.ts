@@ -1,6 +1,12 @@
 import { http } from './http_client';
 import { HTTPError } from 'ky';
 import {
+  appendArticleParams,
+  ArticleRefusedError,
+  refusedCodes,
+  type BookingArticleLine
+} from './article_extras';
+import {
   CostType,
   PricesType
 } from '../components/CalendarPage/Summary/cost_types';
@@ -55,6 +61,8 @@ interface FetchPriceParams {
   costs?: Record<string, string | number>;
   /** Also return the accommodation metadata (booking form only). */
   includeAccommodation?: boolean;
+  /** Articles booked with the stay. */
+  articles?: BookingArticleLine[];
 }
 
 const PRICE_PATH = '/portal_api/v1/accommodations/price';
@@ -90,7 +98,8 @@ export function buildPriceUrl({
   discount,
   discountCode,
   costs,
-  includeAccommodation
+  includeAccommodation,
+  articles
 }: Omit<FetchPriceParams, 'locale'>): string {
   const url = new URL(PRICE_PATH, new URL(apiUrl).origin);
   const params = new URLSearchParams({
@@ -113,6 +122,8 @@ export function buildPriceUrl({
   }
   if (includeAccommodation) params.set('include_accommodation', 'true');
 
+  if (articles) appendArticleParams(params, articles);
+
   url.search = params.toString();
   return url.toString();
 }
@@ -134,6 +145,17 @@ export async function fetchPrice(
   } catch (error) {
     if (error instanceof HTTPError) {
       if (error.response.status === NO_PRICES_STATUS) {
+        // A missing price period and a refused article share this status.
+        let body: { error?: string } | null = null;
+        try {
+          body = await error.response.json();
+        } catch {
+          // No readable body: treat it as a missing price period.
+        }
+        const codes = refusedCodes(body);
+        if (codes.length) {
+          throw new ArticleRefusedError(body!.error ?? '', codes);
+        }
         throw new PriceUnavailableError(params.startsAt, params.endsAt);
       }
       throw new Error(`Price request failed (${error.response.status})`);
