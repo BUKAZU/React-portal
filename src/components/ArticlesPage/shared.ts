@@ -1,0 +1,77 @@
+import { formatNumber, t } from '../../intl';
+import { FormatIntl, Parse_EN_US } from '../../_lib/date_helper';
+import { ArticleApiError, type ApiConfig } from '../../_lib/articles';
+import { el } from '../../_lib/dom';
+
+/** The visitor's search choices, carried over to the order view. */
+export interface Choice {
+  date: string;
+  time: string;
+  minutes: number;
+  quantity: number;
+  /** Undefined on a single-currency portal. */
+  currency?: string;
+  /** Result filters, kept so that returning to the search restores them. */
+  category?: string;
+  onlyAvailable?: boolean;
+}
+
+export interface ViewContext {
+  config: ApiConfig;
+  /** False once the view has been replaced; late responses must be dropped. */
+  isActive: () => boolean;
+}
+
+export function money(value: number | string, currency: string): string {
+  return formatNumber(Number(value), { style: 'currency', currency });
+}
+
+export function durationLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [
+    hours ? t('duration_hours', { count: hours }) : '',
+    rest ? t('duration_minutes', { count: rest }) : ''
+  ]
+    .join(' ')
+    .trim();
+}
+
+export function dateLabel(date: string): string {
+  return FormatIntl(Parse_EN_US(date), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short'
+  });
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof ArticleApiError
+    ? error.message
+    : t('something_went_wrong_please_try_again');
+}
+
+export function errorBox(error: unknown): HTMLElement {
+  return el(
+    'p',
+    { class: 'bukazu-error-message', role: 'alert' },
+    errorMessage(error)
+  );
+}
+
+export function field(label: string, control: HTMLElement): HTMLElement {
+  return el('label', { class: 'bu-field' }, el('span', {}, label), control);
+}
+
+export function select(
+  name: string,
+  options: [value: string, label: string][],
+  selected: string
+): HTMLSelectElement {
+  const node = el('select', { name });
+  node.append(
+    ...options.map(([value, label]) => el('option', { value }, label))
+  );
+  node.value = selected;
+  return node;
+}

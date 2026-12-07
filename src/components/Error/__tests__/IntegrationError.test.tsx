@@ -101,4 +101,23 @@ describe('IntegrationError', () => {
     renderError({ portalCode: '', locale: 'en' });
     expect(sentryLib.reportMessage).toHaveBeenCalledTimes(1);
   });
+
+  it('accepts the articles page', () => {
+    renderError({ portalCode: 'VALID', locale: 'en', pageType: 'articles' });
+
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('warns without a locale and logs filters that are not an object', () => {
+    const filters = [] as unknown as Record<string, never>;
+    renderError({ portalCode: 'VALID', filters });
+
+    expect(console.warn).toHaveBeenCalledWith(
+      'No locale is set; defaulting to English.'
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      'Filters variable is not an object',
+      filters
+    );
+  });
 });
