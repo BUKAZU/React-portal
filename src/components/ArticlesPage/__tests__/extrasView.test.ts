@@ -95,7 +95,9 @@ describe('extras section of the booking form', () => {
   beforeAll(() => {
     // jsdom has no CSS.escape.
     Object.assign(globalThis, {
-      CSS: { escape: (value: string) => value.replace(/"/g, '\\"') }
+      CSS: {
+        escape: (value: string) => value.replace(/["\\]/g, '\\$&')
+      }
     });
   });
 
