@@ -22,6 +22,9 @@ jest.mock('../CalendarPage/CalendarPage', () => () => (
 jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
   <div data-testid="reviews-page" />
 ));
+jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
+  <div data-testid="articles-page" />
+));
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../Error', () => ({
   ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
@@ -208,6 +211,59 @@ describe('App loading and error states', () => {
     expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
   });
 
+  it('wraps a rejection that is not an Error', async () => {
+    mockedLoadPortalSite.mockRejectedValue('boom');
+
+    await act(async () => {
+      root.render(
+        <AppContext.Provider
+          value={{ locale: 'en', portalCode: 'TEST', objectCode: '' }}
+        >
+          <App locale="en" />
+        </AppContext.Provider>
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+  });
+
+  it.each(['success', 'failure'])(
+    'ignores a late %s after unmounting',
+    async (outcome) => {
+      let settle: () => void = () => undefined;
+      mockedLoadPortalSite.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            settle = () =>
+              outcome === 'success'
+                ? resolve(makePortalSite())
+                : reject(new Error('late'));
+          })
+      );
+      const element = document.createElement('div');
+      const other = createRoot(element);
+
+      await act(async () => {
+        other.render(
+          <AppContext.Provider
+            value={{ locale: 'en', portalCode: 'TEST', objectCode: '' }}
+          >
+            <App locale="en" />
+          </AppContext.Provider>
+        );
+      });
+      act(() => other.unmount());
+      await act(async () => {
+        settle();
+      });
+
+      expect(element.innerHTML).toBe('');
+    }
+  );
+
   it('renders ApiError when the query fails', async () => {
     mockedLoadPortalSite.mockRejectedValue(new Error('Network error'));
 
@@ -250,6 +306,16 @@ describe('App page routing', () => {
       container.querySelector('[data-testid="reviews-page"]')
     ).not.toBeNull();
     expect(container.querySelector('[data-testid="calendar-page"]')).toBeNull();
+  });
+
+  it('renders the articles page without loading search or booking fields', async () => {
+    await renderApp('', 'articles');
+    expect(
+      container.querySelector('[data-testid="articles-page"]')
+    ).not.toBeNull();
+    expect(mockedLoadPortalSite).toHaveBeenCalledWith(
+      expect.objectContaining({ isSearchPage: false, isBookingPage: false })
+    );
   });
 
   it('renders SearchPage when objectCode is not set', async () => {

@@ -24,7 +24,7 @@ export default function IntegrationError({
     errors.push(message);
   }
 
-  if (pageType && pageType !== 'reviews') {
+  if (pageType && pageType !== 'reviews' && pageType !== 'articles') {
     let message = `'${pageType}' is not a valid page`;
     console.error(message);
     errors.push(message);
