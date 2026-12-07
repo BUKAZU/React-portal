@@ -260,17 +260,24 @@ export function createOrderView({
       ? t('articles_count', { count: lines.length })
       : [when.textContent, returns.textContent].filter(Boolean).join(' · ');
     barPrice.textContent = price.textContent;
-    const deposits = cart.concat(line ? [line] : []);
-    const pending = article && !line;
-    const amount =
-      deposits.reduce((total, item) => total + item.deposit, 0) +
-      (pending ? Number(article.deposit_amount) * quantity : 0);
-    deposit.textContent =
-      amount > 0
-        ? t('article_deposit_note', {
-            amount: money(amount, article?.currency ?? cart[0].depositCurrency)
-          })
-        : '';
+    // Deposits are in each article's own currency, so they add up per currency.
+    const deposits = new Map<string, number>();
+    const addDeposit = (currency: string, amount: number): void => {
+      if (amount > 0) {
+        deposits.set(currency, (deposits.get(currency) ?? 0) + amount);
+      }
+    };
+    cart.forEach((item) => addDeposit(item.depositCurrency, item.deposit));
+    if (article) {
+      addDeposit(article.currency, Number(article.deposit_amount) * quantity);
+    }
+    deposit.textContent = deposits.size
+      ? t('article_deposit_note', {
+          amount: Array.from(deposits, ([currency, amount]) =>
+            money(amount, currency)
+          ).join(' + ')
+        })
+      : '';
     // Nothing may change while an order is being placed.
     Array.from(form.elements).forEach((control) =>
       control.toggleAttribute('disabled', submitting)

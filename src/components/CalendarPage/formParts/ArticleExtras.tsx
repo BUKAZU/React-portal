@@ -43,6 +43,7 @@ function ArticleExtras({
     viewRef.current = view;
     containerRef.current!.replaceChildren(view.element);
     return () => {
+      view.dispose();
       view.element.remove();
       // What was added goes with the section.
       onChange([], []);

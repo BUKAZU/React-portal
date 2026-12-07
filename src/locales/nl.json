@@ -289,5 +289,6 @@
   "persons_label": "Personen",
   "add_and_choose_more": "Toevoegen en verder kiezen",
   "checkout": "Afrekenen",
-  "in_your_order": "{count} in je bestelling"
+  "in_your_order": "{count} in je bestelling",
+  "time_taken": "Die tijd is niet meer beschikbaar. Kies een andere."
 }

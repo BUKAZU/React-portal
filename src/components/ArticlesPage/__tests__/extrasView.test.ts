@@ -334,6 +334,67 @@ describe('extras section of the booking form', () => {
     expect(view.element.scrollIntoView).toHaveBeenCalled();
   });
 
+  it('never swaps a chosen time for another one', async () => {
+    const { view, item, click, incomplete, lines } = create();
+    click(item('boat'), 'Add');
+    await flush();
+
+    free.mockResolvedValue([
+      { starts_at: '2026-07-10T11:00:00Z', ends_at: '2026-07-10T13:00:00Z' }
+    ]);
+    view.refuse(['boat']);
+    await flush();
+    expect(incomplete()).toEqual(['boat']);
+    expect(item('boat').textContent).toContain('no longer available');
+    expect(item('boat').textContent).not.toContain('Return:');
+    click(item('boat'), 'One more');
+    await flush();
+    expect(incomplete()).toEqual(['boat']);
+
+    click(item('boat'), '11:00');
+    await flush();
+    expect(lines()[0].starts_at).toBe('2026-07-10T11:00:00.000Z');
+  });
+
+  it('stays silent once disposed', async () => {
+    const answer = deferred<unknown>();
+    price.mockReturnValueOnce(answer.promise);
+    const { view, item, click, onChange } = create();
+    click(item('wood'), 'Add');
+    view.dispose();
+    const calls = onChange.mock.calls.length;
+    answer.resolve(quote());
+    await flush();
+    expect(onChange.mock.calls.length).toBe(calls);
+  });
+
+  it('keeps the page behind the open panel out of reach', () => {
+    const { view, click, $ } = create();
+    const outside = document.createElement('button');
+    const alreadyInert = document.createElement('div');
+    alreadyInert.setAttribute('inert', '');
+    document.body.append(outside, alreadyInert);
+
+    click(view.element, 'Search extras');
+    click(view.element, 'Search extras');
+    expect(view.element.getAttribute('role')).toBe('dialog');
+    expect(outside.hasAttribute('inert')).toBe(true);
+    expect(document.activeElement).toBe($('input[type=search]'));
+
+    window.dispatchEvent(new Event('resize'));
+    expect(view.element.classList.contains('bu-open')).toBe(true);
+    $<HTMLElement>('.bu-extras-done').style.display = 'none';
+    window.dispatchEvent(new Event('resize'));
+    expect(view.element.hasAttribute('role')).toBe(false);
+    expect(outside.hasAttribute('inert')).toBe(false);
+    expect(alreadyInert.hasAttribute('inert')).toBe(true);
+    expect(document.activeElement).toBe($('.bu-extras-browse'));
+
+    click(view.element, 'Search extras');
+    view.dispose();
+    expect(outside.hasAttribute('inert')).toBe(false);
+  });
+
   it('opens the phone search panel and keeps Enter from booking', () => {
     const { view, $, click } = create();
     const open = () => view.element.classList.contains('bu-open');

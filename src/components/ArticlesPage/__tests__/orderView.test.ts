@@ -486,4 +486,31 @@ describe('article order view', () => {
     expect(view.textContent).toContain('I accept the terms');
     expect(view.textContent).not.toContain('Duration');
   });
+
+  it('adds up deposits per currency', async () => {
+    const line = {
+      id: '1',
+      code: 'a',
+      quantity: 1,
+      title: 'A',
+      period: '',
+      amount: 10,
+      currency: 'EUR',
+      deposit: 20,
+      depositCurrency: 'GBP',
+      terms: null
+    };
+    const view = createOrderView({
+      config,
+      isActive: () => true,
+      choice: { date: tomorrow, time: '11:00', minutes: 120, quantity: 1 },
+      cart: [line, { ...line, id: '2', depositCurrency: 'EUR', deposit: 50 }],
+      onAdd: jest.fn(),
+      onRemove: jest.fn(),
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    await flush();
+    expect(view.textContent).toContain('£20.00 + €50.00');
+  });
 });

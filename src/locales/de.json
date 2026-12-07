@@ -288,5 +288,6 @@
   "persons_label": "Personen",
   "add_and_choose_more": "Hinzufügen und weiter wählen",
   "checkout": "Zur Kasse",
-  "in_your_order": "{count} in deiner Bestellung"
+  "in_your_order": "{count} in deiner Bestellung",
+  "time_taken": "Diese Zeit ist nicht mehr verfügbar. Wähle eine andere."
 }

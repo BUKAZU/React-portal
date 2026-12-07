@@ -40,6 +40,8 @@ export interface ExtrasView {
   setStay: (arrival: string, departure: string) => void;
   /** Points the guest at articles that stand in the way of booking. */
   refuse: (codes: string[]) => void;
+  /** Call before dropping the view: late answers are ignored from then on. */
+  dispose: () => void;
 }
 
 interface Pick {
@@ -81,6 +83,9 @@ export function createExtrasView({
   let day = '';
   let time = '';
   let showAll = false;
+  let disposed = false;
+  /** Elements made inert while the full screen panel is open. */
+  let covered: Element[] = [];
 
   const notice = el('div', { class: 'bu-extras-notice', role: 'alert' });
   const list = el('div', { class: 'bu-extras-list' });
@@ -118,9 +123,51 @@ export function createExtrasView({
     render();
   });
 
-  const setOpen = (open: boolean): void => {
+  const browse = button(
+    t('search_extras'),
+    'bu-extra-secondary bu-extras-browse',
+    () => setOpen(true)
+  );
+  const done = button(t('done'), 'bu-extra-secondary bu-extras-done', () =>
+    setOpen(false)
+  );
+
+  /** On narrow screens the section opens as a full screen dialog. */
+  function setOpen(open: boolean): void {
+    if (open === element.classList.contains('bu-open')) return;
     element.classList.toggle('bu-open', open);
-  };
+    if (open) {
+      element.setAttribute('role', 'dialog');
+      element.setAttribute('aria-modal', 'true');
+      element.setAttribute('aria-label', t('search_extras'));
+      // Everything beside the section and its ancestors is out of reach.
+      let node: Element = element;
+      while (node !== document.body && node.parentElement) {
+        covered.push(
+          ...Array.from(node.parentElement.children).filter(
+            (sibling) => sibling !== node && !sibling.hasAttribute('inert')
+          )
+        );
+        node = node.parentElement;
+      }
+      covered.forEach((other) => other.setAttribute('inert', ''));
+      window.addEventListener('resize', closeWhenWide);
+      search.focus();
+    } else {
+      ['role', 'aria-modal', 'aria-label'].forEach((name) =>
+        element.removeAttribute(name)
+      );
+      covered.forEach((other) => other.removeAttribute('inert'));
+      covered = [];
+      window.removeEventListener('resize', closeWhenWide);
+      browse.focus();
+    }
+  }
+
+  /** The panel only exists on narrow screens, where "Done" is shown. */
+  function closeWhenWide(): void {
+    if (getComputedStyle(done).display === 'none') setOpen(false);
+  }
 
   const element = el('div', {
     class: `form-section bup-16 bu-articles bu-extras-section${searchable ? ' bu-searchable' : ''}`
@@ -131,11 +178,7 @@ export function createExtrasView({
     notice,
     ...(searchable
       ? [
-          button(
-            t('search_extras'),
-            'bu-extra-secondary bu-extras-browse',
-            () => setOpen(true)
-          ),
+          browse,
           el(
             'div',
             { class: 'bu-extras-controls' },
@@ -154,7 +197,7 @@ export function createExtrasView({
       : []),
     list,
     more,
-    button(t('done'), 'bu-extra-secondary bu-extras-done', () => setOpen(false))
+    done
   );
 
   function slotsFor(
@@ -182,6 +225,7 @@ export function createExtrasView({
     (!isTimed(article) || !!pick.start);
 
   function emit(): void {
+    if (disposed) return;
     const lines: BookingArticleLine[] = [];
     const incomplete: string[] = [];
     articles.forEach((article) => {
@@ -227,11 +271,12 @@ export function createExtrasView({
         if (stale()) return;
         pick.windows = windows;
         const slots = slotsFor(article, windows, pick.minutes);
-        const slot =
-          slots.find((option) => option.at === pick.start) ??
-          slots.find((option) => option.time === pick.time) ??
-          slots[0];
-        pick.start = slot?.at ?? null;
+        // A time that was already chosen is never swapped for another one:
+        // when it is gone the guest has to pick again.
+        const slot = pick.start
+          ? slots.find((option) => option.at === pick.start)
+          : (slots.find((option) => option.time === pick.time) ?? slots[0]);
+        pick.start = slot?.at ?? pick.start;
         pick.time = slot?.time ?? pick.time;
         if (slot) {
           window = {
@@ -241,7 +286,7 @@ export function createExtrasView({
             ).toISOString()
           };
         } else {
-          pick.problem = t('no_times_available');
+          pick.problem = t(slots.length ? 'time_taken' : 'no_times_available');
         }
       }
       if (!isTimed(article) || window) {
@@ -352,8 +397,8 @@ export function createExtrasView({
     };
     const slots = slotsFor(article, pick.windows, pick.minutes);
     let ends = '';
-    if (pick.start) {
-      const end = Date.parse(pick.start) + pick.minutes * 60_000;
+    if (slots.some((slot) => slot.at === pick.start)) {
+      const end = Date.parse(pick.start!) + pick.minutes * 60_000;
       const [date, at] = wallClock(end, article.time_zone).split(' ');
       ends = t(service ? 'ends_at' : 'return_at', {
         time: `${dateLabel(date)}, ${at}`
@@ -629,6 +674,10 @@ export function createExtrasView({
         if (pick) void reload(article, pick);
       });
       element.scrollIntoView?.({ block: 'center' });
+    },
+    dispose() {
+      setOpen(false);
+      disposed = true;
     }
   };
 }

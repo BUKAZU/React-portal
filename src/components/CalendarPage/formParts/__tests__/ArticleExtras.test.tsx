@@ -18,7 +18,8 @@ describe('ArticleExtras', () => {
     const view = {
       element: document.createElement('section'),
       setStay: jest.fn(),
-      refuse: jest.fn()
+      refuse: jest.fn(),
+      dispose: jest.fn()
     };
     (createExtrasView as jest.Mock).mockReturnValue(view);
     const container = document.createElement('div');
@@ -54,6 +55,7 @@ describe('ArticleExtras', () => {
     expect(view.refuse).toHaveBeenCalledWith(['boat']);
     expect(container.querySelector('section')).not.toBeNull();
     act(() => root.unmount());
+    expect(view.dispose).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith([], []);
   });
 });

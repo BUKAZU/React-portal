@@ -344,7 +344,7 @@
 }
 
 /* Extras inside the accommodation booking form. */
-#bukazu-app .bu-articles.bu-extras-section {
+:is(#bukazu-app, .bu-portal) .bu-articles.bu-extras-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -435,6 +435,9 @@
         position: fixed;
         inset: 0;
         z-index: 9998;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 16px;
         overflow-y: auto;
         background: #fff;
         .bu-extras-browse {
@@ -451,7 +454,7 @@
   }
 }
 
-#bukazu-app .bu-articles {
+:is(#bukazu-app, .bu-portal) .bu-articles {
   .bu-article-cart {
     display: flex;
     align-items: center;
@@ -482,7 +485,7 @@
   }
 }
 
-#bukazu-app .bu-cost-period {
+:is(#bukazu-app, .bu-portal) .bu-cost-period {
   display: block;
   color: #5f6368;
 }
