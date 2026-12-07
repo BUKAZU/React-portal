@@ -8,6 +8,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import CostSummary from '../CostSummary';
+import { ArticleRefusedError } from '../../../../_lib/article_extras';
 import { AppContext } from '../../../AppContext';
 
 const mockFetchPrice = jest.fn();
@@ -127,6 +128,19 @@ describe('CostSummary', () => {
     const { container, root } = renderComponent();
 
     expect(container.textContent).toContain('Loading...');
+    act(() => {
+      root?.unmount();
+    });
+    container.remove();
+  });
+
+  it('shows why an article was refused', async () => {
+    mockFetchPrice.mockRejectedValue(
+      new ArticleRefusedError('The boat is full', ['boat'])
+    );
+    const { container, root } = await renderComponentAsync();
+
+    expect(container.textContent).toBe('The boat is full');
     act(() => {
       root?.unmount();
     });

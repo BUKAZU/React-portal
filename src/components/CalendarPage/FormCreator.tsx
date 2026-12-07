@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
 import { t } from '../../intl';
@@ -50,6 +51,11 @@ import { validateForm } from './formParts/Validations';
 import { PossibleValues, SingleBookingFieldType } from './formParts/form_types';
 import { HouseType } from '../../types';
 import type { AppPortalSite } from '../loadPortalSite';
+import ArticleExtras from './formParts/ArticleExtras';
+import {
+  billableArticles,
+  type BookingArticleLine
+} from '../../_lib/article_extras';
 
 interface Props {
   house: HouseType;
@@ -158,6 +164,20 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const [datesOpen, setDatesOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [prices, setPrices] = useState<PricesType | null>(null);
+  const [articleLines, setArticleLines] = useState<BookingArticleLine[]>([]);
+  const [refusal, setRefusal] = useState<{ codes: string[] } | null>(null);
+  const incompleteArticles = useRef<string[]>([]);
+  const changeArticles = useCallback(
+    (lines: BookingArticleLine[], incomplete: string[]) => {
+      incompleteArticles.current = incomplete;
+      // Keep the identity when nothing changed, so the price is not refetched.
+      setArticleLines((current) =>
+        JSON.stringify(current) === JSON.stringify(lines) ? current : lines
+      );
+    },
+    []
+  );
+  const articles = billableArticles(house.articles);
   const openDates = useCallback(() => setDatesOpen(true), []);
   const closeDates = useCallback(() => setDatesOpen(false), []);
 
@@ -241,6 +261,12 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         return;
       }
 
+      // Booking without an article the guest added would be a surprise.
+      if (incompleteArticles.current.length > 0) {
+        setRefusal({ codes: incompleteArticles.current });
+        return;
+      }
+
       setIsSubmitting(true);
       setError(null);
       setServerErrors({});
@@ -254,7 +280,8 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             objectCode,
             portalCode,
             locale,
-            sessionIdentifier
+            sessionIdentifier,
+            articles: articleLines
           })
         });
 
@@ -286,6 +313,14 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
                 : 'network'
           }
         });
+        // Refused articles are explained in their own section, not in a dialog.
+        if (
+          submitError instanceof CreateBookingError &&
+          submitError.refusedArticles.length > 0
+        ) {
+          setRefusal({ codes: submitError.refusedArticles });
+          return;
+        }
         setError(
           submitError instanceof Error
             ? submitError
@@ -311,6 +346,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     },
     [
       apiUrl,
+      articleLines,
       bookingFields,
       bookingFormConfiguration,
       dispatch,
@@ -341,6 +377,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       <Summary
         house={house}
         values={values}
+        articles={articleLines}
         onChangeDates={openDates}
         onPrices={setPrices}
       />
@@ -463,6 +500,17 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
               costs={bookingPrice.optional_house_costs}
               currency={bookingPrice.currency}
             />
+
+            {articles.length > 0 && (
+              <ArticleExtras
+                articles={articles}
+                arrival={values.arrivalDate.date}
+                departure={values.departureDate.date}
+                currency={selectedCurrency}
+                onChange={changeArticles}
+                refusal={refusal}
+              />
+            )}
 
             <OptionalBookingFields
               bookingFields={bookingFields}

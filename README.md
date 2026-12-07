@@ -15,6 +15,7 @@ A React component library that embeds the [Bukazu](https://www.bukazu.com) booki
 | **Calendar** | Interactive availability calendar with arrival/departure highlighting, pricing, discount indicators, and an embedded booking form |
 | **Search** | Filterable property search with grid/list view, pagination, and customisable filter fields |
 | **Reviews** | Display guest reviews and aggregate score for a specific property |
+| **Articles** | Search, order and pay for extras (rentals, products, services) |
 
 ---
 
@@ -66,6 +67,24 @@ Render the calendar for a specific property by supplying both `portalCode` and `
   locale="en"
 />
 ```
+
+### Articles together with an accommodation
+
+When a house has add-on articles, the booking form shows an "Extras for your
+stay" section. They are priced, booked and paid with the accommodation. Only
+articles with a category are offered.
+
+### Articles (rent or order extras)
+
+```tsx
+<Portal portalCode="YOUR_PORTAL_CODE" pageType="articles" locale="en" />
+```
+
+With the website bundle, set `page="articles"` on the host element. Guests can
+order several articles at once. The page needs the articles feature on your
+Bukazu account. After payment the guest returns to the same URL with a
+`bu_order` parameter, which shows the order status. Payment only works on an
+`https` page on the domain configured for your portal site.
 
 ### Search
 

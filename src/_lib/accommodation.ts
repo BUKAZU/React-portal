@@ -1,6 +1,7 @@
 import { http } from './http_client';
 import { HTTPError } from 'ky';
 import type { ImageUrls } from './responsive_image';
+import type { Article } from './articles';
 
 /**
  * The accommodation metadata shared by the detail endpoint and by the price
@@ -32,6 +33,8 @@ export interface AccommodationDetail extends Accommodation {
   max_nights: number;
   /** Days before arrival within which a booking counts as last minute. */
   last_minute_days: number;
+  /** Add-on articles of the house; absent on older backends. */
+  articles?: Article[];
 }
 
 /**

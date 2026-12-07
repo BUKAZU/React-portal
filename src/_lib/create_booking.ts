@@ -1,5 +1,6 @@
 import { http } from './http_client';
 import { HTTPError } from 'ky';
+import { refusedCodes } from './article_extras';
 import type { CreateBookingPayload } from './booking_payload';
 
 /** Full response of POST /portal_api/v1/accommodations/bookings. */
@@ -42,15 +43,19 @@ export class CreateBookingError extends Error {
   readonly status: number;
   readonly messages: string[];
   readonly fieldErrors?: Record<string, string[]>;
+  /** Codes of the articles that could not be booked with the stay. */
+  readonly refusedArticles: string[];
 
   constructor(
     status: number,
     messages: string[],
-    fieldErrors?: Record<string, string[]>
+    fieldErrors?: Record<string, string[]>,
+    refusedArticles: string[] = []
   ) {
     super(messages.join('\n') || `Booking request failed (${status})`);
     this.name = 'CreateBookingError';
     this.status = status;
+    this.refusedArticles = refusedArticles;
     this.messages = messages.length > 0 ? messages : [this.message];
     if (fieldErrors) {
       this.fieldErrors = fieldErrors;
@@ -90,7 +95,12 @@ async function toCreateBookingError(
   }
 
   const messages = body.error ? [body.error] : [];
-  return new CreateBookingError(status, messages, body.errors);
+  return new CreateBookingError(
+    status,
+    messages,
+    body.errors,
+    refusedCodes(body)
+  );
 }
 
 /**

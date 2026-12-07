@@ -179,3 +179,17 @@ describe('buildBookingPayload', () => {
     ).not.toHaveProperty('session_identifier');
   });
 });
+
+describe('articles in the booking payload', () => {
+  it('sends them only when there are some', () => {
+    const articles = [{ code: 'boat', quantity: 1 }];
+    const build = (lines: typeof articles) =>
+      buildBookingPayload({
+        ...baseParams,
+        values: buildValues(),
+        articles: lines
+      });
+    expect(build(articles).articles).toEqual(articles);
+    expect(build([])).not.toHaveProperty('articles');
+  });
+});

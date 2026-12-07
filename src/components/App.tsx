@@ -5,6 +5,7 @@ import SearchPage from './SearchPage/SearchPage';
 import CalendarPage from './CalendarPage/CalendarPage';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
+import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
 import { AppContext } from './AppContext';
@@ -34,8 +35,10 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
   } = useContext(AppContext);
   const [state, setState] = useState<AppState>({ status: 'loading' });
 
-  const isSearchPage = !objectCode;
-  const isBookingPage = !!objectCode && pageType !== 'reviews';
+  const isArticlesPage = pageType === 'articles';
+  const isSearchPage = !objectCode && !isArticlesPage;
+  const isBookingPage =
+    !!objectCode && pageType !== 'reviews' && !isArticlesPage;
 
   useEffect(() => {
     let isMounted = true;
@@ -98,7 +101,18 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
 
   let page;
 
-  if (objectCode && objectCode !== null && pageType !== 'reviews') {
+  if (isArticlesPage) {
+    page = (
+      <ErrorBoundary>
+        <ArticlesPageMount
+          portalCode={portalCode}
+          apiUrl={apiUrl}
+          locale={contextLocale}
+          currencies={portalSite.currencies}
+        />
+      </ErrorBoundary>
+    );
+  } else if (objectCode && objectCode !== null && pageType !== 'reviews') {
     page = (
       <ErrorBoundary>
         <CalendarPage portalSite={portalSite} />

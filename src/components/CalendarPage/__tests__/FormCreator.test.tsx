@@ -15,7 +15,10 @@ jest.mock('../../../_lib/create_booking', () => ({
   ...jest.requireActual('../../../_lib/create_booking'),
   createBooking: jest.fn()
 }));
-import { createBooking } from '../../../_lib/create_booking';
+import {
+  createBooking,
+  CreateBookingError
+} from '../../../_lib/create_booking';
 import { TrackEvent } from '../../../_lib/Tracking';
 
 const mockCreateBooking = createBooking as jest.Mock;
@@ -60,6 +63,15 @@ jest.mock('../../../_lib/Tracking', () => ({
   getSessionIdentifier: jest.fn(() => 'test-session-id'),
   TrackEvent: jest.fn()
 }));
+
+let extras: {
+  onChange: (lines: unknown[], incomplete: string[]) => void;
+  refusal: { codes: string[] } | null;
+};
+jest.mock('../formParts/ArticleExtras', () => (props: typeof extras) => {
+  extras = props;
+  return <div data-testid="article-extras" />;
+});
 
 // Mock child components that carry heavy dependencies
 jest.mock('../formParts/Guests', () => () => <div data-testid="guests" />);
@@ -707,5 +719,43 @@ describe('FormCreator', () => {
 
       expect(mockTrackEvent).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('FormCreator with article extras', () => {
+  const house = {
+    ...mockHouse,
+    articles: [{ code: 'boat', category: { name: 'Boats' } }]
+  } as unknown as HouseType;
+  const lines = [{ code: 'boat', quantity: 1 }];
+
+  it('leaves the section out without bookable articles', () => {
+    renderFormCreator();
+    expect(
+      container.querySelector('[data-testid="article-extras"]')
+    ).toBeNull();
+  });
+
+  it('holds the booking back while an added article is incomplete', async () => {
+    renderFormCreator(house);
+    act(() => extras.onChange([], ['boat']));
+    await submitForm();
+
+    expect(mockCreateBooking).not.toHaveBeenCalled();
+    expect(extras.refusal).toEqual({ codes: ['boat'] });
+  });
+
+  it('books the articles and shows a refusal in their section', async () => {
+    mockCreateBooking.mockRejectedValue(
+      new CreateBookingError(422, ['Full'], undefined, ['boat'])
+    );
+    renderFormCreator(house);
+    act(() => extras.onChange(lines, []));
+    act(() => extras.onChange([...lines], []));
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload.articles).toEqual(lines);
+    expect(extras.refusal).toEqual({ codes: ['boat'] });
+    expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
   });
 });

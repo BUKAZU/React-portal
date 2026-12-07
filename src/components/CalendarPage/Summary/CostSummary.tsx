@@ -1,6 +1,11 @@
 import React, { useContext, useEffect, useState } from 'react';
 import InsurancesAndRequired from './InsurancesAndRequired';
 import { fetchPrice } from '../../../_lib/price';
+import {
+  ArticleRefusedError,
+  type BookingArticleLine
+} from '../../../_lib/article_extras';
+import ArticleCosts from './ArticleCosts';
 import { PricesType } from './cost_types';
 import RentAndDiscount from './RentAndDiscount';
 import OptionalNotOnSite from './OptionalNotOnSite';
@@ -14,11 +19,18 @@ import { PossibleValues } from '../formParts/form_types';
 interface Props {
   values: PossibleValues;
   house: HouseType;
+  /** Articles booked with the stay. */
+  articles?: BookingArticleLine[];
   /** Reports the latest price calculation (null while loading or failed). */
   onPrices?: (prices: PricesType | null) => void;
 }
 
-function CostSummary({ values, house, onPrices }: Props): JSX.Element {
+function CostSummary({
+  values,
+  house,
+  articles,
+  onPrices
+}: Props): JSX.Element {
   let babies = Number(values.babies) - Number(house.babies_extra);
   if (babies < 0) {
     babies = 0;
@@ -48,7 +60,8 @@ function CostSummary({ values, house, onPrices }: Props): JSX.Element {
       costs: values.costs,
       discount: Number(values.discount),
       discountCode: values.discount_code,
-      cancelInsurance: Number(values.cancel_insurance)
+      cancelInsurance: Number(values.cancel_insurance),
+      articles
     })
       .then((result) => {
         if (!cancelled) {
@@ -83,14 +96,19 @@ function CostSummary({ values, house, onPrices }: Props): JSX.Element {
     values.costs,
     values.discount,
     values.discount_code,
-    values.cancel_insurance
+    values.cancel_insurance,
+    articles
   ]);
 
   if (loading) {
     return <span>Loading...</span>;
   }
   if (error || !prices) {
-    return <div>{String(error)}</div>;
+    return (
+      <div>
+        {error instanceof ArticleRefusedError ? error.message : String(error)}
+      </div>
+    );
   }
 
   return (
@@ -98,6 +116,7 @@ function CostSummary({ values, house, onPrices }: Props): JSX.Element {
       <RentAndDiscount prices={prices} />
       <InsurancesAndRequired prices={prices} />
       <OptionalNotOnSite prices={prices} />
+      <ArticleCosts prices={prices} articles={house.articles} />
       <OnSite prices={prices} />
       <Totals prices={prices} />
     </>
