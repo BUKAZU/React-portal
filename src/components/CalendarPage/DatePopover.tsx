@@ -102,7 +102,12 @@ function DatePopover({
 
   return (
     <>
-      <div className="bu-popover-backdrop" onClick={onClose} />
+      <button
+        type="button"
+        className="bu-popover-backdrop"
+        aria-label={t('close')}
+        onClick={onClose}
+      />
       <div
         className="bu-popover"
         role="dialog"

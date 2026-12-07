@@ -61,7 +61,6 @@ function forgetOwner(): void {
 /** Reloads the module under test as if a second copy of the bundle ran. */
 function loadAnotherCopy(): typeof import('../website') {
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   return require('../website') as typeof import('../website');
 }
 

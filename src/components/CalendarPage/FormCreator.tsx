@@ -445,10 +445,9 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         )}
 
         <div className="bu-booking-head">
-          <a
+          <button
+            type="button"
             className="return-link bu-link-button"
-            role="link"
-            tabIndex={0}
             onClick={() => {
               dispatch({
                 type: 'return'
@@ -456,7 +455,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             }}
           >
             {t('return_to_calendar')}
-          </a>
+          </button>
           <DateStrip
             house={house}
             persons={values.persons}
@@ -536,8 +535,10 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             {summary}
           </div>
           {summaryOpen && (
-            <div
+            <button
+              type="button"
               className="bu-form-backdrop"
+              aria-label={t('close')}
               onClick={() => setSummaryOpen(false)}
             />
           )}

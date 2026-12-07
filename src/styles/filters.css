@@ -105,7 +105,10 @@
             position: fixed;
             inset: 0;
             z-index: 9997;
+            padding: 0;
+            border: 0;
             background: rgba(0, 0, 0, 0.35);
+            cursor: pointer;
         }
     }
     /* Folding block under the inline button (default). Hidden until opened. */

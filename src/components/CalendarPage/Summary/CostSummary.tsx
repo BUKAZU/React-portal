@@ -83,7 +83,6 @@ function CostSummary({
     };
     // onPrices is a callback prop; re-running on its identity would refetch
     // every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     apiUrl,
     locale,

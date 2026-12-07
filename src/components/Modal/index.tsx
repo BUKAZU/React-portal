@@ -36,14 +36,26 @@ function Modal({ children, buttonText, show = false, onClose }: Props) {
   return (
     <>
       {!visible && buttonText && (
-        <button type="button" className="info-button" onClick={() => setVisible(true)}>
+        <button
+          type="button"
+          className="info-button"
+          onClick={() => setVisible(true)}
+        >
           {buttonText}
         </button>
       )}
-      <dialog ref={dialogRef} className="bukazu-modal" onCancel={handleClose} onClick={handleDialogClick}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- Native dialog clicks close only when the backdrop is targeted. */}
+      <dialog
+        ref={dialogRef}
+        className="bukazu-modal"
+        onCancel={handleClose}
+        onClick={handleDialogClick}
+      >
         <div className="bukazu-modal-content">{children}</div>
         <div className="bukazu-modal-footer">
-          <button type="button" onClick={handleClose}>{t('close')}</button>
+          <button type="button" onClick={handleClose}>
+            {t('close')}
+          </button>
         </div>
       </dialog>
     </>

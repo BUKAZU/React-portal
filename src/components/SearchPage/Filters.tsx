@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Field from './Field';
 import ActiveFilters from './ActiveFilters';
 import Close from '../icons/Close.svg';
@@ -31,6 +31,16 @@ function Filters({
   options
 }: Props): JSX.Element {
   const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    if (!show) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShow(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [show]);
 
   const searchFields = options.searchFields ?? [];
   const resolved: ResolvedField[] = searchFields.map((field) => ({
@@ -87,19 +97,15 @@ function Filters({
         {badge}
       </button>
       {fixedMobile && show && (
-        <div
+        <button
+          type="button"
           className="bu-filters-backdrop"
           data-testid="filters-backdrop"
+          aria-label={t('close')}
           onClick={() => setShow(false)}
         />
       )}
-      <div
-        id={PANEL_ID}
-        className={panelClass}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setShow(false);
-        }}
-      >
+      <div id={PANEL_ID} className={panelClass}>
         <div className="filters-header">
           <span className="filters-title">{t('filters')}</span>
           <button
