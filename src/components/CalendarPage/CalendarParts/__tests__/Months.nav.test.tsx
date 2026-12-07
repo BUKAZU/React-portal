@@ -15,6 +15,17 @@ jest.mock('../../../../_lib/availability', () => ({
   fetchAvailability: jest.fn()
 }));
 
+// jsdom does no layout, so stand in for the measured first row. `null` means
+// the layout reports nothing measurable (no months rendered yet).
+let mockMeasuredFirstRow: number | null = 2;
+const mockStopObserving = jest.fn();
+jest.mock('../../../../_lib/first_row', () => ({
+  observeFirstRow: (_el: HTMLElement, onChange: (length: number) => void) => {
+    onChange(mockMeasuredFirstRow ?? 0);
+    return mockStopObserving;
+  }
+}));
+
 // Surface the navigation props so the paging logic can be exercised without
 // the real month grid.
 jest.mock('../SingleMonth', () => {
@@ -64,6 +75,8 @@ beforeEach(() => {
   act(() => {
     root = createRoot(container);
   });
+  mockMeasuredFirstRow = 2;
+  mockStopObserving.mockReset();
   mockedFetchAvailability.mockReset();
   mockedFetchAvailability.mockResolvedValue({
     name: 'House',
@@ -83,7 +96,8 @@ afterEach(() => {
 async function renderMonths(
   currentMonth: Date,
   changeMonth?: jest.Mock,
-  perRow = 2
+  perRow = 2,
+  numberOfMonths = 2
 ) {
   await act(async () => {
     root.render(
@@ -97,7 +111,7 @@ async function renderMonths(
       >
         <Months
           house={house}
-          numberOfMonths={2}
+          numberOfMonths={numberOfMonths}
           numberOfMonthsInARow={perRow}
           currentMonth={currentMonth}
           changeMonth={changeMonth}
@@ -134,6 +148,47 @@ describe('Months navigation', () => {
     expect(container.querySelector('[data-testid="prev-0"]')?.textContent).toBe(
       'prev'
     );
+  });
+
+  it('puts next on the last month of the first row', async () => {
+    const changeMonth = jest.fn();
+    await renderMonths(addMonths(new Date(), 3), changeMonth, 2, 4);
+
+    expect(container.querySelector('[data-testid="prev-0"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="next-1"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="next-3"]')).toBeNull();
+  });
+
+  it('puts next on the first month when the months wrap to one per row', async () => {
+    mockMeasuredFirstRow = 1;
+    await renderMonths(addMonths(new Date(), 3), jest.fn(), 2, 4);
+
+    expect(container.querySelector('[data-testid="prev-0"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="next-0"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="next-1"]')).toBeNull();
+  });
+
+  it('treats an unmeasurable first row as a single month', async () => {
+    mockMeasuredFirstRow = null;
+    await renderMonths(addMonths(new Date(), 3), jest.fn(), 2, 4);
+    expect(container.querySelector('[data-testid="next-0"]')).not.toBeNull();
+  });
+
+  it('puts next on the last month when there are fewer than a row', async () => {
+    mockMeasuredFirstRow = 3;
+    await renderMonths(addMonths(new Date(), 3), jest.fn(), 3, 2);
+    expect(container.querySelector('[data-testid="next-1"]')).not.toBeNull();
+  });
+
+  it('stops measuring on unmount', async () => {
+    await renderMonths(new Date(), jest.fn());
+    act(() => {
+      root.unmount();
+    });
+    expect(mockStopObserving).toHaveBeenCalled();
+    act(() => {
+      root = createRoot(container);
+    });
   });
 
   it('disables paging back from the current month', async () => {
