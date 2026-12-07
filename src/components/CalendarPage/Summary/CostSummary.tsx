@@ -116,7 +116,7 @@ function CostSummary({
       <RentAndDiscount prices={prices} />
       <InsurancesAndRequired prices={prices} />
       <OptionalNotOnSite prices={prices} />
-      <ArticleCosts prices={prices} />
+      <ArticleCosts prices={prices} articles={house.articles} />
       <OnSite prices={prices} />
       <Totals prices={prices} />
     </>

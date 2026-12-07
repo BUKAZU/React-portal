@@ -1,13 +1,20 @@
 import React from 'react';
-import CostRow from './CostRow';
+import { formatNumber } from '../../../intl';
+import type { Article } from '../../../_lib/articles';
+import { periodLabel } from '../../ArticlesPage/shared';
 import { PricesType } from './cost_types';
 
-/** The articles booked with the stay, as priced by the API. */
-export default function ArticleCosts({
-  prices
-}: {
+interface Props {
   prices: PricesType;
-}): JSX.Element | null {
+  /** The house's articles, for their time zones. */
+  articles?: Article[];
+}
+
+/** The articles booked with the stay, as priced by the API, with their times. */
+export default function ArticleCosts({
+  prices,
+  articles = []
+}: Props): JSX.Element | null {
   if (!prices.article_costs?.length) return null;
 
   return (
@@ -15,12 +22,27 @@ export default function ArticleCosts({
       <table>
         <tbody>
           {prices.article_costs.map((cost, index) => (
-            <CostRow
-              key={`${cost.code}-${index}`}
-              name={`${cost.quantity} × ${cost.name}`}
-              amount={cost.amount}
-              currency={prices.currency}
-            />
+            <tr key={`${cost.code}-${index}`}>
+              <td>
+                {cost.quantity} × {cost.name}
+                {cost.starts_at && cost.ends_at && (
+                  <small className="bu-cost-period">
+                    {periodLabel(
+                      cost.starts_at,
+                      cost.ends_at,
+                      articles.find((article) => article.code === cost.code)
+                        ?.time_zone ?? 'UTC'
+                    )}
+                  </small>
+                )}
+              </td>
+              <td className="price">
+                {formatNumber(cost.amount, {
+                  style: 'currency',
+                  currency: prices.currency
+                })}
+              </td>
+            </tr>
           ))}
         </tbody>
       </table>

@@ -481,3 +481,8 @@
     cursor: pointer;
   }
 }
+
+#bukazu-app .bu-cost-period {
+  display: block;
+  color: #5f6368;
+}

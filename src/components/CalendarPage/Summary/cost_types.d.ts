@@ -38,6 +38,9 @@ export type PricesType = {
     name: string;
     quantity: number;
     amount: number;
+    /** Null for products. */
+    starts_at?: string | null;
+    ends_at?: string | null;
   }[];
   /** ISO 4217 currency code, e.g. "EUR". Returned by the REST price endpoint. */
   currency: string;
