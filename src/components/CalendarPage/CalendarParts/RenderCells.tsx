@@ -7,7 +7,6 @@ import {
   startOfWeek,
   subDays,
   isBefore,
-  Parse_EN_US,
   formatDateKey,
   FormatIntl,
   LONG_DATE_FORMAT,
@@ -38,17 +37,6 @@ function RenderCells({
 }: CellProps): JSX.Element {
   const dispatch = useContext(CalendarContextDispatch);
   const dates = useContext(CalendarContext);
-
-  function selectDay(cloneDay: AvailabilityEntry) {
-    if (isBefore(Parse_EN_US(cloneDay.date), new Date())) {
-      return;
-    }
-    dispatch({
-      type: 'clicked',
-      day: cloneDay,
-      house
-    });
-  }
 
   const monthStart = startOfMonth(month);
   const monthEnd = endOfMonth(monthStart);
