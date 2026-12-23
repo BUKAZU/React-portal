@@ -59,6 +59,8 @@
   "required": "Dit veld is verplicht.",
   "cancel_insurance_all_risk": "All Risk",
   "cancel_insurance_normal": "Normaal",
+  "cancel_insurance_group": "Groep",
+  "cancel_insurance_group_hint": "Een groepsverzekering is voor meer dan 4 gezinnen of meer dan 9 reisgenoten.",
   "none": "Geen",
   "cancel_insurance": "Annuleringsverzekering",
   "insurance_costs": "Poliskosten",

@@ -64,6 +64,8 @@
   "required": "Dieses Feld wird benötigt.",
   "cancel_insurance_all_risk": "Allrisk",
   "cancel_insurance_normal": "Standard",
+  "cancel_insurance_group": "Gruppe",
+  "cancel_insurance_group_hint": "Die Gruppenversicherung ist für mehr als 4 Familien oder mehr als 9 Mitreisende.",
   "none": "Keine",
   "cancel_insurance": "Reiserücktrittsversicherung",
   "insurance_costs": "Policekosten",

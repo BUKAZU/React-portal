@@ -63,6 +63,8 @@
   "required": "This field is required.",
   "cancel_insurance_all_risk": "All Risk",
   "cancel_insurance_normal": "Standard",
+  "cancel_insurance_group": "Group",
+  "cancel_insurance_group_hint": "Group insurance is for more than 4 families or more than 9 travel companions.",
   "none": "None",
   "cancel_insurance": "Cancellation insurance",
   "insurance_costs": "Insurance Costs",
