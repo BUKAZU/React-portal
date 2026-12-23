@@ -74,7 +74,9 @@ describe('CostRow', () => {
   });
 
   it('defaults to EUR when no currency is provided', () => {
-    const { container, root } = renderRow(<CostRow name="rent_price" amount={50} />);
+    const { container, root } = renderRow(
+      <CostRow name="rent_price" amount={50} />
+    );
 
     const priceCell = container.querySelector('td.price');
     expect(priceCell?.textContent).toContain('formatted_50');
