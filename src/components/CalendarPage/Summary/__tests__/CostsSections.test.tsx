@@ -281,6 +281,87 @@ describe('Booking summary cost sections', () => {
     container.remove();
   });
 
+  it('renders nothing when there are no on-site costs to show', () => {
+    const prices = {
+      total_costs: {
+        required_costs: { on_site: [], not_on_site: [] },
+        optional_costs: { on_site: [], not_on_site: [] }
+      },
+      required_house_costs: [
+        {
+          id: 1,
+          on_site: false,
+          gl: '0101',
+          method: 'per_unit',
+          amount: 2,
+          name: 'tourist tax'
+        },
+        {
+          id: 2,
+          on_site: true,
+          gl: '0120',
+          method: 'none',
+          amount: 100,
+          name: 'deposit'
+        }
+      ],
+      optional_house_costs: [
+        {
+          id: 3,
+          on_site: true,
+          gl: '0100',
+          method: 'per_unit',
+          amount: 5,
+          name: 'not selected'
+        }
+      ]
+    } as any;
+
+    const { root, container } = render(<OnSite prices={prices} />);
+
+    expect(container.textContent).not.toContain('t_costs_on_site');
+    expect(container.innerHTML).toBe('');
+    expect(mockCostRow).not.toHaveBeenCalled();
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it('renders the on-site heading when only an optional cost was selected', () => {
+    const prices = {
+      total_costs: {
+        required_costs: { on_site: [], not_on_site: [] },
+        optional_costs: { on_site: [{ id: 3, amount: 10 }], not_on_site: [] }
+      },
+      required_house_costs: [],
+      optional_house_costs: [
+        {
+          id: 3,
+          on_site: true,
+          gl: '0100',
+          method: 'per_unit',
+          amount: 5,
+          name: 'breakfast'
+        }
+      ]
+    } as any;
+
+    const { root, container } = render(<OnSite prices={prices} />);
+
+    expect(container.textContent).toContain('t_costs_on_site');
+    expect(mockCostRow).toHaveBeenCalledTimes(1);
+    expect(mockCostRow).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 3, amount: 10 })
+    );
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
   it('only renders deposit rows with gl 0120 and positive amount', () => {
     const prices = {
       total_costs: {
