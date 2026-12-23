@@ -13,7 +13,10 @@ type Props = {
   values: PossibleValues;
 };
 
-/** None / Standard as two chips; the value still travels as cancel_insurance. */
+/**
+ * None / Standard / Group as chips; the value travels as cancel_insurance
+ * (0, 1 or 2, matching the backend's Insured constants).
+ */
 function CancelInsurance() {
   const field = useBookingField('cancel_insurance');
   const { setFieldValue } = useBookingFormContext();
@@ -45,7 +48,11 @@ function CancelInsurance() {
       >
         {option('0', 'none')}
         {option('1', 'cancel_insurance_normal')}
+        {option('2', 'cancel_insurance_group')}
       </div>
+      <span className="bu-input-description">
+        {t('cancel_insurance_group_hint')}
+      </span>
       <input type="hidden" name="cancel_insurance" value={value} />
     </div>
   );

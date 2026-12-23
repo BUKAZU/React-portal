@@ -123,11 +123,12 @@ describe('Insurances – house.cancel_insurance is true', () => {
     ).toBe('Cancellation insurance');
   });
 
-  it('offers None and Standard as chips, with None pressed by default', () => {
+  it('offers None, Standard and Group as chips, with None pressed by default', () => {
     renderInsurances();
     expect(chips().map((chip) => chip.textContent)).toEqual([
       'None',
-      'Standard'
+      'Standard',
+      'Group'
     ]);
     expect(pressed()).toEqual(['None']);
     expect(hidden().value).toBe('0');
@@ -136,7 +137,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
     ).toBe('cancel_insurance_label');
   });
 
-  it('leaves both chips unpressed while nothing is chosen', () => {
+  it('leaves every chip unpressed while nothing is chosen', () => {
     renderInsurances({}, '');
     expect(pressed()).toEqual([]);
     expect(hidden().value).toBe('');
@@ -179,7 +180,26 @@ describe('Insurances – house.cancel_insurance is true', () => {
     expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
   });
 
-  it('shows the date of birth for the second insurance option as well', () => {
+  it('explains when the group insurance applies', () => {
+    renderInsurances();
+    expect(container.querySelector('.bu-input-description')?.textContent).toBe(
+      'Group insurance is for more than 4 families or more than 9 travel companions.'
+    );
+  });
+
+  it('sends 2 and asks for the date of birth once Group is pressed', () => {
+    renderInsurances();
+    act(() => {
+      chips()[2].click();
+    });
+    expect(pressed()).toEqual(['Group']);
+    expect(hidden().value).toBe('2');
+    expect(
+      container.querySelector('[data-testid="date-field"]')
+    ).not.toBeNull();
+  });
+
+  it('shows the date of birth for the group insurance option as well', () => {
     renderInsurances({}, '2');
     expect(
       container.querySelector('[data-testid="date-field"]')

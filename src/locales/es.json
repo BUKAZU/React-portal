@@ -63,6 +63,8 @@
   "required": "Este campo es requerido.",
   "cancel_insurance_all_risk": "All Risk",
   "cancel_insurance_normal": "Standard",
+  "cancel_insurance_group": "Grupo",
+  "cancel_insurance_group_hint": "El seguro de grupo es para más de 4 familias o más de 9 acompañantes.",
   "none": "None",
   "cancel_insurance": "Cancellation insurance",
   "insurance_costs": "Insurance Costs",
