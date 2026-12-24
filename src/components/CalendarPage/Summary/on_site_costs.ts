@@ -1,7 +1,6 @@
 import { CostType, PricesType } from './cost_types';
-
-/** General ledger code of the deposit, which is shown in the totals instead. */
-export const DEPOSIT_GL = '0120';
+// The deposit is shown in the totals instead.
+import { DEPOSIT_GL } from './deposits';
 
 /** A cost row to show in the on-site section of the booking summary. */
 export type OnSiteRow = CostType & { forceMethod?: boolean };

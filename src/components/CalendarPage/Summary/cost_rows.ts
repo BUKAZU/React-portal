@@ -1,7 +1,8 @@
 import type { HouseType } from '../../../types';
 import type { PossibleValues } from '../formParts/form_types';
 import { CostType, PricesType } from './cost_types';
-import { DEPOSIT_GL, onSiteRows, type OnSiteRow } from './on_site_costs';
+import { DEPOSIT_GL, depositRows as deposits } from './deposits';
+import { onSiteRows, type OnSiteRow } from './on_site_costs';
 
 /**
  * One line of a cost section. House costs from the REST price endpoint also
@@ -116,26 +117,5 @@ export function onSiteCostRows(prices: PricesType): CostRowData[] {
 
 /** Deposits with a calculated amount, shown between the two totals. */
 export function depositRows(prices: PricesType): CostRowData[] {
-  const { required_costs, optional_costs } = prices.total_costs;
-  const pairs: [CostType[], CostType[]][] = [
-    [prices.required_house_costs, required_costs.on_site],
-    [prices.required_house_costs, required_costs.not_on_site],
-    [prices.optional_house_costs, optional_costs.on_site],
-    [prices.optional_house_costs, optional_costs.not_on_site]
-  ];
-  const rows: CostRowData[] = [];
-  pairs.forEach(([costs, calculated]) => {
-    costs.forEach((cost) => {
-      const price = calculated.find((x) => x.id == cost.id);
-      if (cost.gl === DEPOSIT_GL && price && price.amount > 0) {
-        rows.push(costRow(cost, price.amount));
-      }
-    });
-  });
-  return rows;
-}
-
-/** What the guest pays in the end: amount_due on newer backends. */
-export function amountDue(prices: PricesType): number {
-  return prices.amount_due ?? prices.total_costs.total_price;
+  return deposits(prices).map((cost) => costRow(cost));
 }

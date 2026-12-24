@@ -19,8 +19,8 @@ import { calendarIcon, imageIcon, infoIcon } from '../../icons/plain';
 import type { HouseType } from '../../../types';
 import type { PossibleValues } from '../formParts/form_types';
 import type { PricesType } from './cost_types';
+import { finalTotal } from './deposits';
 import {
-  amountDue,
   depositRows,
   insuranceAndRequiredRows,
   onSiteCostRows,
@@ -157,34 +157,44 @@ export function articleCostsSection(
   );
 }
 
-/** The sub total, the deposits, and what the guest pays in the end. */
+/**
+ * The sub total, the deposits when there are any, and what the guest pays in
+ * the end when it differs from the sub total.
+ */
 export function totalsSections(prices: PricesType): HTMLDivElement[] {
   const { currency } = prices;
-  const label = (): HTMLElement =>
-    el('th', { style: TOTAL_LABEL_STYLE }, t('total'));
-  return [
+  const deposits = depositRows(prices);
+  const final = finalTotal(prices);
+  const label = (id: string): HTMLElement =>
+    el('th', { style: TOTAL_LABEL_STYLE }, t(id));
+  const sections = [
     costSection([
       el(
         'tr',
         {},
-        label(),
+        label('total'),
         el(
           'th',
           { class: 'price', style: 'font-size: 18px;' },
           money(prices.total_costs.sub_total, currency)
         )
       )
-    ]),
-    rowsSection(depositRows(prices), currency),
-    costSection([
-      el(
-        'tr',
-        {},
-        label(),
-        el('td', { class: 'price' }, money(amountDue(prices), currency))
-      )
     ])
   ];
+  if (deposits.length > 0) sections.push(rowsSection(deposits, currency));
+  if (final) {
+    sections.push(
+      costSection([
+        el(
+          'tr',
+          {},
+          label(final.includesDeposit ? 'total_including_deposit' : 'total'),
+          el('td', { class: 'price' }, money(final.amount, currency))
+        )
+      ])
+    );
+  }
+  return sections;
 }
 
 /** Every cost section of the summary, in display order. */

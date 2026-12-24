@@ -1,5 +1,4 @@
 import {
-  amountDue,
   depositRows,
   insuranceAndRequiredRows,
   onSiteCostRows,
@@ -242,12 +241,5 @@ describe('depositRows', () => {
       ['deposit_on', 5],
       ['optional_deposit', 7]
     ]);
-  });
-});
-
-describe('amountDue', () => {
-  it('prefers amount_due over the total price', () => {
-    expect(amountDue(prices({ amount_due: 160 }))).toBe(160);
-    expect(amountDue(prices())).toBe(60);
   });
 });

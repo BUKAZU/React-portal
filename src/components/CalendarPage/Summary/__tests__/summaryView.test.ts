@@ -198,16 +198,22 @@ describe('articleCostsSection', () => {
 });
 
 describe('totalsSections', () => {
-  it('shows the sub total, the deposits and the final total', () => {
-    const base = prices({ amount_due: 160 });
-    const [subTotal, deposits, total] = totalsSections({
+  const withDeposit = (extra: Partial<PricesType>): PricesType => {
+    const base = prices(extra);
+    return {
       ...base,
       total_costs: {
         ...base.total_costs,
         required_costs: { on_site: [cost({ amount: 50 })], not_on_site: [] }
       },
       required_house_costs: [cost({ gl: '0120', name: 'Deposit' })]
-    });
+    };
+  };
+
+  it('shows the sub total, the deposits and the total including them', () => {
+    const [subTotal, deposits, total] = totalsSections(
+      withDeposit({ amount_due: 170 })
+    );
     const subTotalCells = subTotal.querySelectorAll('th');
     expect(subTotalCells[0].textContent).toBe('Total');
     expect(subTotalCells[0].getAttribute('style')).toBe(
@@ -219,13 +225,24 @@ describe('totalsSections', () => {
       'Deposit',
       '€50.00'
     ]);
-    expect(total.querySelector('td.price')?.textContent).toBe('€160.00');
+    expect(total.querySelector('th')?.textContent).toBe(
+      'Total including deposit'
+    );
+    expect(total.querySelector('td.price')?.textContent).toBe('€170.00');
   });
 
-  it('falls back to the total price and keeps an empty deposit section', () => {
-    const [, deposits, total] = totalsSections(prices());
-    expect(deposits.querySelectorAll('tr')).toHaveLength(0);
+  it('does not claim the deposit is included without amount_due', () => {
+    const sections = totalsSections(withDeposit({}));
+    expect(sections).toHaveLength(3);
+    expect(sections[2].querySelector('th')?.textContent).toBe('Total');
+    expect(sections[2].querySelector('td.price')?.textContent).toBe('€130.00');
+  });
+
+  it('leaves out empty deposits and a final total equal to the sub total', () => {
+    const [subTotal, total] = totalsSections(prices());
+    expect(subTotal.querySelector('th.price')?.textContent).toBe('€120.00');
     expect(total.querySelector('td.price')?.textContent).toBe('€130.00');
+    expect(totalsSections(prices({ amount_due: 120 }))).toHaveLength(1);
   });
 });
 
@@ -262,7 +279,6 @@ describe('createCostBreakdown', () => {
       '1 × Boat',
       'Tax',
       undefined,
-      undefined,
       '€130.00'
     ]);
     expect(sections[4].querySelector('strong')?.textContent).toBe(
@@ -277,7 +293,7 @@ describe('createCostBreakdown', () => {
 
   it('leaves out the article and on-site sections when empty', () => {
     const sections = Array.from(createCostBreakdown(prices()).children);
-    expect(sections).toHaveLength(6);
+    expect(sections).toHaveLength(5);
     expect(sections.some((node) => node.querySelector('strong'))).toBe(false);
   });
 });
@@ -400,7 +416,7 @@ describe('mountCostSummary', () => {
     expect(container.textContent).toBe('Loading...');
 
     await settle();
-    expect(container.querySelectorAll('.costs-section')).toHaveLength(7);
+    expect(container.querySelectorAll('.costs-section')).toHaveLength(6);
     expect(onPrices).toHaveBeenCalledWith(result);
   });
 
@@ -409,7 +425,7 @@ describe('mountCostSummary', () => {
     const container = document.createElement('div');
     mountCostSummary(container, request);
     await settle();
-    expect(container.querySelectorAll('.costs-section')).toHaveLength(6);
+    expect(container.querySelectorAll('.costs-section')).toHaveLength(5);
   });
 
   it('shows why an article was refused', async () => {
