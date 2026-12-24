@@ -101,6 +101,11 @@ export function editIcon(size = 14): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 16h3l9-9-3-3-9 9z' }));
 }
 
+/** Plain-DOM version of `Close.svg.tsx`: a cross, 14px by default. */
+export function closeIcon(size = 14): SVGSVGElement {
+  return svg('svg', outline(size), svg('path', { d: 'M5 5l10 10M15 5L5 15' }));
+}
+
 /** A check mark, 12px by default. */
 export function checkIcon(size = 12): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 10l4 4 8-8' }));

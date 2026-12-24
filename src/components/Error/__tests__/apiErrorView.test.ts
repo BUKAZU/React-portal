@@ -1,0 +1,21 @@
+import { reportError } from '../../../_lib/sentry';
+import { createApiError } from '../apiErrorView';
+
+jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
+
+describe('createApiError', () => {
+  it('lists the messages as text and reports the error once', () => {
+    const error = Object.assign(new Error('First'), {
+      messages: ['First', '<b>Second</b>']
+    });
+    createApiError(error);
+    const node = createApiError(error);
+
+    expect(node.className).toBe('bukazu-error-message');
+    expect(node.querySelector('h2')!.textContent).not.toBe('');
+    expect(
+      Array.from(node.querySelectorAll('li'), (item) => item.textContent)
+    ).toEqual(['First', '<b>Second</b>']);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Insurances } from '../insurances';
+import { mountInsurances } from '../insurancesView';
+import PlainViewHost from '../PlainViewHost';
 import { setByString } from '../BookingHelpers';
 import { HouseType } from '../../../../types';
 
@@ -57,15 +58,19 @@ function Harness({
     babies: 0
   });
   return (
-    <Insurances
-      house={house}
-      form={{
-        values: values as any,
-        errors,
-        touched: {},
-        setFieldValue: (name, value) => {
-          setValues((current) => setByString(current, name, value));
-        }
+    <PlainViewHost
+      mount={mountInsurances}
+      props={{
+        house: house,
+        form: {
+          values: values as any,
+          errors,
+          touched: {},
+          setFieldValue: (name, value) => {
+            setValues((current) => setByString(current, name, value));
+          }
+        },
+        locale: 'en'
       }}
     />
   );
