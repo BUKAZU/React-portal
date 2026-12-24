@@ -3,7 +3,7 @@ import CostRow from './CostRow';
 import CostSection from './CostSection';
 import { t, formatNumber } from '../../../intl';
 import { PricesType } from './cost_types';
-import { depositRows } from './deposits';
+import { depositRows, finalTotal } from './deposits';
 
 interface Props {
   prices: PricesType;
@@ -12,6 +12,7 @@ interface Props {
 function Totals({ prices }: Props): JSX.Element {
   const { currency } = prices;
   const deposits = depositRows(prices);
+  const final = finalTotal(prices);
   return (
     <>
       <CostSection>
@@ -33,34 +34,28 @@ function Totals({ prices }: Props): JSX.Element {
         </tr>
       </CostSection>
       {deposits.length > 0 && (
-        <>
-          <CostSection>
-            {deposits.map((cost) => (
-              <CostRow key={cost.id} {...cost} currency={currency} />
-            ))}
-          </CostSection>
-          <CostSection>
-            <tr>
-              <th
-                style={{
-                  textAlign: 'left',
-                  textTransform: 'capitalize'
-                }}
-              >
-                {t('total_including_deposit')}
-              </th>
-              <td className="price">
-                {formatNumber(
-                  prices.amount_due ?? prices.total_costs.total_price,
-                  {
-                    style: 'currency',
-                    currency
-                  }
-                )}
-              </td>
-            </tr>
-          </CostSection>
-        </>
+        <CostSection>
+          {deposits.map((cost) => (
+            <CostRow key={cost.id} {...cost} currency={currency} />
+          ))}
+        </CostSection>
+      )}
+      {final && (
+        <CostSection>
+          <tr>
+            <th
+              style={{
+                textAlign: 'left',
+                textTransform: 'capitalize'
+              }}
+            >
+              {t(final.includesDeposit ? 'total_including_deposit' : 'total')}
+            </th>
+            <td className="price">
+              {formatNumber(final.amount, { style: 'currency', currency })}
+            </td>
+          </tr>
+        </CostSection>
       )}
     </>
   );

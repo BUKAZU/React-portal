@@ -1,4 +1,4 @@
-import { DEPOSIT_GL, depositRows } from '../deposits';
+import { DEPOSIT_GL, depositRows, finalTotal } from '../deposits';
 import { CostType, PricesType } from '../cost_types';
 
 function cost(overrides: Partial<CostType>): CostType {
@@ -86,5 +86,58 @@ describe('depositRows', () => {
       cost({ id: 3, name: 'opt on', amount: 30 }),
       cost({ id: 4, name: 'opt off', amount: 40 })
     ]);
+  });
+});
+
+describe('finalTotal', () => {
+  function withTotals(
+    prices: PricesType,
+    sub_total: number,
+    total_price: number,
+    amount_due?: number
+  ): PricesType {
+    return {
+      ...prices,
+      amount_due,
+      total_costs: { ...prices.total_costs, sub_total, total_price }
+    };
+  }
+
+  const withDeposit = buildPrices({
+    required: [cost({ id: 1 })],
+    requiredNotOnSite: [cost({ id: 1, amount: 100 })]
+  });
+
+  it('is null when it would repeat the sub total', () => {
+    expect(finalTotal(withTotals(buildPrices({}), 60, 60))).toBeNull();
+    expect(finalTotal(withTotals(withDeposit, 60, 10, 60))).toBeNull();
+  });
+
+  it('shows a differing total without a deposit, not labelled as deposit', () => {
+    expect(finalTotal(withTotals(buildPrices({}), 120, 130))).toEqual({
+      amount: 130,
+      includesDeposit: false
+    });
+  });
+
+  it('labels amount_due as including the deposit when there is one', () => {
+    expect(finalTotal(withTotals(withDeposit, 50, 60, 160))).toEqual({
+      amount: 160,
+      includesDeposit: true
+    });
+  });
+
+  it('does not label amount_due as including a deposit there is none of', () => {
+    expect(finalTotal(withTotals(buildPrices({}), 50, 60, 70))).toEqual({
+      amount: 70,
+      includesDeposit: false
+    });
+  });
+
+  it('does not label total_price as including the deposit on older backends', () => {
+    expect(finalTotal(withTotals(withDeposit, 50, 60))).toEqual({
+      amount: 60,
+      includesDeposit: false
+    });
   });
 });
