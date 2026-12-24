@@ -8,16 +8,6 @@ import { loadCountries } from '../../../../_lib/countries';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-jest.mock('../../FormItems', () => ({
-  DateField: ({ name, required }: { name: string; required?: boolean }) => (
-    <div
-      data-testid="date-field"
-      data-name={name}
-      data-required={required ? 'true' : 'false'}
-    />
-  )
-}));
-
 jest.mock('../../../../_lib/countries', () => ({
   loadCountries: jest.fn().mockResolvedValue([
     { name: 'Netherlands', alpha2: 'nl' },
@@ -296,22 +286,14 @@ describe('OptionalBookingFields - country field', () => {
 });
 
 describe('OptionalBookingFields - date field', () => {
-  it('renders a date field for a date type input', () => {
-    renderFields([{ id: 'date_of_birth', type: 'date' }]);
-    const dateField = container.querySelector('[data-testid="date-field"]');
-    expect(dateField).not.toBeNull();
-  });
-
-  it('passes the field name to the date field component', () => {
-    renderFields([{ id: 'date_of_birth', type: 'date' }]);
-    const dateField = container.querySelector('[data-testid="date-field"]');
-    expect(dateField?.getAttribute('data-name')).toBe('date_of_birth');
-  });
-
-  it('passes required to date fields', () => {
+  it('renders a date input under the name of the field', () => {
     renderFields([{ id: 'date_of_birth', type: 'date', required: true }]);
-    const dateField = container.querySelector('[data-testid="date-field"]');
-    expect(dateField?.getAttribute('data-required')).toBe('true');
+    const input = container.querySelector<HTMLInputElement>(
+      '#bukazu_form_date_of_birth input'
+    );
+    expect(input?.type).toBe('date');
+    expect(input?.name).toBe('date_of_birth');
+    expect(input?.required).toBe(true);
   });
 });
 
