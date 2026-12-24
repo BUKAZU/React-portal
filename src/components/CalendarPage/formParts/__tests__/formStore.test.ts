@@ -97,6 +97,17 @@ describe('createFormStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('does not call a listener that was removed by an earlier one', () => {
+    const store = create();
+    const removed = jest.fn();
+    let unsubscribe = (): void => undefined;
+    store.subscribe(() => unsubscribe());
+    unsubscribe = store.subscribe(removed);
+
+    store.getState().setFieldValue('children', '2');
+    expect(removed).not.toHaveBeenCalled();
+  });
+
   it('counts the party again when one of its fields changes', () => {
     const store = create();
     const { setFieldValue } = store.getState();
@@ -120,6 +131,24 @@ describe('createFormStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(store.getState().values.departureDate).toBe(later);
     expect(store.isEdited()).toBe(false);
+  });
+
+  it('ignores the house and fields it has', () => {
+    const house = houseWith([extra('7')]);
+    const bookingFields = [field('email')];
+    const store = create({ house, bookingFields });
+    const { values } = store.getState();
+    const listener = jest.fn();
+    store.subscribe(listener);
+
+    store.setSubject({ house, bookingFields });
+    expect(listener).not.toHaveBeenCalled();
+
+    // Other fields are checked, but the values stay what they are.
+    store.setSubject({ house, bookingFields: [] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getState().errors).toEqual({});
+    expect(store.getState().values).toBe(values);
   });
 
   it('matches the extras and checks the values for another house', () => {

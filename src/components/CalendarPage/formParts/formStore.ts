@@ -33,7 +33,10 @@ export interface FormStart extends FormSubject {
 export interface FormStore {
   /** The current state; a new object after every change. */
   getState: () => FormState;
-  /** Calls the listener after every change, until the result is called. */
+  /**
+   * Calls the listener after every change, until the result is called; also
+   * when that happens while the listeners are being called.
+   */
   subscribe: (listener: () => void) => () => void;
   setDates: (arrivalDate: BuDate, departureDate: BuDate) => void;
   /**
@@ -149,7 +152,9 @@ export function createFormStore(start: FormStart): FormStore {
 
   function publish(): void {
     state = snapshot();
-    [...listeners].forEach((listener) => listener());
+    [...listeners].forEach((listener) => {
+      if (listeners.has(listener)) listener();
+    });
   }
 
   return {
@@ -171,6 +176,9 @@ export function createFormStore(start: FormStart): FormStore {
       publish();
     },
     setSubject(subject) {
+      if (subject.house === house && subject.bookingFields === bookingFields) {
+        return;
+      }
       ({ house, bookingFields } = subject);
       // matchCosts returns the same object when nothing changed, so the price
       // is not fetched again.
@@ -178,7 +186,7 @@ export function createFormStore(start: FormStart): FormStore {
         values.costs,
         house.booking_price!.optional_house_costs
       );
-      values = { ...values, costs };
+      if (costs !== values.costs) values = { ...values, costs };
       publish();
     },
     setServerErrors(errors) {

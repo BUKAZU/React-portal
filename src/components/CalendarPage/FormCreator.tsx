@@ -129,11 +129,10 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       store.setDates(arrivalDate, departureDate);
   }, [arrivalDate, departureDate, store]);
 
-  // Other dates come with another price and maybe other extras. locale: the
-  // error texts are translated when the values are checked.
+  // Other dates come with another price and maybe other extras.
   useLayoutEffect(() => {
     store.setSubject({ house, bookingFields });
-  }, [house, bookingFields, locale, store]);
+  }, [house, bookingFields, store]);
 
   const reset = useCallback(() => {
     setError(null);
