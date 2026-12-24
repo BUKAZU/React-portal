@@ -49,3 +49,39 @@ export function infoIcon(size = '16px'): SVGSVGElement {
     svg('rect', { x: 46.5, y: 41.21, width: 7, height: 34.179 })
   );
 }
+
+/** Plain-DOM version of `Arrow.svg.tsx`: a thin arrow pointing right. */
+export function arrowIcon(size = 16): SVGSVGElement {
+  return svg('svg', outline(size), svg('path', { d: 'M4 10h12M11 5l5 5-5 5' }));
+}
+
+/** One bar of the loading icon, pulsing with the given delay. */
+function loadingBar(x: number, begin: string): SVGRectElement {
+  const animate = (attributeName: string, values: string): SVGElement =>
+    svg('animate', {
+      attributeName,
+      attributeType: 'XML',
+      values,
+      begin,
+      dur: '0.6s',
+      repeatCount: 'indefinite'
+    });
+  return svg(
+    'rect',
+    { x, y: 10, width: 4, height: 10, fill: '#333', opacity: 0.2 },
+    animate('opacity', '0.2; 1; .2'),
+    animate('height', '10; 20; 10'),
+    animate('y', '10; 5; 10')
+  );
+}
+
+/** Plain-DOM version of `loading.svg.tsx`: three pulsing bars. */
+export function loadingIcon(): SVGSVGElement {
+  return svg(
+    'svg',
+    { width: '24px', height: '30px', viewBox: '0 0 24 30' },
+    loadingBar(0, '0s'),
+    loadingBar(8, '0.15s'),
+    loadingBar(16, '0.3s')
+  );
+}
