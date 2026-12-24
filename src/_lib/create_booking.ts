@@ -81,7 +81,10 @@ export function buildBookingsUrl({ apiUrl }: { apiUrl: string }): string {
 }
 
 /** Turn an error response body into the messages and field errors to render. */
-function toCreateBookingError(error: HTTPError): CreateBookingError {
+function toCreateBookingError(
+  error: HTTPError,
+  { articles }: CreateBookingPayload
+): CreateBookingError {
   const status = error.response.status;
   // ky has read the body already: `response.json()` would fail here.
   const body = error.data as ErrorBody | string | undefined;
@@ -93,7 +96,7 @@ function toCreateBookingError(error: HTTPError): CreateBookingError {
     status,
     messages,
     body.errors,
-    refusedLines(body)
+    refusedLines(body, articles)
   );
 }
 
@@ -117,7 +120,7 @@ export async function createBooking({
       .json<CreateBookingResponse>();
   } catch (error) {
     if (error instanceof HTTPError) {
-      throw toCreateBookingError(error);
+      throw toCreateBookingError(error, payload);
     }
     throw error;
   }

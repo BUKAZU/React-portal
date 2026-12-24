@@ -785,7 +785,7 @@ describe('FormCreator with article extras', () => {
     await submitForm();
 
     expect(mockCreateBooking).not.toHaveBeenCalled();
-    expect(extras.refusal).toEqual({ lines: [{ code: 'boat' }] });
+    expect(extras.refusal).toEqual({ by: 'incomplete' });
   });
 
   it('books the articles and shows a refusal in their section', async () => {
@@ -798,7 +798,10 @@ describe('FormCreator with article extras', () => {
     await submitForm();
 
     expect(mockCreateBooking.mock.calls[0][0].payload.articles).toEqual(lines);
-    expect(extras.refusal).toEqual({ lines: [{ code: 'boat' }] });
+    expect(extras.refusal).toEqual({
+      by: 'booking',
+      lines: [{ code: 'boat' }]
+    });
     expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
   });
 
@@ -808,7 +811,7 @@ describe('FormCreator with article extras', () => {
     act(() => extras.onChange(lines, []));
     await submitForm();
 
-    expect(extras.refusal).toEqual({ clash: true });
+    expect(extras.refusal).toEqual({ by: 'clash' });
     expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
   });
 });

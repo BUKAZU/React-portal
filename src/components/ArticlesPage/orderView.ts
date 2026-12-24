@@ -98,7 +98,7 @@ export function createOrderView({
   let quantity = Math.min(choice.quantity, maxQuantity);
   let windows: TimeWindow[] = [];
   /** Free windows for the quantity including what the order already takes. */
-  const sharedWindows = new Map<number, TimeWindow[]>();
+  let sharedWindows = new Map<number, TimeWindow[]>();
   let quote: ArticleQuote | null = null;
   let submitting = false;
   let run = 0;
@@ -172,6 +172,15 @@ export function createOrderView({
     if (!timed || !start || remaining == null) return 0;
     const own = ownAt(start);
     return quantity + own > remaining ? own : 0;
+  }
+
+  /** Says why the chosen article cannot be ordered, or nothing if it can. */
+  function showProblem({ available }: ArticleQuote): void {
+    const own = clash();
+    let problem = '';
+    if (!available) problem = t('article_unavailable');
+    else if (own) problem = t('extra_already_booked', { count: own });
+    message.textContent = problem;
   }
 
   /** The article being configured, once it can be ordered as chosen. */
@@ -277,7 +286,7 @@ export function createOrderView({
             void reload();
             return;
           }
-          if (quote?.available) message.textContent = '';
+          if (quote?.available) showProblem(quote);
           render();
         });
         return el(
@@ -364,7 +373,9 @@ export function createOrderView({
           minutes,
           article.time_zone
         );
-        sharedWindows.clear();
+        // Its own map, so a late answer cannot end up between those of another day.
+        const shared = new Map<number, TimeWindow[]>();
+        sharedWindows = shared;
         const totals = new Set(
           slots.map((option) => sharedQuantity(option.at))
         );
@@ -373,7 +384,7 @@ export function createOrderView({
           Array.from(totals, (total) =>
             fetchFreeWindows(config, article.code, date, total).then(
               (answer) => {
-                sharedWindows.set(total, answer);
+                shared.set(total, answer);
               },
               // Unknown availability: the quote has the last word.
               () => undefined
@@ -401,11 +412,7 @@ export function createOrderView({
       );
       if (mine !== run || !isActive()) return;
       quote = answer;
-      if (!answer.available) {
-        message.textContent = t('article_unavailable');
-      } else if (clash()) {
-        message.textContent = t('extra_already_booked', { count: clash() });
-      }
+      showProblem(answer);
       render();
     } catch (error) {
       if (mine !== run || !isActive()) return;

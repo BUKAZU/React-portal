@@ -148,7 +148,7 @@ export async function fetchPrice(
         // A missing price period and a refused article share this status.
         // ky has read the body already: it is on `data`.
         const body = error.data as { error?: string } | undefined;
-        const lines = refusedLines(body);
+        const lines = refusedLines(body, params.articles);
         if (lines.length) {
           throw new ArticleRefusedError(body!.error ?? '', lines);
         }

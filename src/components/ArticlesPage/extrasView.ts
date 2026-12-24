@@ -54,8 +54,12 @@ interface ExtrasOptions {
 export interface ExtrasView {
   element: HTMLElement;
   setStay: (arrival: string, departure: string) => void;
-  /** Points the guest at the lines that stand in the way of booking. */
+  /** The booking was refused: points the guest at the lines in its way. */
   refuse: (refused: RefusedLine[]) => void;
+  /** The price was refused: marks the lines, the guest is not booking yet. */
+  refusePrice: (refused: RefusedLine[]) => void;
+  /** Points the guest at the added lines that cannot be booked as chosen. */
+  showIncomplete: () => void;
   /** Something was taken, but the API does not say what: check every line. */
   recheck: () => void;
   /** Call before dropping the view: late answers are ignored from then on. */
@@ -104,8 +108,6 @@ export function createExtrasView({
   /** Free windows per `code|date|quantity`. */
   const freeWindows = new Map<string, TimeWindow[]>();
   const fetching = new Map<string, Promise<void>>();
-  /** The line ids of the lines last reported, in the same order. */
-  let sent: number[] = [];
   let lastId = 0;
   const searchable = articles.length >= SEARCH_FROM;
   let days: string[] = [];
@@ -267,7 +269,9 @@ export function createExtrasView({
   /** Units the guest's other lines take while `pick` would start at `at`. */
   function ownAt(article: Article, pick: Pick, at: string): number {
     const others = linesOf(article.code).filter(
-      (other) => other !== pick && !other.refused && other.start
+      (other) =>
+        // A line with a problem of its own takes nothing.
+        other !== pick && !other.refused && !other.problem && other.start
     );
     return overlappingQuantity(
       windowOf(at, pick.minutes),
@@ -309,26 +313,27 @@ export function createExtrasView({
     );
   }
 
+  /** The line as the price and booking requests need it. */
+  const toLine = (article: Article, pick: Pick): BookingArticleLine => ({
+    code: article.code,
+    quantity: pick.quantity,
+    ...(isTimed(article) && {
+      starts_at: pick.start ?? undefined,
+      duration_minutes: pick.minutes
+    })
+  });
+
   function emit(): void {
     if (disposed) return;
     const lines: BookingArticleLine[] = [];
     const incomplete: string[] = [];
-    sent = [];
     articles.forEach((article) => {
       standings(article).forEach(({ bookable }, pick) => {
         if (!bookable) {
           incomplete.push(article.code);
           return;
         }
-        sent.push(pick.id);
-        lines.push({
-          code: article.code,
-          quantity: pick.quantity,
-          ...(isTimed(article) && {
-            starts_at: pick.start!,
-            duration_minutes: pick.minutes
-          })
-        });
+        lines.push(toLine(article, pick));
       });
     });
     onChange(lines, incomplete);
@@ -349,25 +354,26 @@ export function createExtrasView({
     quantity: number
   ): Promise<void> {
     const key = windowsKey(article.code, date, quantity);
-    let request = fetching.get(key);
-    if (!request) {
-      request = fetchFreeWindows(
-        config,
-        article.code,
-        date,
-        quantity,
-        objectCode
-      ).then(
-        (windows) => {
-          freeWindows.set(key, windows);
-          render();
-        },
-        () => {
-          fetching.delete(key);
-        }
-      );
-      fetching.set(key, request);
-    }
+    const known = fetching.get(key);
+    if (known) return known;
+    const request: Promise<void> = fetchFreeWindows(
+      config,
+      article.code,
+      date,
+      quantity,
+      objectCode
+    ).then(
+      (windows) => {
+        // Asked before the windows were forgotten: out of date by now.
+        if (fetching.get(key) !== request) return;
+        freeWindows.set(key, windows);
+        render();
+      },
+      () => {
+        if (fetching.get(key) === request) fetching.delete(key);
+      }
+    );
+    fetching.set(key, request);
     return request;
   }
 
@@ -470,6 +476,14 @@ export function createExtrasView({
     update();
   }
 
+  /** Room came free: lines that found no time look for one again. */
+  function retryWaiting(article: Article): void {
+    if (disposed || !isTimed(article)) return;
+    linesOf(article.code)
+      .filter((pick) => !pick.start && !pick.loading)
+      .forEach((pick) => void reload(article, pick));
+  }
+
   /** The guest changed the article: what was refused may fit now. */
   function touched(code: string): void {
     linesOf(code).forEach((pick) => (pick.refused = false));
@@ -501,12 +515,14 @@ export function createExtrasView({
   }
 
   /** Takes out one line, or without one the whole article. */
-  function remove(code: string, pick?: Pick): void {
+  function remove(article: Article, pick?: Pick): void {
+    const { code } = article;
     const rest = pick ? linesOf(code).filter((line) => line !== pick) : [];
     if (rest.length) picks.set(code, rest);
     else picks.delete(code);
     touched(code);
     update();
+    retryWaiting(article);
   }
 
   /** Whether the article has room on the filtered day; undefined while unknown. */
@@ -536,7 +552,10 @@ export function createExtrasView({
     const change = (values: Partial<Pick>): void => {
       touched(article.code);
       Object.assign(pick, values);
-      void reload(article, pick);
+      // Once this line has its time, so that both do not take the same one.
+      void reload(article, pick).then(() => {
+        if (pick.start) retryWaiting(article);
+      });
     };
     const group = (
       label: string,
@@ -686,8 +705,8 @@ export function createExtrasView({
 
   /** What keeps a line out of the booking, in words. */
   function problemOf(pick: Pick, { bookable, earlier }: Standing): string {
-    if (pick.refused) return t('article_unavailable');
     if (pick.problem) return pick.problem;
+    if (pick.refused) return t('article_unavailable');
     return !bookable && !pick.loading && earlier
       ? t('extra_already_booked', { count: earlier })
       : '';
@@ -721,7 +740,7 @@ export function createExtrasView({
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('data-focus', `${pick.id}|open`);
     const drop = button(t('remove'), 'bu-link-button', () =>
-      remove(article.code, pick)
+      remove(article, pick)
     );
     drop.setAttribute('aria-label', `${t('remove')} ${title}`);
 
@@ -771,7 +790,7 @@ export function createExtrasView({
     const toggle = several
       ? el('strong', {}, t('extra_times_added', { count: lines.length }))
       : first
-        ? button(t('remove'), 'bu-link-button', () => remove(article.code))
+        ? button(t('remove'), 'bu-link-button', () => remove(article))
         : button(t('add'), 'bu-extra-secondary', () => add(article));
     toggle.setAttribute('data-focus', `${article.code}|toggle`);
     let another: HTMLElement | null = null;
@@ -933,6 +952,58 @@ export function createExtrasView({
     return end <= days[days.length - 1];
   }
 
+  /** The lines the API refused, as far as the guest still has them. */
+  function findRefused(refused: RefusedLine[]): Map<Pick, Article> {
+    const found = new Map<Pick, Article>();
+    refused.forEach(({ code, line }) => {
+      const article = articles.find((item) => item.code === code);
+      if (!article) return;
+      const picked = linesOf(code).filter((pick) => !found.has(pick));
+      if (!line) {
+        // Any of them can be the one. Leaving them all in would have the same
+        // request refused again and again.
+        picked.forEach((pick) => found.set(pick, article));
+        return;
+      }
+      // Of two equal lines the API refuses the later one.
+      const match = picked.reverse().find((pick) => {
+        const own = toLine(article, pick);
+        return (
+          own.quantity === line.quantity &&
+          own.starts_at === line.starts_at &&
+          own.duration_minutes === line.duration_minutes
+        );
+      });
+      if (match) found.set(match, article);
+    });
+    return found;
+  }
+
+  /** Names the lines with a way to remove them, and looks what is free now. */
+  function holdUp(held: Map<Pick, Article>, booking: boolean): void {
+    notice.replaceChildren(
+      ...(booking ? [el('strong', {}, t('booking_not_made'))] : []),
+      ...Array.from(held, ([pick, article]) => {
+        const name = isTimed(article)
+          ? `${article.name} (${lineTitle(article, pick)})`
+          : article.name;
+        return el(
+          'p',
+          {},
+          t('extra_refused', { name }),
+          ' ',
+          button(t('remove'), 'bu-link-button', () => remove(article, pick))
+        );
+      })
+    );
+    forgetWindows();
+    held.forEach((article, pick) => {
+      if (booking) opened.set(article.code, pick.id);
+      void reload(article, pick);
+    });
+    if (booking) element.scrollIntoView?.({ block: 'center' });
+  }
+
   return {
     element,
     setStay(arrival, departure) {
@@ -970,44 +1041,28 @@ export function createExtrasView({
       update();
     },
     refuse(refused) {
-      const named: { article: Article; pick?: Pick }[] = [];
-      refused.forEach(({ code, index }) => {
-        const article = articles.find((item) => item.code === code);
-        if (!article) return;
-        const pick = linesOf(code).find(
-          (line) => index !== undefined && line.id === sent[index]
-        );
-        named.push({ article, pick });
+      const held = findRefused(refused);
+      held.forEach((_article, pick) => (pick.refused = true));
+      holdUp(held, true);
+    },
+    refusePrice(refused) {
+      const held = findRefused(refused);
+      // Already marked: keep what the notice says about the booking.
+      held.forEach((_article, pick) => {
+        if (pick.refused) held.delete(pick);
       });
-      notice.replaceChildren(
-        el('strong', {}, t('booking_not_made')),
-        ...named.map(({ article, pick }) => {
-          const name =
-            pick && isTimed(article)
-              ? `${article.name} (${lineTitle(article, pick)})`
-              : article.name;
-          return el(
-            'p',
-            {},
-            t('extra_refused', { name }),
-            ' ',
-            button(t('remove'), 'bu-link-button', () =>
-              remove(article.code, pick)
-            )
-          );
+      if (!held.size) return;
+      held.forEach((_article, pick) => (pick.refused = true));
+      holdUp(held, false);
+    },
+    showIncomplete() {
+      const held = new Map<Pick, Article>();
+      articles.forEach((article) =>
+        standings(article).forEach(({ bookable }, pick) => {
+          if (!bookable) held.set(pick, article);
         })
       );
-      // Availability changed: fetch what is still free.
-      forgetWindows();
-      named.forEach(({ article, pick }) => {
-        if (pick) {
-          pick.refused = true;
-          opened.set(article.code, pick.id);
-        }
-        const again = pick ? [pick] : linesOf(article.code);
-        again.forEach((line) => void reload(article, line));
-      });
-      element.scrollIntoView?.({ block: 'center' });
+      holdUp(held, true);
     },
     recheck() {
       notice.replaceChildren(el('p', {}, t('extras_clash_hint')));

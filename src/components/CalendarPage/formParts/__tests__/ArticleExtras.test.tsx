@@ -19,6 +19,8 @@ describe('ArticleExtras', () => {
       element: document.createElement('section'),
       setStay: jest.fn(),
       refuse: jest.fn(),
+      refusePrice: jest.fn(),
+      showIncomplete: jest.fn(),
       recheck: jest.fn(),
       dispose: jest.fn()
     };
@@ -50,11 +52,17 @@ describe('ArticleExtras', () => {
       );
 
     render('2026-07-12', null);
-    render('2026-07-13', { lines: [{ code: 'boat' }] });
+    render('2026-07-13', { by: 'booking', lines: [{ code: 'boat' }] });
     expect(createExtrasView).toHaveBeenCalledTimes(1);
     expect(view.setStay).toHaveBeenLastCalledWith('2026-07-10', '2026-07-13');
     expect(view.refuse).toHaveBeenCalledWith([{ code: 'boat' }]);
-    render('2026-07-13', { clash: true });
+    expect(view.refusePrice).not.toHaveBeenCalled();
+    render('2026-07-13', { by: 'price', lines: [{ code: 'bike' }] });
+    expect(view.refusePrice).toHaveBeenCalledWith([{ code: 'bike' }]);
+    render('2026-07-13', { by: 'incomplete' });
+    expect(view.showIncomplete).toHaveBeenCalledTimes(1);
+    expect(view.recheck).not.toHaveBeenCalled();
+    render('2026-07-13', { by: 'clash' });
     expect(view.recheck).toHaveBeenCalledTimes(1);
     expect(container.querySelector('section')).not.toBeNull();
     act(() => root.unmount());

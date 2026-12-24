@@ -9,6 +9,7 @@ import {
 import { addDays } from '../../../_lib/article_times';
 import { loadCountries } from '../../../_lib/countries';
 import { redirectTo } from '../../../_lib/navigation';
+import type { CartLine } from '../../../_lib/article_cart';
 import { createOrderView } from '../orderView';
 import type { Choice } from '../shared';
 import {
@@ -531,8 +532,10 @@ describe('article order view with the same rental in the order', () => {
     terms: null
   });
 
-  async function open(values: Partial<Article> = {}) {
-    const cart = [inOrder('10:00', '12:00')];
+  async function open(
+    values: Partial<Article> = {},
+    cart: CartLine[] = [inOrder('10:00', '12:00')]
+  ) {
     const view = createOrderView({
       config,
       isActive: () => true,
@@ -540,7 +543,11 @@ describe('article order view with the same rental in the order', () => {
       choice: { date: tomorrow, time: '10:00', minutes: 120, quantity: 1 },
       cart,
       onAdd: jest.fn(),
-      onRemove: () => void cart.splice(0, 1),
+      onRemove: (id) =>
+        void cart.splice(
+          cart.findIndex((line) => line.id === id),
+          1
+        ),
       onBack: jest.fn(),
       onPlaced: jest.fn()
     });
@@ -601,6 +608,59 @@ describe('article order view with the same rental in the order', () => {
     const { view, submit } = await open();
     expect(view.textContent).toContain('You already have 1 of these');
     expect(submit().disabled).toBe(true);
+  });
+
+  it('keeps saying what is in the way when another line is removed', async () => {
+    price.mockResolvedValue(quote({ remaining: 1 }));
+    free.mockImplementation((_c, _code, _date, quantity: number) =>
+      quantity > 1
+        ? Promise.reject(new Error('x'))
+        : Promise.resolve([{ starts_at: at('10:00'), ends_at: at('12:00') }])
+    );
+    const { view, press, submit } = await open({}, [
+      { ...inOrder('10:00', '12:00'), id: 'wood', code: 'wood' },
+      inOrder('10:00', '12:00')
+    ]);
+    await press('Remove');
+    expect(view.textContent).toContain('You already have 1 of these');
+    expect(submit().disabled).toBe(true);
+
+    await press('Remove');
+    expect(view.textContent).not.toContain('You already have');
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('keeps the times of a day when those of an earlier one come in', async () => {
+    const later = addDays(new Date(), 2);
+    const early = deferred<unknown>();
+    const both = (date: string) => [
+      { starts_at: `${date}T09:00:00Z`, ends_at: `${date}T14:00:00Z` }
+    ];
+    free.mockImplementation((_c, _code, date: string, quantity: number) =>
+      quantity > 1 && date === tomorrow
+        ? early.promise
+        : Promise.resolve(both(date))
+    );
+    const { view, times } = await open({}, [
+      inOrder('10:00', '12:00'),
+      {
+        ...inOrder('10:00', '12:00'),
+        id: 'later',
+        window: {
+          starts_at: `${later}T10:00:00Z`,
+          ends_at: `${later}T12:00:00Z`
+        }
+      }
+    ]);
+    change(view.querySelector('input[type=date]')!, later);
+    await flush();
+    const shown = times();
+    expect(shown).toContain('10:00');
+
+    early.resolve(both(tomorrow));
+    await flush();
+    view.querySelector<HTMLButtonElement>('.bu-article-lines button')!.click();
+    expect(times()).toEqual(shown);
   });
 
   it('does not let the quantity pass what is left', async () => {

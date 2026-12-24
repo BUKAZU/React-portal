@@ -74,13 +74,19 @@ export function appendArticleParams(
 /** One article line the API refused. */
 export interface RefusedLine {
   code: string;
-  /** Position of the line in the request. */
-  index?: number;
+  /** The line as it was sent; absent when the API does not tell which one. */
+  line?: BookingArticleLine;
   reason?: string;
 }
 
-/** The article lines a 422 response refused, empty for other errors. */
-export function refusedLines(body: unknown): RefusedLine[] {
+/**
+ * The article lines a 422 response refused, empty for other errors. `sent` are
+ * the lines of that request, which the positions in the answer refer to.
+ */
+export function refusedLines(
+  body: unknown,
+  sent: BookingArticleLine[] = []
+): RefusedLine[] {
   const refused = (
     body as {
       refused_articles?: {
@@ -92,7 +98,13 @@ export function refusedLines(body: unknown): RefusedLine[] {
   )?.refused_articles;
   const lines: RefusedLine[] = [];
   (refused ?? []).forEach(({ article, index, reason }) => {
-    if (article) lines.push({ code: article, index, reason });
+    if (!article) return;
+    const line = index === undefined ? undefined : sent[index];
+    lines.push({
+      code: article,
+      line: line?.code === article ? line : undefined,
+      reason
+    });
   });
   return lines;
 }

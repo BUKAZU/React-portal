@@ -204,11 +204,12 @@ describe('bookings REST client', () => {
 
 describe('refused articles', () => {
   it('names the articles that held up the booking', async () => {
+    const articles = [{ code: 'boat', quantity: 1 }];
     (mockHttp.post as jest.Mock).mockReturnValue({
       json: jest.fn().mockRejectedValue(
         httpErrorWith(422, {
           error: 'Full',
-          refused_articles: [{ article: 'boat' }]
+          refused_articles: [{ article: 'boat', index: 0 }]
         })
       )
     });
@@ -216,9 +217,11 @@ describe('refused articles', () => {
       createBooking({
         apiUrl: 'https://api.bukazu.com/graphql',
         locale: 'en',
-        payload: {} as CreateBookingPayload
+        payload: { articles } as CreateBookingPayload
       })
-    ).rejects.toMatchObject({ refusedArticles: [{ code: 'boat' }] });
+    ).rejects.toMatchObject({
+      refusedArticles: [{ code: 'boat', line: articles[0] }]
+    });
   });
 });
 
