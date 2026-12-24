@@ -124,7 +124,14 @@ jest.mock('../formParts/OptionalCosts', () => () => (
 jest.mock('../formParts/OptionalBookingFields', () => () => (
   <div data-testid="optional-booking-fields" />
 ));
-jest.mock('../Summary', () => () => <div data-testid="summary" />);
+jest.mock('../Summary', () => {
+  const { useEffect } = require('react');
+  return ({ onPrices }: { onPrices: (prices: unknown) => void }) => {
+    // Booking waits for the answer of the summary.
+    useEffect(() => onPrices(null), [onPrices]);
+    return <div data-testid="summary" />;
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Mock Calendar with simple date-selection buttons that drive CalendarContext

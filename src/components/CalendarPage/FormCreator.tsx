@@ -41,7 +41,7 @@ import { createFormStore } from './formParts/formStore';
 import { useFormStore } from './formParts/useFormStore';
 import OptionalCosts from './formParts/OptionalCosts';
 import Guests from './formParts/Guests';
-import { SingleBookingFieldType } from './formParts/form_types';
+import { PossibleValues, SingleBookingFieldType } from './formParts/form_types';
 import { HouseType } from '../../types';
 import type { AppPortalSite } from '../loadPortalSite';
 import ArticleExtras, { type Refusal } from './formParts/ArticleExtras';
@@ -53,11 +53,20 @@ import {
 
 interface Props {
   house: HouseType;
+  /** The house was fetched for other dates; the right one is on its way. */
+  outdated?: boolean;
   PortalSite: AppPortalSite;
   booking?: BookingType;
 }
 
-function FormCreator({ house, PortalSite }: Props): JSX.Element {
+const stayKey = ({ arrivalDate, departureDate }: PossibleValues): string =>
+  `${arrivalDate.date}/${departureDate.date}`;
+
+function FormCreator({
+  house,
+  outdated = false,
+  PortalSite
+}: Props): JSX.Element {
   const { persons, arrivalDate, departureDate } = useContext(CalendarContext);
   const { locale, portalCode, objectCode, apiUrl } = useContext(AppContext);
   const { currency: selectedCurrency } = useCurrency();
@@ -96,6 +105,17 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const [datesOpen, setDatesOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [prices, setPrices] = useState<PricesType | null>(null);
+  // The stay the summary last had an answer for, be it a price or an error.
+  const [pricedStay, setPricedStay] = useState('');
+  const changePrices = useCallback(
+    (answer: PricesType | null) => {
+      setPrices(answer);
+      setPricedStay(stayKey(store.getState().values));
+    },
+    [store]
+  );
+  // Until then the form shows the price and the extras of the previous dates.
+  const awaitingPrice = outdated || pricedStay !== stayKey(values);
   const [articleLines, setArticleLines] = useState<BookingArticleLine[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const incompleteArticles = useRef<string[]>([]);
@@ -143,16 +163,15 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     store.setSubject({ house, bookingFields });
   }, [house, bookingFields, store]);
 
-  const reset = useCallback(() => {
-    setError(null);
-    store.setServerErrors({});
-  }, [store]);
+  // Leaves the errors at their fields: the dialog does not name the fields.
+  const closeError = useCallback(() => setError(null), []);
 
   const sessionIdentifier = getSessionIdentifier();
 
   const handleSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (awaitingPrice) return;
 
       const where = {
         house_code: objectCode,
@@ -270,6 +289,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     [
       apiUrl,
       articleLines,
+      awaitingPrice,
       bookingFields,
       bookingFormConfiguration,
       dispatch,
@@ -288,12 +308,13 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   );
   // A portal without its own button text still gets a readable CTA.
   const submitLabel = PortalSite.form_submit_button_text || t('book');
-  const total = prices
-    ? formatNumber(prices.total_costs.sub_total, {
-        style: 'currency',
-        currency: prices.currency
-      })
-    : null;
+  const total =
+    prices && !awaitingPrice
+      ? formatNumber(prices.total_costs.sub_total, {
+          style: 'currency',
+          currency: prices.currency
+        })
+      : null;
 
   const summary = (
     <>
@@ -302,7 +323,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         form={form}
         articles={articleLines}
         onChangeDates={openDates}
-        onPrices={setPrices}
+        onPrices={changePrices}
         onRefused={refuseArticles}
       />
       <div className="terms">
@@ -335,7 +356,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       <button
         className="bu-calendar-button"
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || awaitingPrice}
       >
         {submitLabel}
       </button>
@@ -348,7 +369,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         <div className="return-message">Creating booking...</div>
       )}
       {error && (
-        <Modal show={true} onClose={reset}>
+        <Modal show={true} onClose={closeError}>
           <ApiError errors={error} />
         </Modal>
       )}
@@ -477,7 +498,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         <button
           className="bu-form-bar-submit"
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || awaitingPrice}
         >
           {submitLabel}
         </button>

@@ -27,6 +27,18 @@ function BookingForm({ portalSite }: Props): JSX.Element {
   const pitch = useContext(PitchContext);
 
   const [house, setHouse] = useState<HouseType | null>(null);
+  // What the price is asked for, and what the house on the form was priced for.
+  const request = JSON.stringify([
+    apiUrl,
+    locale,
+    portalCode,
+    objectCode,
+    arrivalDate!.date,
+    departureDate!.date,
+    persons,
+    currency
+  ]);
+  const [pricedRequest, setPricedRequest] = useState('');
   const [priceError, setPriceError] = useState<Error | null>(null);
   const trackedStarts = useRef(new Set<string>());
 
@@ -74,6 +86,7 @@ function BookingForm({ portalSite }: Props): JSX.Element {
             interaction_info: { ...stay, persons }
           });
         }
+        setPricedRequest(request);
         setHouse({
           ...price.accommodation,
           booking_price: {
@@ -119,7 +132,8 @@ function BookingForm({ portalSite }: Props): JSX.Element {
     arrivalDate,
     departureDate,
     persons,
-    currency
+    currency,
+    request
   ]);
 
   if (!house && !priceError)
@@ -147,7 +161,13 @@ function BookingForm({ portalSite }: Props): JSX.Element {
       </div>
     );
   }
-  return <FormCreator house={house} PortalSite={portalSite} />;
+  return (
+    <FormCreator
+      house={house}
+      outdated={pricedRequest !== request}
+      PortalSite={portalSite}
+    />
+  );
 }
 
 export default BookingForm;
