@@ -37,6 +37,9 @@ export interface Article {
   stay_price_basis?: 'per_stay' | 'per_night' | null;
   start_step_minutes: number;
   time_zone: string;
+  /** Turnaround time around a rental; the API does not send these yet. */
+  buffer_before_minutes?: number | null;
+  buffer_after_minutes?: number | null;
 }
 
 export interface ArticleQuote {
