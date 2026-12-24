@@ -286,5 +286,10 @@
   "add_and_choose_more": "Añadir y seguir eligiendo",
   "checkout": "Finalizar pedido",
   "in_your_order": "{count} en tu pedido",
-  "time_taken": "Esa hora ya no está disponible. Elige otra."
+  "time_taken": "Esa hora ya no está disponible. Elige otra.",
+  "per_stay": "Por estancia",
+  "per_night": "Por noche",
+  "for_whole_stay": "Para toda tu estancia",
+  "stay_nights_times": "{count} noches × {amount}",
+  "not_available_all_nights": "No disponible para todas las noches de tu estancia"
 }

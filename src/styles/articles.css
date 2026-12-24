@@ -392,6 +392,10 @@
       flex-direction: column;
     }
   }
+  .bu-extra-basis {
+    font-size: 13px;
+    font-weight: bold;
+  }
   .bu-extra-free,
   .bu-extra-full {
     font-size: 13px;

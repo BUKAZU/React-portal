@@ -32,12 +32,16 @@ export type PricesType = {
   discounted_price: number;
   /** Total_price plus the costs left out of it (e.g. a deposit). Absent on older backends. */
   amount_due?: number;
+  /** Calendar nights of the stay; returned by the REST price endpoint. */
+  nights?: number;
   /** Present when the price request carried articles. */
   article_costs?: {
     code: string;
     name: string;
     quantity: number;
     amount: number;
+    /** One unit; for a whole-stay article, one unit for the whole stay. */
+    unit_price?: number;
     /** Null for products. */
     starts_at?: string | null;
     ends_at?: string | null;
