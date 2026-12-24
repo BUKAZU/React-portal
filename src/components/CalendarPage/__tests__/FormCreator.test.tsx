@@ -805,6 +805,19 @@ describe('FormCreator with article extras', () => {
     expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
   });
 
+  it('books the line that is offered now, not an equal earlier one', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    renderFormCreator(house);
+    const other = [{ ...lines[0] }];
+    act(() => extras.onChange(lines, []));
+    act(() => extras.onChange(other, []));
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload.articles[0]).toBe(
+      other[0]
+    );
+  });
+
   it('has the extras checked again after a clash without a line', async () => {
     mockCreateBooking.mockRejectedValue(new CreateBookingError(422, ['Taken']));
     renderFormCreator(house);
