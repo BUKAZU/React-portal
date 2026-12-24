@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Insurances } from '../insurances';
-import { BookingFormContext } from '../../BookingFormContext';
 import { setByString } from '../BookingHelpers';
 import { HouseType } from '../../../../types';
 
@@ -58,20 +57,17 @@ function Harness({
     babies: 0
   });
   return (
-    <BookingFormContext.Provider
-      value={{
+    <Insurances
+      house={house}
+      form={{
         values: values as any,
         errors,
         touched: {},
-        isSubmitting: false,
         setFieldValue: (name, value) => {
           setValues((current) => setByString(current, name, value));
-        },
-        setFieldTouched: () => undefined
+        }
       }}
-    >
-      <Insurances house={house} values={values as any} />
-    </BookingFormContext.Provider>
+    />
   );
 }
 

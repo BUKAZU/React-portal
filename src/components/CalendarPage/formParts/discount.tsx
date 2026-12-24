@@ -2,29 +2,24 @@ import React, { useContext } from 'react';
 import { BookingFormConfigurationType, HouseType } from '../../../types';
 import { AppContext } from '../../AppContext';
 import { useCurrency } from '../../CurrencyContext';
-import { useBookingFormContext } from '../BookingFormContext';
 import { mountDiscount } from './discountView';
-import type { BookingFormErrors } from './formState';
-import { PossibleValues } from './form_types';
+import type { FormState } from './formState';
 import PlainViewHost from './PlainViewHost';
 
 interface Props {
-  errors: BookingFormErrors;
   house: HouseType;
   bookingFormConfiguration: BookingFormConfigurationType;
-  values: PossibleValues;
+  form: FormState;
 }
 
 /** React host for the plain-TS discount section (`mountDiscount`). */
 function Discount({
-  errors,
   house,
   bookingFormConfiguration,
-  values
+  form
 }: Props): React.JSX.Element {
   const { apiUrl, locale, portalCode } = useContext(AppContext);
   const { currency } = useCurrency();
-  const form = useBookingFormContext();
 
   return (
     <PlainViewHost
@@ -39,7 +34,7 @@ function Discount({
           objectCode: house.code,
           currency
         },
-        form: { ...form, errors, values }
+        form
       }}
     />
   );

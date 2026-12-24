@@ -5,7 +5,6 @@ import Discount from '../discount';
 import { AppContext } from '../../../AppContext';
 import { CurrencyContext } from '../../../CurrencyContext';
 import { fetchDiscountCode } from '../../../../_lib/discount_code';
-import { BookingFormContext } from '../../BookingFormContext';
 import { setByString } from '../BookingHelpers';
 import { BookingFormConfigurationType } from '../../../../types';
 
@@ -75,32 +74,20 @@ function DiscountHarness({
   initialValues?: typeof baseValues;
 }) {
   const [values, setValues] = useState(initialValues);
-  const [touched, setTouched] = useState({});
 
   return (
-    <BookingFormContext.Provider
-      value={{
+    <Discount
+      house={house as any}
+      bookingFormConfiguration={bookingFormConfiguration}
+      form={{
         values,
         errors,
-        touched,
-        isSubmitting: false,
+        touched: {},
         setFieldValue: (name, value) => {
           setValues((currentValues) => setByString(currentValues, name, value));
-        },
-        setFieldTouched: (name, value = true) => {
-          setTouched((currentTouched) =>
-            setByString(currentTouched, name, value)
-          );
         }
       }}
-    >
-      <Discount
-        errors={errors}
-        house={house as any}
-        bookingFormConfiguration={bookingFormConfiguration}
-        values={values as any}
-      />
-    </BookingFormContext.Provider>
+    />
   );
 }
 

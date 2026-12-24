@@ -1,25 +1,20 @@
 import React, { useContext } from 'react';
 import { HouseType } from '../../../types';
 import { AppContext } from '../../AppContext';
-import { useBookingFormContext } from '../BookingFormContext';
-import { PossibleValues } from './form_types';
+import type { FormState } from './formState';
 import { mountInsurances } from './insurancesView';
 import PlainViewHost from './PlainViewHost';
 
 type Props = {
   house: HouseType;
-  values: PossibleValues;
+  form: FormState;
 };
 
 /** React host for the plain-TS insurance section (`mountInsurances`). */
-export function Insurances({ house, values }: Props): React.JSX.Element {
+export function Insurances({ house, form }: Props): React.JSX.Element {
   const { locale } = useContext(AppContext);
-  const form = useBookingFormContext();
 
   return (
-    <PlainViewHost
-      mount={mountInsurances}
-      props={{ house, locale, form: { ...form, values } }}
-    />
+    <PlainViewHost mount={mountInsurances} props={{ house, locale, form }} />
   );
 }

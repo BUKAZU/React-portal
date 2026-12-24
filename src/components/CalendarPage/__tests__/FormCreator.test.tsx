@@ -2,6 +2,8 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import FormCreator from '../FormCreator';
+import type { FormState } from '../formParts/formState';
+import type { SingleBookingFieldType } from '../formParts/form_types';
 import { PitchContext } from '../PitchContext';
 import {
   CalendarContext,
@@ -75,17 +77,13 @@ jest.mock('../formParts/ArticleExtras', () => (props: typeof extras) => {
 });
 
 // Mock child components that carry heavy dependencies
-jest.mock('../formParts/Guests', () => () => {
-  const { useBookingFormContext } = jest.requireActual('../BookingFormContext');
-  const { setFieldValue } = useBookingFormContext();
-  return (
-    <button
-      type="button"
-      data-testid="guests"
-      onClick={() => setFieldValue('adults', 1)}
-    />
-  );
-});
+jest.mock('../formParts/Guests', () => ({ form }: { form: FormState }) => (
+  <button
+    type="button"
+    data-testid="guests"
+    onClick={() => form.setFieldValue('adults', 1)}
+  />
+));
 jest.mock('../formParts/discount', () => () => <div data-testid="discount" />);
 jest.mock('../formParts/insurances', () => ({
   Insurances: () => <div data-testid="insurances" />
@@ -94,25 +92,15 @@ jest.mock('../formParts/OptionalCosts', () => () => (
   <div data-testid="optional-costs" />
 ));
 
-let lastOptionalBookingFieldsProps: {
-  bookingFields?: any[];
-  errors?: Record<string, string | undefined>;
-  touched?: Record<string, unknown>;
-  setFieldValue?: (name: string, value: unknown) => void;
-  setFieldTouched?: (name: string, touched?: boolean) => void;
-} = {};
+let form: FormState;
+let bookingFields: SingleBookingFieldType[];
 jest.mock('../formParts/OptionalBookingFields', () => ({
   __esModule: true,
-  default: (props: any) => {
-    const { useBookingFormContext } = jest.requireActual(
-      '../BookingFormContext'
-    );
-    const { setFieldValue, setFieldTouched } = useBookingFormContext();
-    lastOptionalBookingFieldsProps = {
-      ...props,
-      setFieldValue,
-      setFieldTouched
-    };
+  default: (props: {
+    form: FormState;
+    bookingFields: SingleBookingFieldType[];
+  }) => {
+    ({ form, bookingFields } = props);
     return <div data-testid="optional-booking-fields" />;
   }
 }));
@@ -440,7 +428,7 @@ describe('FormCreator', () => {
     renderFormCreator();
     await submitForm();
 
-    expect(lastOptionalBookingFieldsProps.errors).toMatchObject({
+    expect(form.errors).toMatchObject({
       first_name: 'moet opgegeven zijn',
       'extra_fields.date_of_birth': 'moet opgegeven zijn'
     });
@@ -561,12 +549,10 @@ describe('FormCreator', () => {
         }
       } as any);
 
-      const [field] = lastOptionalBookingFieldsProps.bookingFields!;
+      const [field] = bookingFields;
       expect(field).toEqual({ id: 'phone', required: true, type: 'text' });
 
-      act(() =>
-        lastOptionalBookingFieldsProps.setFieldValue!(field.id, '0612345678')
-      );
+      act(() => form.setFieldValue(field.id, '0612345678'));
       await submitForm();
 
       expect(mockCreateBooking.mock.calls[0][0].payload.phone).toBe(
@@ -921,7 +907,7 @@ describe('FormCreator with more persons than the house holds', () => {
 
 describe('FormCreator form state', () => {
   const setValue = (name: string, value: unknown) =>
-    act(() => lastOptionalBookingFieldsProps.setFieldValue!(name, value));
+    act(() => form.setFieldValue(name, value));
 
   const extra = (id: string, max_available = 5) => ({
     id,
@@ -992,13 +978,6 @@ describe('FormCreator form state', () => {
     });
   });
 
-  it('marks a field as touched', () => {
-    renderFormCreator();
-    act(() => lastOptionalBookingFieldsProps.setFieldTouched!('email'));
-
-    expect(lastOptionalBookingFieldsProps.touched).toEqual({ email: true });
-  });
-
   it('shows the errors of every field that applies after submitting', async () => {
     renderFormCreator(mockHouse, {
       ...mockPortalSite,
@@ -1012,7 +991,7 @@ describe('FormCreator form state', () => {
     await submitForm();
 
     expect(mockCreateBooking).not.toHaveBeenCalled();
-    expect(lastOptionalBookingFieldsProps.touched).toMatchObject({
+    expect(form.touched).toMatchObject({
       discount_reason: true,
       address: true,
       house_number: true,
@@ -1040,8 +1019,8 @@ describe('FormCreator form state', () => {
     await submitForm();
     setValue('phone', '0612345678');
 
-    expect(lastOptionalBookingFieldsProps.errors!.phone).toBeUndefined();
-    expect(lastOptionalBookingFieldsProps.errors!.email).toBe('invalid');
+    expect(form.errors.phone).toBeUndefined();
+    expect(form.errors.email).toBe('invalid');
   });
 
   it('closes the error dialog', async () => {

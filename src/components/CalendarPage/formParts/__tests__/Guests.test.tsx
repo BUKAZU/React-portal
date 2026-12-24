@@ -2,7 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Guests from '../Guests';
-import { BookingFormContext } from '../../BookingFormContext';
+import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
 import { BookingFormConfigurationType, HouseType } from '../../../../types';
 
@@ -27,6 +27,13 @@ const baseHouse: HouseType = {
   last_minute_days: 0,
   rental_terms: null
 } as any;
+
+const emptyForm: FormState = {
+  values: { adults: 0, children: 0, babies: 0 } as unknown as PossibleValues,
+  errors: {},
+  touched: {},
+  setFieldValue: () => undefined
+};
 
 const baseConfig: BookingFormConfigurationType = {
   adults_from_age: 18,
@@ -65,7 +72,13 @@ afterEach(() => {
 function renderGuests(configPatch: Partial<BookingFormConfigurationType> = {}) {
   const config = { ...baseConfig, ...configPatch };
   act(() => {
-    root.render(<Guests bookingFormConfiguration={config} house={baseHouse} />);
+    root.render(
+      <Guests
+        bookingFormConfiguration={config}
+        house={baseHouse}
+        form={emptyForm}
+      />
+    );
   });
 }
 
@@ -124,8 +137,10 @@ describe('Guests', () => {
     const setFieldValue = jest.fn();
     act(() => {
       root.render(
-        <BookingFormContext.Provider
-          value={{
+        <Guests
+          bookingFormConfiguration={baseConfig}
+          house={baseHouse}
+          form={{
             values: {
               adults: 2,
               children: 0,
@@ -133,13 +148,9 @@ describe('Guests', () => {
             } as unknown as PossibleValues,
             errors: {},
             touched: {},
-            isSubmitting: false,
-            setFieldValue,
-            setFieldTouched: () => undefined
+            setFieldValue
           }}
-        >
-          <Guests bookingFormConfiguration={baseConfig} house={baseHouse} />
-        </BookingFormContext.Provider>
+        />
       );
     });
     const adults = container.querySelector<HTMLSelectElement>('#adults')!;

@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import OptionalCosts from '../OptionalCosts';
-import { BookingFormContext } from '../../BookingFormContext';
 import { setByString } from '../BookingHelpers';
+import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,9 +28,16 @@ afterEach(() => {
   container.remove();
 });
 
+const emptyForm: FormState = {
+  values: { costs: {} } as unknown as PossibleValues,
+  errors: {},
+  touched: {},
+  setFieldValue: () => undefined
+};
+
 function renderOptionalCosts(costs: any[]) {
   act(() => {
-    root.render(<OptionalCosts costs={costs} />);
+    root.render(<OptionalCosts costs={costs} form={emptyForm} />);
   });
 }
 
@@ -92,19 +99,16 @@ describe('OptionalCosts – costs with max_available = 1', () => {
         costs: { towels: '0' }
       });
       return (
-        <BookingFormContext.Provider
-          value={{
+        <OptionalCosts
+          costs={[{ ...baseCost, max_available: 1 }]}
+          form={{
             values: values as any,
             errors: {},
             touched: {},
-            isSubmitting: false,
             setFieldValue: (name, value) =>
-              setValues((current) => setByString(current, name, value)),
-            setFieldTouched: () => undefined
+              setValues((current) => setByString(current, name, value))
           }}
-        >
-          <OptionalCosts costs={[{ ...baseCost, max_available: 1 }]} />
-        </BookingFormContext.Provider>
+        />
       );
     }
     act(() => {
@@ -170,20 +174,18 @@ describe('OptionalCosts – choosing a quantity', () => {
     const setFieldValue = jest.fn();
     act(() => {
       root.render(
-        <BookingFormContext.Provider
-          value={{
+        <OptionalCosts
+          costs={[baseCost]}
+          currency="GBP"
+          form={{
             values: {
               costs: { towels: '1' }
             } as unknown as PossibleValues,
             errors: {},
             touched: {},
-            isSubmitting: false,
-            setFieldValue,
-            setFieldTouched: () => undefined
+            setFieldValue
           }}
-        >
-          <OptionalCosts costs={[baseCost]} currency="GBP" />
-        </BookingFormContext.Provider>
+        />
       );
     });
     const select = container.querySelector('select')!;
