@@ -2,6 +2,7 @@ import { formatNumber, t } from '../../../intl';
 import { el } from '../../../_lib/dom';
 import { infoIcon } from '../../icons/plain';
 import { createModal } from '../../Modal/modal';
+import { isBookableCost } from './BookingHelpers';
 import { bindControl, createCountSelect, type FieldView } from './fieldsView';
 import { readField, type FormState } from './formState';
 import { mountKeyedView, type PlainView } from './keyedView';
@@ -114,10 +115,7 @@ function createCostRow(cost: OptionalCost, form: () => FormState): CostRow {
 }
 
 const bookable = (costs: OptionalCost[]): OptionalCost[] =>
-  costs.filter(
-    ({ method, max_available }) =>
-      !['none', 'total'].includes(method) && max_available > 0
-  );
+  costs.filter(isBookableCost);
 
 /**
  * The extras a guest can add: yes/no ones and ones with a quantity. Prices

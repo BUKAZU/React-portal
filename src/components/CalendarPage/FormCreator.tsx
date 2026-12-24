@@ -44,6 +44,7 @@ import { isInt } from '../../_lib/utils';
 import {
   calculatePersons,
   initializeBookingFields,
+  matchCosts,
   normalizeBookingField,
   setByString
 } from './formParts/BookingHelpers';
@@ -109,15 +110,10 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     normalizeBookingField
   );
   const bookingPrice = house.booking_price!;
+  const optionalCosts = bookingPrice.optional_house_costs;
   const personsReduced = persons > house.persons;
 
   const createInitialValues = useCallback((): PossibleValues => {
-    const initialCosts: Record<string, string> = {};
-
-    for (const cost of bookingPrice.optional_house_costs) {
-      initialCosts[cost.id] = '0';
-    }
-
     // The map offers more persons than a small pitch may hold; the form says
     // so below the stay details (personsReduced).
     const adults = Math.min(persons, house.persons);
@@ -127,7 +123,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       arrivalDate: arrivalDate!,
       departureDate: departureDate!,
       is_option: 'false' as const,
-      costs: initialCosts,
+      costs: matchCosts({}, optionalCosts),
       adults,
       children: 0,
       babies: 0,
@@ -149,9 +145,9 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   }, [
     arrivalDate,
     bookingFields,
-    bookingPrice.optional_house_costs,
     departureDate,
     house,
+    optionalCosts,
     persons,
     selectedCurrency
   ]);
@@ -208,6 +204,17 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         : { ...currentValues, arrivalDate, departureDate }
     );
   }, [arrivalDate, departureDate]);
+
+  // Other dates can come with other extras. A choice that is no longer on
+  // offer would be booked without the guest seeing it.
+  useEffect(() => {
+    setValues((currentValues) => {
+      const costs = matchCosts(currentValues.costs, optionalCosts);
+      return costs === currentValues.costs
+        ? currentValues
+        : { ...currentValues, costs };
+    });
+  }, [optionalCosts]);
 
   const reset = useCallback(() => {
     setError(null);
@@ -299,7 +306,8 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             locale,
             sessionIdentifier,
             articles: articleLines,
-            instanceId: pitch?.instanceId
+            instanceId: pitch?.instanceId,
+            bookingFields
           })
         });
 
@@ -521,7 +529,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             <Insurances house={house} values={values} />
 
             <OptionalCosts
-              costs={bookingPrice.optional_house_costs}
+              costs={optionalCosts}
               currency={bookingPrice.currency}
             />
 
