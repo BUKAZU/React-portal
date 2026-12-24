@@ -1,6 +1,4 @@
 import { subYears, isAfter } from '../../../_lib/date_helper';
-import React from 'react';
-import { t } from '../../../intl';
 import { HouseType } from '../../../types';
 import { PossibleValues } from './form_types';
 
@@ -108,10 +106,6 @@ export function canTakeGroupInsurance(
   return (
     Number(values.adults) + Number(values.children) + Number(values.babies) > 4
   );
-}
-
-export function translatedOption(id: string, value: string): JSX.Element {
-  return <option value={value}>{t(id)}</option>;
 }
 
 export function validateAge(value: string): boolean {

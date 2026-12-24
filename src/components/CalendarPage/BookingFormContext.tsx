@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import { readField, type FormState } from './formParts/formState';
+import type { FormState } from './formParts/formState';
 import { PossibleValues } from './formParts/form_types';
 
 export type {
@@ -41,20 +41,4 @@ export const BookingFormContext = createContext<BookingFormContextValue>(
 
 export function useBookingFormContext(): BookingFormContextValue {
   return useContext(BookingFormContext);
-}
-
-export function useBookingField(name: string) {
-  const form = useBookingFormContext();
-
-  return {
-    ...readField(form, name),
-    onBlur: () => undefined,
-    onChange: (
-      event: React.ChangeEvent<
-        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-      >
-    ) => {
-      form.setFieldValue(name, event.target.value);
-    }
-  };
 }

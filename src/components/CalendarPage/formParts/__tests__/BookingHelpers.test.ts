@@ -102,6 +102,17 @@ describe('setByString', () => {
     });
   });
 
+  it('should create the branches that do not exist yet', () => {
+    expect(setByString({}, 'a.b.c', 1)).toEqual({ a: { b: { c: 1 } } });
+  });
+
+  it('should replace a branch that is not an object', () => {
+    expect(setByString({ touched: true, list: [1] }, 'list.first', 2)).toEqual({
+      touched: true,
+      list: { first: 2 }
+    });
+  });
+
   it('should set a nested property using bracket notation', () => {
     const result = setByString({ costs: {} }, 'costs[42]', '1');
 
