@@ -306,7 +306,8 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             locale,
             sessionIdentifier,
             articles: articleLines,
-            instanceId: pitch?.instanceId
+            instanceId: pitch?.instanceId,
+            bookingFields
           })
         });
 

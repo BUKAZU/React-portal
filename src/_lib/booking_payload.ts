@@ -57,6 +57,8 @@ interface BuildBookingPayloadParams {
   sessionIdentifier: string | null;
   articles?: BookingArticleLine[];
   instanceId?: number | null;
+  /** The fields the portal asks for, next to the form's own. */
+  bookingFields?: Array<{ id: string }>;
 }
 
 /**
@@ -137,7 +139,8 @@ export function buildBookingPayload({
   locale,
   sessionIdentifier,
   articles,
-  instanceId
+  instanceId,
+  bookingFields = []
 }: BuildBookingPayloadParams): CreateBookingPayload {
   const payload: CreateBookingPayload = {
     portal_code: portalCode,
@@ -155,7 +158,16 @@ export function buildBookingPayload({
     costs: toCosts(values.costs)
   };
 
-  const extraFields = toExtraFields(values.extra_fields);
+  // The date of birth is asked for the insurance. It stays in the form when the
+  // guest drops the insurance again, but must not be sent then.
+  const needsDateOfBirth =
+    payload.cancel_insurance > 0 ||
+    bookingFields.some(({ id }) => id === 'extra_fields.date_of_birth');
+  const extraFields = toExtraFields(
+    needsDateOfBirth
+      ? values.extra_fields
+      : { ...values.extra_fields, date_of_birth: '' }
+  );
   if (extraFields) {
     payload.extra_fields = extraFields;
   }

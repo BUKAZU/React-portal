@@ -113,6 +113,21 @@ describe('buildBookingPayload', () => {
     });
   });
 
+  it('copes with values that are missing', () => {
+    const payload = buildBookingPayload({
+      ...baseParams,
+      values: buildValues({
+        adults: undefined,
+        costs: undefined,
+        cancel_insurance: '1',
+        extra_fields: undefined
+      })
+    });
+
+    expect(payload).toMatchObject({ adults: 0, costs: {} });
+    expect(payload).not.toHaveProperty('extra_fields');
+  });
+
   it('sends costs as an object of positive quantities', () => {
     const payload = buildBookingPayload({
       ...baseParams,
@@ -126,11 +141,41 @@ describe('buildBookingPayload', () => {
     const payload = buildBookingPayload({
       ...baseParams,
       values: buildValues({
-        extra_fields: { date_of_birth: '1988-10-14', destination: '  ' }
+        extra_fields: { booking_field_4: 'Paris', destination: '  ' }
       })
     });
 
-    expect(payload.extra_fields).toEqual({ date_of_birth: '1988-10-14' });
+    expect(payload.extra_fields).toEqual({ booking_field_4: 'Paris' });
+  });
+
+  describe('date of birth', () => {
+    const build = (
+      cancel_insurance: PossibleValues['cancel_insurance'],
+      bookingFields?: Array<{ id: string }>
+    ) =>
+      buildBookingPayload({
+        ...baseParams,
+        bookingFields,
+        values: buildValues({
+          cancel_insurance,
+          extra_fields: { date_of_birth: '1988-10-14' }
+        })
+      }).extra_fields;
+
+    it.each(['1', '2'] as const)('is sent with insurance %s', (insurance) => {
+      expect(build(insurance)).toEqual({ date_of_birth: '1988-10-14' });
+    });
+
+    it('is not sent once the insurance is dropped', () => {
+      expect(build('0')).toBeUndefined();
+      expect(build('0', [{ id: 'email' }])).toBeUndefined();
+    });
+
+    it('is sent without insurance when the portal asks for it', () => {
+      expect(build('0', [{ id: 'extra_fields.date_of_birth' }])).toEqual({
+        date_of_birth: '1988-10-14'
+      });
+    });
   });
 
   it('omits extra_fields entirely when there is nothing to send', () => {

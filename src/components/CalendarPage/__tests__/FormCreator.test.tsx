@@ -961,6 +961,37 @@ describe('FormCreator form state', () => {
     expect(mockCreateBooking.mock.calls[0][0].payload.costs).toEqual({ 7: 2 });
   });
 
+  it('leaves out the date of birth once the insurance is dropped', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    renderFormCreator();
+    setValue('cancel_insurance', '1');
+    setValue('extra_fields.date_of_birth', '1988-10-14');
+    setValue('cancel_insurance', '0');
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload).not.toHaveProperty(
+      'extra_fields'
+    );
+  });
+
+  it('sends a date of birth the portal itself asks for', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    const id = 'extra_fields.date_of_birth';
+    renderFormCreator(mockHouse, {
+      ...mockPortalSite,
+      options: {
+        ...mockPortalSite.options,
+        bookingFields: [{ id, required: true, type: 'date' }]
+      }
+    } as unknown as PortalSiteType);
+    setValue(id, '1988-10-14');
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload.extra_fields).toEqual({
+      date_of_birth: '1988-10-14'
+    });
+  });
+
   it('marks a field as touched', () => {
     renderFormCreator();
     act(() => lastOptionalBookingFieldsProps.setFieldTouched!('email'));
