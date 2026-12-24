@@ -24,8 +24,8 @@ interface Props {
 const SLOT_STYLE = { display: 'contents' } as const;
 
 /**
- * React host for the plain-TS summary views. Only the booking/option choice
- * is still React, because it reads the booking form state.
+ * React host for the plain-TS summary views. The booking/option choice has a
+ * host of its own, which passes the booking form state on.
  */
 function Summary({
   values,
