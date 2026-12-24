@@ -19,6 +19,7 @@
   "price_after_discount": "Prix de location incl.",
   "booking_from_til": "Dates de réservation",
   "total": "Total",
+  "total_including_deposit": "Total caution comprise",
   "stay_details": "Composition du groupe",
   "babies": "Nombre de bébés",
   "babies_from": "(jusqu'a {babies} ans)",
@@ -286,5 +287,10 @@
   "add_and_choose_more": "Ajouter et continuer",
   "checkout": "Payer la commande",
   "in_your_order": "{count} dans votre commande",
-  "time_taken": "Cet horaire n'est plus disponible. Choisissez-en un autre."
+  "time_taken": "Cet horaire n'est plus disponible. Choisissez-en un autre.",
+  "per_stay": "Par séjour",
+  "per_night": "Par nuit",
+  "for_whole_stay": "Pour tout votre séjour",
+  "stay_nights_times": "{count} nuits × {amount}",
+  "not_available_all_nights": "Pas disponible pour toutes les nuits de votre séjour"
 }

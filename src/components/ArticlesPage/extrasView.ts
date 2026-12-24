@@ -6,9 +6,17 @@ import {
   type ApiConfig,
   type Article,
   type ArticleQuote,
+  type StayDates,
   type TimeWindow
 } from '../../_lib/articles';
-import { stayDays, type BookingArticleLine } from '../../_lib/article_extras';
+import {
+  isWholeStay,
+  needsTime as isTimed,
+  nightlyAmount,
+  stayDays,
+  stayNights,
+  type BookingArticleLine
+} from '../../_lib/article_extras';
 import {
   durationOptions,
   startOptions,
@@ -62,9 +70,6 @@ const SEARCH_FROM = 4;
 const SHOWN_FIRST = 3;
 const LOW_STOCK = 5;
 
-const isTimed = (article: Article): boolean =>
-  article.article_type !== 'sellable';
-
 export function createExtrasView({
   config,
   objectCode,
@@ -77,6 +82,7 @@ export function createExtrasView({
   const dayWindows = new Map<string, TimeWindow[]>();
   const searchable = articles.length >= SEARCH_FROM;
   let days: string[] = [];
+  let stay: StayDates = { arrival_date: '', departure_date: '' };
   let query = '';
   let type = '';
   let category = '';
@@ -296,12 +302,17 @@ export function createExtrasView({
           pick.quantity,
           window,
           currency,
-          objectCode
+          objectCode,
+          isWholeStay(article) ? stay : undefined
         );
         if (stale()) return;
         pick.quote = quote;
         if (!quote.available || !quote.priced) {
-          pick.problem = t('article_unavailable');
+          pick.problem = t(
+            isWholeStay(article) && quote.priced
+              ? 'not_available_all_nights'
+              : 'article_unavailable'
+          );
         }
       }
     } catch (error) {
@@ -404,6 +415,24 @@ export function createExtrasView({
         time: `${dateLabel(date)}, ${at}`
       });
     }
+    if (isWholeStay(article) && isBookable(article, pick)) {
+      const nights = stayNights(stay.arrival_date, stay.departure_date);
+      ends =
+        article.stay_price_basis === 'per_night'
+          ? t('stay_nights_times', {
+              count: nights,
+              amount: money(
+                nightlyAmount(
+                  pick.quote!.unit_price,
+                  pick.quote!.sub_total!,
+                  pick.quantity,
+                  nights
+                ),
+                pick.quote!.currency
+              )
+            })
+          : t('for_whole_stay');
+    }
     const deposit = Number(article.deposit_amount) * pick.quantity;
 
     return el(
@@ -485,9 +514,11 @@ export function createExtrasView({
     const stock =
       !isTimed(article) &&
       pick?.quote?.remaining != null &&
+      pick.quote.remaining > 0 &&
       pick.quote.remaining <= LOW_STOCK
         ? t('only_left', { count: pick.quote.remaining })
         : '';
+    const basis = article.stay_price_basis;
     const toggle = pick
       ? button(t('remove'), 'bu-link-button', () => remove(article.code))
       : button(t('add'), 'bu-extra-secondary', () => add(article));
@@ -511,6 +542,9 @@ export function createExtrasView({
           el('span', { class: 'bu-article-muted' }, article.category?.name),
           el('strong', {}, article.name),
           el('span', {}, article.short_description),
+          isWholeStay(article) && basis
+            ? el('span', { class: 'bu-extra-basis' }, t(basis))
+            : null,
           free === undefined
             ? null
             : el(
@@ -629,6 +663,7 @@ export function createExtrasView({
     element,
     setStay(arrival, departure) {
       days = stayDays(arrival, departure);
+      stay = { arrival_date: arrival, departure_date: departure };
       dayWindows.clear();
       if (!days.includes(day)) day = '';
       daySelect.replaceChildren(

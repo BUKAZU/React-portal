@@ -19,6 +19,7 @@
   "price_after_discount": "Huurprijs incl. korting",
   "booking_from_til": "Boekingsdata:",
   "total": "Totaal",
+  "total_including_deposit": "Totaal inclusief borg",
   "stay_details": "Reisgezelschap",
   "babies": "Baby's",
   "babies_from": "(t/m {babies} jaar)",
@@ -292,5 +293,10 @@
   "add_and_choose_more": "Toevoegen en verder kiezen",
   "checkout": "Afrekenen",
   "in_your_order": "{count} in je bestelling",
-  "time_taken": "Die tijd is niet meer beschikbaar. Kies een andere."
+  "time_taken": "Die tijd is niet meer beschikbaar. Kies een andere.",
+  "per_stay": "Per verblijf",
+  "per_night": "Per nacht",
+  "for_whole_stay": "Voor je hele verblijf",
+  "stay_nights_times": "{count} nachten × {amount}",
+  "not_available_all_nights": "Niet beschikbaar voor alle nachten van je verblijf"
 }

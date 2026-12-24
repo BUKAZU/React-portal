@@ -19,6 +19,7 @@
   "price_after_discount": "Rental price incl. discount",
   "booking_from_til": "Booking dates",
   "total": "Total",
+  "total_including_deposit": "Total including deposit",
   "stay_details": "Travel group",
   "babies": "Babies",
   "babies_from": "(up to the age of {babies})",
@@ -291,5 +292,10 @@
   "add_and_choose_more": "Add and choose more",
   "checkout": "Checkout",
   "in_your_order": "{count} in your order",
-  "time_taken": "That time is no longer available. Choose another one."
+  "time_taken": "That time is no longer available. Choose another one.",
+  "per_stay": "Per stay",
+  "per_night": "Per night",
+  "for_whole_stay": "For your whole stay",
+  "stay_nights_times": "{count} nights × {amount}",
+  "not_available_all_nights": "Not available for all nights of your stay"
 }

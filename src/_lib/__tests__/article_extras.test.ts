@@ -2,8 +2,12 @@ import {
   appendArticleParams,
   ArticleRefusedError,
   billableArticles,
+  isWholeStay,
+  needsTime,
+  nightlyAmount,
   refusedCodes,
-  stayDays
+  stayDays,
+  stayNights
 } from '../article_extras';
 import { article } from '../../__mocks__/articleFixtures';
 
@@ -14,6 +18,29 @@ describe('article extras rules', () => {
       boat
     ]);
     expect(billableArticles()).toEqual([]);
+  });
+
+  it('asks a time only of timed articles that are not booked per stay', () => {
+    const cot = article({ booked_per_stay: true });
+    expect(isWholeStay(cot)).toBe(true);
+    expect(isWholeStay(article())).toBe(false);
+    expect(needsTime(article())).toBe(true);
+    expect(needsTime(article({ article_type: 'service' }))).toBe(true);
+    expect(needsTime(cot)).toBe(false);
+    expect(needsTime(article({ article_type: 'sellable' }))).toBe(false);
+  });
+
+  it('counts calendar nights, also across a clock change', () => {
+    expect(stayNights('2026-07-10', '2026-07-17')).toBe(7);
+    expect(stayNights('2026-10-20', '2026-10-27')).toBe(7);
+    expect(stayNights('2026-01-30', '2026-02-01')).toBe(2);
+  });
+
+  it('works out the amount of one unit for one night', () => {
+    expect(nightlyAmount('70', '140', 2, 7)).toBe(10);
+    expect(nightlyAmount(70, 140, 2, 7)).toBe(10);
+    expect(nightlyAmount(null, '140', 2, 7)).toBe(10);
+    expect(nightlyAmount(undefined, 30, 1, 0)).toBe(30);
   });
 
   it('lists the days of a stay across a month', () => {

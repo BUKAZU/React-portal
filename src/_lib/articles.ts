@@ -31,6 +31,10 @@ export interface Article {
   max_quantity_per_order: number | null;
   requires_house_booking: boolean;
   standalone_bookable: boolean;
+  /** Runs for the whole stay: the guest only picks a quantity. Absent on older backends. */
+  booked_per_stay?: boolean;
+  /** How a whole-stay article is priced; null for the others. */
+  stay_price_basis?: 'per_stay' | 'per_night' | null;
   start_step_minutes: number;
   time_zone: string;
 }
@@ -41,7 +45,15 @@ export interface ArticleQuote {
   remaining: number | null;
   priced: boolean;
   currency: string;
+  /** One unit; for a whole-stay article, one unit for the whole stay. */
+  unit_price?: number | string | null;
   sub_total: number | string | null;
+}
+
+/** The stay a whole-stay article is quoted for. */
+export interface StayDates {
+  arrival_date: string;
+  departure_date: string;
 }
 
 export interface TimeWindow {
@@ -159,7 +171,8 @@ export function fetchQuote(
   quantity: number,
   window?: TimeWindow,
   currency?: string,
-  objectCode?: string
+  objectCode?: string,
+  stay?: StayDates
 ): Promise<ArticleQuote> {
   return request(
     config,
@@ -167,7 +180,8 @@ export function fetchQuote(
       quantity: String(quantity),
       ...window,
       ...(currency && { currency }),
-      ...(objectCode && { object_code: objectCode })
+      ...(objectCode && { object_code: objectCode }),
+      ...stay
     })
   );
 }

@@ -15,6 +15,36 @@ export function billableArticles(articles: Article[] = []): Article[] {
   return articles.filter((article) => article.category !== null);
 }
 
+/** Runs for the whole stay: no day, time or duration, only a quantity. */
+export function isWholeStay(article: Article): boolean {
+  return !!article.booked_per_stay;
+}
+
+/** Whether the guest picks a day, start time and duration for the article. */
+export function needsTime(article: Article): boolean {
+  return article.article_type !== 'sellable' && !isWholeStay(article);
+}
+
+/** Calendar nights from arrival to departure. */
+export function stayNights(arrival: string, departure: string): number {
+  return Math.round((Date.parse(departure) - Date.parse(arrival)) / 86_400_000);
+}
+
+/**
+ * The price of one unit for one night. The quote gives `unit_price` for the
+ * whole stay; older answers only the total, which is shared out.
+ */
+export function nightlyAmount(
+  unitPrice: number | string | null | undefined,
+  subTotal: number | string,
+  quantity: number,
+  nights: number
+): number {
+  const unit =
+    unitPrice == null ? Number(subTotal) / quantity : Number(unitPrice);
+  return unit / Math.max(1, nights);
+}
+
 /** Every `yyyy-MM-dd` from arrival to departure, both included. */
 export function stayDays(arrival: string, departure: string): string[] {
   const days: string[] = [];

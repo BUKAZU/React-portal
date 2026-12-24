@@ -10,6 +10,7 @@ import {
   buildWindow,
   durationOptions
 } from '../../_lib/article_times';
+import { isWholeStay } from '../../_lib/article_extras';
 import { el } from '../../_lib/dom';
 import { sumAmounts, type CartLine } from '../../_lib/article_cart';
 import {
@@ -333,7 +334,10 @@ export function createSearchView({
     summary.textContent = t('loading');
     try {
       if (!articles) {
-        articles = await fetchArticles(config);
+        // A whole-stay article only exists as part of a house booking.
+        articles = (await fetchArticles(config)).filter(
+          (article) => !isWholeStay(article)
+        );
         const names = articles
           .map((article) => article.category?.name)
           .filter((name): name is string => !!name);

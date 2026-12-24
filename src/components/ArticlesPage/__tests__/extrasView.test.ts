@@ -417,4 +417,130 @@ describe('extras section of the booking form', () => {
     key(view.element, 'Escape');
     expect(open()).toBe(false);
   });
+
+  describe('whole-stay articles', () => {
+    const cot = article({
+      code: 'cot',
+      name: 'Baby cot',
+      booked_per_stay: true,
+      stay_price_basis: 'per_stay',
+      deposit_amount: null
+    });
+    const linen = article({
+      code: 'linen',
+      name: 'Bed linen',
+      article_type: 'service',
+      booked_per_stay: true,
+      stay_price_basis: 'per_night',
+      deposit_amount: null,
+      max_quantity_per_order: 4
+    });
+
+    it('asks only for a quantity and quotes the whole stay', async () => {
+      price.mockResolvedValue(quote({ unit_price: '15', sub_total: '15' }));
+      const { item, click, lines, incomplete } = create([cot, boat]);
+      expect(item('cot').textContent).toContain('Per stay');
+      expect(item('boat').querySelector('.bu-extra-basis')).toBeNull();
+
+      click(item('cot'), 'Add');
+      expect(incomplete()).toEqual(['cot']);
+      await flush();
+
+      expect(free).not.toHaveBeenCalled();
+      expect(price).toHaveBeenLastCalledWith(
+        config,
+        'cot',
+        1,
+        undefined,
+        'EUR',
+        'NL1',
+        { arrival_date: '2026-07-10', departure_date: '2026-07-12' }
+      );
+      ['.bu-extra-day', '.bu-extra-duration', '.bu-extra-time'].forEach(
+        (selector) => expect(item('cot').querySelector(selector)).toBeNull()
+      );
+      expect(item('cot').textContent).toContain('For your whole stay');
+      expect(lines()).toEqual([{ code: 'cot', quantity: 1 }]);
+      expect(incomplete()).toEqual([]);
+    });
+
+    it('shows the nights times the nightly amount for a per-night article', async () => {
+      price.mockImplementation(
+        (_c, _code, quantity: number, _w, _cur, _o, stay) => {
+          const nights =
+            (Date.parse(stay.departure_date) - Date.parse(stay.arrival_date)) /
+            86_400_000;
+          return Promise.resolve(
+            quote({
+              unit_price: String(10 * nights),
+              sub_total: String(10 * nights * quantity)
+            })
+          );
+        }
+      );
+      const { view, item, click, lines } = create([linen]);
+      expect(item('linen').textContent).toContain('Per night');
+      view.setStay('2026-07-10', '2026-07-17');
+      click(item('linen'), 'Add');
+      await flush();
+      expect(item('linen').textContent).toContain('7 nights × €10.00');
+      expect(item('linen').textContent).toContain('€70.00');
+
+      click(item('linen'), 'One more');
+      await flush();
+      expect(item('linen').textContent).toContain('7 nights × €10.00');
+      expect(item('linen').textContent).toContain('€140.00');
+      expect(lines()).toEqual([{ code: 'linen', quantity: 2 }]);
+    });
+
+    it('shares the total out when the quote has no unit price', async () => {
+      price.mockResolvedValue(quote({ sub_total: '40', remaining: 8 }));
+      const { item, click } = create([linen]);
+      click(item('linen'), 'Add');
+      await flush();
+      // Two nights, one unit.
+      expect(item('linen').textContent).toContain('2 nights × €20.00');
+    });
+
+    it('says so when it is not free for every night', async () => {
+      price.mockResolvedValue(quote({ available: false, remaining: 0 }));
+      const { item, click, lines, incomplete } = create([cot]);
+      click(item('cot'), 'Add');
+      await flush();
+      expect(item('cot').textContent).toContain(
+        'Not available for all nights of your stay'
+      );
+      expect(item('cot').textContent).not.toContain('Only 0 left');
+      expect(lines()).toEqual([]);
+      expect(incomplete()).toEqual(['cot']);
+
+      price.mockResolvedValue(quote({ priced: false }));
+      click(item('cot'), 'One more');
+      await flush();
+      expect(item('cot').textContent).toContain('Not available');
+      expect(item('cot').textContent).not.toContain('all nights');
+    });
+
+    it('requotes instead of dropping it when the stay changes', async () => {
+      const { view, item, click, lines } = create([cot]);
+      click(item('cot'), 'Add');
+      await flush();
+      price.mockClear();
+
+      view.setStay('2026-08-01', '2026-08-08');
+      await flush();
+      expect(item('cot')).not.toBeNull();
+      expect(view.element.textContent).not.toContain('was removed');
+      expect(price).toHaveBeenLastCalledWith(
+        config,
+        'cot',
+        1,
+        undefined,
+        'EUR',
+        'NL1',
+        { arrival_date: '2026-08-01', departure_date: '2026-08-08' }
+      );
+      expect(lines()).toEqual([{ code: 'cot', quantity: 1 }]);
+    });
+  });
 });
