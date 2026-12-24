@@ -8,7 +8,10 @@ import { PossibleValues } from '../formParts/form_types';
 import { PricesType } from './cost_types';
 import { summaryPersons } from './cost_rows';
 import { createStayCard, mountCostSummary } from './summaryView';
-import type { BookingArticleLine } from '../../../_lib/article_extras';
+import type {
+  BookingArticleLine,
+  RefusedLine
+} from '../../../_lib/article_extras';
 
 interface Props {
   values: PossibleValues;
@@ -18,6 +21,8 @@ interface Props {
   onChangeDates?: () => void;
   /** Reports the latest price calculation (null while loading or failed). */
   onPrices?: (prices: PricesType | null) => void;
+  /** Reports the article lines the price request refused. */
+  onRefused?: (lines: RefusedLine[]) => void;
 }
 
 /** Lets the plain-DOM children lay out as direct children of `.bu-summary`. */
@@ -32,11 +37,13 @@ function Summary({
   house,
   articles,
   onChangeDates,
-  onPrices
+  onPrices,
+  onRefused
 }: Props): React.JSX.Element {
   const stayRef = useRef<HTMLDivElement>(null);
   const costsRef = useRef<HTMLDivElement>(null);
   const onPricesRef = useRef(onPrices);
+  const onRefusedRef = useRef(onRefused);
   const { portalCode, objectCode, locale, apiUrl } = useContext(AppContext);
   const { currency } = useCurrency();
   const persons = summaryPersons(values, house);
@@ -44,6 +51,10 @@ function Summary({
   useEffect(() => {
     onPricesRef.current = onPrices;
   }, [onPrices]);
+
+  useEffect(() => {
+    onRefusedRef.current = onRefused;
+  }, [onRefused]);
 
   useEffect(
     () =>
@@ -77,7 +88,8 @@ function Summary({
           articles: house.articles,
           // onPrices is a callback prop; re-running on its identity would
           // refetch every render.
-          onPrices: (prices) => onPricesRef.current?.(prices)
+          onPrices: (prices) => onPricesRef.current?.(prices),
+          onRefused: (lines) => onRefusedRef.current?.(lines)
         }
       ),
     // Only what the price request depends on; values and house as a whole

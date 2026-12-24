@@ -3,7 +3,7 @@ import { HTTPError } from 'ky';
 import {
   appendArticleParams,
   ArticleRefusedError,
-  refusedCodes,
+  refusedLines,
   type BookingArticleLine
 } from './article_extras';
 import {
@@ -146,15 +146,11 @@ export async function fetchPrice(
     if (error instanceof HTTPError) {
       if (error.response.status === NO_PRICES_STATUS) {
         // A missing price period and a refused article share this status.
-        let body: { error?: string } | null = null;
-        try {
-          body = await error.response.json();
-        } catch {
-          // No readable body: treat it as a missing price period.
-        }
-        const codes = refusedCodes(body);
-        if (codes.length) {
-          throw new ArticleRefusedError(body!.error ?? '', codes);
+        // ky has read the body already: it is on `data`.
+        const body = error.data as { error?: string } | undefined;
+        const lines = refusedLines(body);
+        if (lines.length) {
+          throw new ArticleRefusedError(body!.error ?? '', lines);
         }
         throw new PriceUnavailableError(params.startsAt, params.endsAt);
       }

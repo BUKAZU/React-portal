@@ -514,3 +514,148 @@ describe('article order view', () => {
     expect(view.textContent).toContain('£20.00 + €50.00');
   });
 });
+
+describe('article order view with the same rental in the order', () => {
+  const at = (time: string) => `${tomorrow}T${time}:00Z`;
+  const inOrder = (from: string, to: string) => ({
+    id: from,
+    code: 'boat',
+    quantity: 1,
+    window: { starts_at: at(from), ends_at: at(to) },
+    title: '1 × Boat',
+    period: '',
+    amount: 25,
+    currency: 'EUR',
+    deposit: 0,
+    depositCurrency: 'EUR',
+    terms: null
+  });
+
+  async function open(values: Partial<Article> = {}) {
+    const cart = [inOrder('10:00', '12:00')];
+    const view = createOrderView({
+      config,
+      isActive: () => true,
+      article: article({ time_zone: 'UTC', ...values }),
+      choice: { date: tomorrow, time: '10:00', minutes: 120, quantity: 1 },
+      cart,
+      onAdd: jest.fn(),
+      onRemove: () => void cart.splice(0, 1),
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    await flush();
+    const buttons = () => Array.from(view.querySelectorAll('button'));
+    const press = async (text: string) => {
+      buttons()
+        .find(
+          (node) =>
+            node.textContent === text ||
+            node.getAttribute('aria-label') === text
+        )!
+        .click();
+      await flush();
+    };
+    const times = () =>
+      buttons()
+        .filter((node) => node.dataset.value?.includes('T'))
+        .map((node) => node.textContent);
+    const submit = () =>
+      view.querySelector<HTMLButtonElement>('[type=submit]')!;
+    return { view, press, times, submit };
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    countries.mockResolvedValue([]);
+    price.mockResolvedValue(quote({ remaining: 2 }));
+    // With both boats needed only the slot after the order's line is free.
+    free.mockImplementation((_c, _code, _date, quantity: number) =>
+      Promise.resolve(
+        quantity > 1
+          ? [{ starts_at: at('12:00'), ends_at: at('14:00') }]
+          : [{ starts_at: at('09:00'), ends_at: at('14:00') }]
+      )
+    );
+  });
+
+  it('offers only times that fit next to it', async () => {
+    price.mockResolvedValue(quote({ remaining: 1 }));
+    const { view, press, times, submit } = await open();
+    // 10:00 was asked for but the order has the last boat then.
+    expect(times()).toEqual(['12:00']);
+    expect(view.textContent).toContain('Some times are not shown');
+    expect(submit().disabled).toBe(false);
+
+    await press('Remove');
+    expect(times()).toContain('09:00');
+  });
+
+  it('blocks the order when the quote leaves no unit for it', async () => {
+    price.mockResolvedValue(quote({ remaining: 1 }));
+    free.mockImplementation((_c, _code, _date, quantity: number) =>
+      quantity > 1
+        ? Promise.reject(new Error('x'))
+        : Promise.resolve([{ starts_at: at('10:00'), ends_at: at('12:00') }])
+    );
+    const { view, submit } = await open();
+    expect(view.textContent).toContain('You already have 1 of these');
+    expect(submit().disabled).toBe(true);
+  });
+
+  it('does not let the quantity pass what is left', async () => {
+    free.mockResolvedValue([{ starts_at: at('09:00'), ends_at: at('14:00') }]);
+    const { view, press } = await open({ max_quantity_per_order: 4 });
+    const quantity = () =>
+      view.querySelector('.bu-article-quantity strong')!.textContent;
+    const calls = price.mock.calls.length;
+    await press('One more');
+    expect(price.mock.calls.length).toBe(calls);
+    expect(quantity()).toBe('1');
+
+    await press('Remove');
+    await press('One more');
+    expect(quantity()).toBe('2');
+  });
+
+  it('looks again after removing the line that left no room', async () => {
+    free.mockImplementation((_c, _code, _date, quantity: number) =>
+      Promise.resolve(
+        quantity > 1 ? [] : [{ starts_at: at('10:00'), ends_at: at('12:00') }]
+      )
+    );
+    const { press, times, submit } = await open();
+    expect(times()).toEqual([]);
+    await press('Remove');
+    expect(times()).toEqual(['10:00']);
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('ignores availability that arrives after the choice changed', async () => {
+    const shared = deferred<unknown>();
+    free.mockImplementation((_c, _code, _date, quantity: number) =>
+      quantity > 1
+        ? shared.promise
+        : Promise.resolve([{ starts_at: at('09:00'), ends_at: at('14:00') }])
+    );
+    const { press } = await open();
+    await press('One more');
+    shared.resolve([]);
+    await flush();
+    expect(price).not.toHaveBeenCalledWith(
+      config,
+      'boat',
+      1,
+      expect.anything(),
+      undefined
+    );
+  });
+
+  it('counts products without a time', async () => {
+    const { view, press } = await open({ article_type: 'sellable' });
+    await press('One more');
+    expect(view.querySelector('.bu-article-quantity strong')!.textContent).toBe(
+      '2'
+    );
+  });
+});

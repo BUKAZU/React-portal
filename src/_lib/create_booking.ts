@@ -1,6 +1,6 @@
 import { http } from './http_client';
 import { HTTPError } from 'ky';
-import { refusedCodes } from './article_extras';
+import { refusedLines, type RefusedLine } from './article_extras';
 import type { CreateBookingPayload } from './booking_payload';
 
 /** Full response of POST /portal_api/v1/accommodations/bookings. */
@@ -43,14 +43,14 @@ export class CreateBookingError extends Error {
   readonly status: number;
   readonly messages: string[];
   readonly fieldErrors?: Record<string, string[]>;
-  /** Codes of the articles that could not be booked with the stay. */
-  readonly refusedArticles: string[];
+  /** The article lines that could not be booked with the stay. */
+  readonly refusedArticles: RefusedLine[];
 
   constructor(
     status: number,
     messages: string[],
     fieldErrors?: Record<string, string[]>,
-    refusedArticles: string[] = []
+    refusedArticles: RefusedLine[] = []
   ) {
     super(messages.join('\n') || `Booking request failed (${status})`);
     this.name = 'CreateBookingError';
@@ -81,25 +81,19 @@ export function buildBookingsUrl({ apiUrl }: { apiUrl: string }): string {
 }
 
 /** Turn an error response body into the messages and field errors to render. */
-async function toCreateBookingError(
-  error: HTTPError
-): Promise<CreateBookingError> {
+function toCreateBookingError(error: HTTPError): CreateBookingError {
   const status = error.response.status;
-  let body: ErrorBody;
-
-  try {
-    body = (await error.response.json()) as ErrorBody;
-  } catch {
-    // Non-JSON body (proxy error page, empty response): fall back to the status alone.
-    return new CreateBookingError(status, []);
-  }
+  // ky has read the body already: `response.json()` would fail here.
+  const body = error.data as ErrorBody | string | undefined;
+  // Non-JSON body (proxy error page, empty response): only the status is left.
+  if (typeof body !== 'object') return new CreateBookingError(status, []);
 
   const messages = body.error ? [body.error] : [];
   return new CreateBookingError(
     status,
     messages,
     body.errors,
-    refusedCodes(body)
+    refusedLines(body)
   );
 }
 
@@ -123,7 +117,7 @@ export async function createBooking({
       .json<CreateBookingResponse>();
   } catch (error) {
     if (error instanceof HTTPError) {
-      throw await toCreateBookingError(error);
+      throw toCreateBookingError(error);
     }
     throw error;
   }

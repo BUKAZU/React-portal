@@ -18,6 +18,11 @@ import {
   withOrderToken
 } from '../../_lib/article_times';
 import { loadCountries } from '../../_lib/countries';
+import {
+  isWithin,
+  overlappingQuantity,
+  quantityToCheck
+} from '../../_lib/article_overlap';
 import { el } from '../../_lib/dom';
 import { redirectTo } from '../../_lib/navigation';
 import { createGallery } from './gallery';
@@ -92,6 +97,8 @@ export function createOrderView({
   let start: string | null = null;
   let quantity = Math.min(choice.quantity, maxQuantity);
   let windows: TimeWindow[] = [];
+  /** Free windows for the quantity including what the order already takes. */
+  const sharedWindows = new Map<number, TimeWindow[]>();
   let quote: ArticleQuote | null = null;
   let submitting = false;
   let run = 0;
@@ -133,18 +140,50 @@ export function createOrderView({
   );
 
   function selectedWindow(): TimeWindow | undefined {
-    if (!start) return undefined;
-    return {
-      starts_at: start,
-      ends_at: new Date(Date.parse(start) + minutes * 60_000).toISOString()
-    };
+    return start ? windowAt(start) : undefined;
+  }
+
+  const windowAt = (at: string): TimeWindow => ({
+    starts_at: at,
+    ends_at: new Date(Date.parse(at) + minutes * 60_000).toISOString()
+  });
+
+  /** Units of this rental the order already takes when starting at `at`. */
+  function ownAt(at: string): number {
+    const others = cart
+      .filter((line) => line.code === article!.code && line.window)
+      .map((line) => ({ ...line.window!, quantity: line.quantity }));
+    return overlappingQuantity(windowAt(at), others, article);
+  }
+
+  const sharedQuantity = (at: string): number =>
+    quantityToCheck(quantity, ownAt(at), article!.max_quantity_per_order);
+
+  /** Whether a start time fits next to what is already in the order. */
+  function fits(at: string): boolean {
+    const free = sharedWindows.get(sharedQuantity(at));
+    // Unknown: offered, and the quote has the last word.
+    return !free || isWithin(windowAt(at), free);
+  }
+
+  /** The order's own units in the way of the chosen time, if it is too many. */
+  function clash(): number {
+    const remaining = quote?.remaining;
+    if (!timed || !start || remaining == null) return 0;
+    const own = ownAt(start);
+    return quantity + own > remaining ? own : 0;
   }
 
   /** The article being configured, once it can be ordered as chosen. */
   function currentLine(): CartLine | null {
     const period = selectedWindow();
     if (!article || (timed && !period)) return null;
-    if (!quote?.available || !quote.priced || quote.sub_total === null) {
+    if (
+      !quote?.available ||
+      !quote.priced ||
+      quote.sub_total === null ||
+      clash()
+    ) {
       return null;
     }
     return {
@@ -185,10 +224,11 @@ export function createOrderView({
       minutes,
       current.time_zone
     );
+    const open = slots.filter((slot) => slot.at === start || fits(slot.at));
     timeChips.replaceChildren(
-      ...(slots.length
+      ...(open.length
         ? chips(
-            slots.map((slot) => slot.at),
+            open.map((slot) => slot.at),
             start,
             (at) => slots.find((slot) => slot.at === at)!.time,
             (at) => {
@@ -197,7 +237,10 @@ export function createOrderView({
               void reload();
             }
           )
-        : [el('span', {}, t('no_times_available'))])
+        : [el('span', {}, t('no_times_available'))]),
+      ...(open.length < slots.length
+        ? [el('span', { class: 'bu-article-muted' }, t('extra_times_hidden'))]
+        : [])
     );
     quantityValue.textContent = String(quantity);
     when.textContent = [
@@ -229,6 +272,12 @@ export function createOrderView({
         remove.addEventListener('click', () => {
           onRemove(line.id);
           key = newKey();
+          // Without a start time there was no room: look again.
+          if (timed && !start) {
+            void reload();
+            return;
+          }
+          if (quote?.available) message.textContent = '';
           render();
         });
         return el(
@@ -315,10 +364,29 @@ export function createOrderView({
           minutes,
           article.time_zone
         );
+        sharedWindows.clear();
+        const totals = new Set(
+          slots.map((option) => sharedQuantity(option.at))
+        );
+        totals.delete(0);
+        await Promise.all(
+          Array.from(totals, (total) =>
+            fetchFreeWindows(config, article.code, date, total).then(
+              (answer) => {
+                sharedWindows.set(total, answer);
+              },
+              // Unknown availability: the quote has the last word.
+              () => undefined
+            )
+          )
+        );
+        if (mine !== run || !isActive()) return;
+        const open = slots.filter((option) => fits(option.at));
         const slot =
           slots.find((option) => option.at === start) ??
-          slots.find((option) => option.time === time) ??
-          slots[0];
+          open.find((option) => option.time === time) ??
+          open.find((option) => !ownAt(option.at)) ??
+          open[0];
         start = slot?.at ?? null;
         time = slot?.time ?? time;
         render();
@@ -333,7 +401,11 @@ export function createOrderView({
       );
       if (mine !== run || !isActive()) return;
       quote = answer;
-      if (!answer.available) message.textContent = t('article_unavailable');
+      if (!answer.available) {
+        message.textContent = t('article_unavailable');
+      } else if (clash()) {
+        message.textContent = t('extra_already_booked', { count: clash() });
+      }
       render();
     } catch (error) {
       if (mine !== run || !isActive()) return;
@@ -356,7 +428,12 @@ export function createOrderView({
       symbol
     );
     button.addEventListener('click', () => {
-      const next = Math.min(maxQuantity, Math.max(1, quantity + change));
+      let max = maxQuantity;
+      const own = timed && start ? ownAt(start) : 0;
+      if (change > 0 && own && quote?.remaining != null) {
+        max = Math.max(quantity, Math.min(max, quote.remaining - own));
+      }
+      const next = Math.min(max, Math.max(1, quantity + change));
       if (next === quantity) return;
       quantity = next;
       void reload();

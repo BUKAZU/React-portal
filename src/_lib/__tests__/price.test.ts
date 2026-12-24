@@ -246,12 +246,14 @@ describe('articles on a price request', () => {
     locale: 'en',
     articles: [{ code: 'boat', quantity: 1 }]
   };
-  const refuse = (body: () => Promise<unknown>) => {
+  /** Like ky: the body is already read and sits on `data`. */
+  const refuse = (data: unknown) => {
     const error = new HTTPError(
-      { status: 422, json: body } as unknown as Response,
+      { status: 422 } as Response,
       { method: 'GET', url: 'https://example.com' } as Request,
       {} as never
     );
+    error.data = data;
     (mockHttp.get as jest.Mock).mockReturnValue({
       json: jest.fn().mockRejectedValue(error)
     });
@@ -265,14 +267,14 @@ describe('articles on a price request', () => {
 
   it('tells a refused article apart from a missing price', async () => {
     const refused_articles = [{ article: 'boat' }];
-    refuse(() => Promise.resolve({ error: 'Full', refused_articles }));
+    refuse({ error: 'Full', refused_articles });
     await expect(fetchPrice(params)).rejects.toMatchObject({
       message: 'Full',
-      codes: ['boat']
+      lines: [{ code: 'boat' }]
     });
-    refuse(() => Promise.resolve({ refused_articles }));
+    refuse({ refused_articles });
     await expect(fetchPrice(params)).rejects.toMatchObject({ message: '' });
-    refuse(() => Promise.reject(new SyntaxError('x')));
+    refuse(undefined);
     await expect(fetchPrice(params)).rejects.toBeInstanceOf(
       PriceUnavailableError
     );

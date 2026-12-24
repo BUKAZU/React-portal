@@ -150,7 +150,11 @@ describe('Summary', () => {
         cancelInsurance: 1,
         articles
       },
-      { articles: house.articles, onPrices: expect.any(Function) }
+      {
+        articles: house.articles,
+        onPrices: expect.any(Function),
+        onRefused: expect.any(Function)
+      }
     );
   });
 
@@ -165,6 +169,20 @@ describe('Summary', () => {
     reportPrices(prices);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledWith(prices);
+  });
+
+  it('reports refused lines to the latest callback', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    render({ onRefused: first });
+    render({ onRefused: second });
+
+    const { onRefused } = mockMountCostSummary.mock.calls[0][2] as {
+      onRefused: (lines: unknown[]) => void;
+    };
+    onRefused([{ code: 'boat' }]);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith([{ code: 'boat' }]);
   });
 
   it('works without an onPrices callback', () => {

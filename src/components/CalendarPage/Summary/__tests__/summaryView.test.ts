@@ -452,12 +452,14 @@ describe('mountCostSummary', () => {
 
   it('shows why an article was refused', async () => {
     mockFetchPrice.mockRejectedValue(
-      new ArticleRefusedError('The boat is full', ['boat'])
+      new ArticleRefusedError('The boat is full', [{ code: 'boat' }])
     );
     const container = document.createElement('div');
     const onPrices = jest.fn();
-    mountCostSummary(container, request, { onPrices });
+    const onRefused = jest.fn();
+    mountCostSummary(container, request, { onPrices, onRefused });
     await settle();
+    expect(onRefused).toHaveBeenCalledWith([{ code: 'boat' }]);
     expect(container.innerHTML).toBe('<div>The boat is full</div>');
     expect(onPrices).toHaveBeenCalledWith(null);
   });

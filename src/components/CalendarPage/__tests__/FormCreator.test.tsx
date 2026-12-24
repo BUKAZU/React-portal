@@ -67,7 +67,7 @@ jest.mock('../../../_lib/Tracking', () => ({
 
 let extras: {
   onChange: (lines: unknown[], incomplete: string[]) => void;
-  refusal: { codes: string[] } | null;
+  refusal: unknown;
 };
 jest.mock('../formParts/ArticleExtras', () => (props: typeof extras) => {
   extras = props;
@@ -785,12 +785,12 @@ describe('FormCreator with article extras', () => {
     await submitForm();
 
     expect(mockCreateBooking).not.toHaveBeenCalled();
-    expect(extras.refusal).toEqual({ codes: ['boat'] });
+    expect(extras.refusal).toEqual({ lines: [{ code: 'boat' }] });
   });
 
   it('books the articles and shows a refusal in their section', async () => {
     mockCreateBooking.mockRejectedValue(
-      new CreateBookingError(422, ['Full'], undefined, ['boat'])
+      new CreateBookingError(422, ['Full'], undefined, [{ code: 'boat' }])
     );
     renderFormCreator(house);
     act(() => extras.onChange(lines, []));
@@ -798,8 +798,18 @@ describe('FormCreator with article extras', () => {
     await submitForm();
 
     expect(mockCreateBooking.mock.calls[0][0].payload.articles).toEqual(lines);
-    expect(extras.refusal).toEqual({ codes: ['boat'] });
+    expect(extras.refusal).toEqual({ lines: [{ code: 'boat' }] });
     expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
+  });
+
+  it('has the extras checked again after a clash without a line', async () => {
+    mockCreateBooking.mockRejectedValue(new CreateBookingError(422, ['Taken']));
+    renderFormCreator(house);
+    act(() => extras.onChange(lines, []));
+    await submitForm();
+
+    expect(extras.refusal).toEqual({ clash: true });
+    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
   });
 });
 

@@ -1,11 +1,17 @@
 import React, { useContext, useEffect, useRef } from 'react';
 import type { Article } from '../../../_lib/articles';
-import type { BookingArticleLine } from '../../../_lib/article_extras';
+import type {
+  BookingArticleLine,
+  RefusedLine
+} from '../../../_lib/article_extras';
 import { AppContext } from '../../AppContext';
 import {
   createExtrasView,
   type ExtrasView
 } from '../../ArticlesPage/extrasView';
+
+/** Why the section needs the guest: refused lines, or an unnamed clash. */
+export type Refusal = { lines: RefusedLine[] } | { clash: true };
 
 interface Props {
   articles: Article[];
@@ -14,7 +20,7 @@ interface Props {
   currency?: string;
   onChange: (lines: BookingArticleLine[], incomplete: string[]) => void;
   /** A new object each time the booking is held up by articles. */
-  refusal: { codes: string[] } | null;
+  refusal: Refusal | null;
 }
 
 /** Thin React wrapper around the plain TypeScript extras section. */
@@ -55,7 +61,9 @@ function ArticleExtras({
   }, [arrival, departure, codes, currency]);
 
   useEffect(() => {
-    if (refusal) viewRef.current!.refuse(refusal.codes);
+    if (!refusal) return;
+    if ('lines' in refusal) viewRef.current!.refuse(refusal.lines);
+    else viewRef.current!.recheck();
   }, [refusal]);
 
   return <div ref={containerRef} />;
