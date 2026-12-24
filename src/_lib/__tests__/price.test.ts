@@ -266,11 +266,11 @@ describe('articles on a price request', () => {
   });
 
   it('tells a refused article apart from a missing price', async () => {
-    const refused_articles = [{ article: 'boat' }];
+    const refused_articles = [{ article: 'boat', index: 0 }];
     refuse({ error: 'Full', refused_articles });
     await expect(fetchPrice(params)).rejects.toMatchObject({
       message: 'Full',
-      lines: [{ code: 'boat' }]
+      lines: [{ code: 'boat', line: params.articles[0] }]
     });
     refuse({ refused_articles });
     await expect(fetchPrice(params)).rejects.toMatchObject({ message: '' });

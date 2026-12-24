@@ -10,8 +10,14 @@ import {
   type ExtrasView
 } from '../../ArticlesPage/extrasView';
 
-/** Why the section needs the guest: refused lines, or an unnamed clash. */
-export type Refusal = { lines: RefusedLine[] } | { clash: true };
+/** Why the section needs the guest. */
+export type Refusal =
+  /** The API refused these lines. */
+  | { by: 'booking' | 'price'; lines: RefusedLine[] }
+  /** An added line cannot be booked as chosen. */
+  | { by: 'incomplete' }
+  /** The booking failed, maybe because something was just taken. */
+  | { by: 'clash' };
 
 interface Props {
   articles: Article[];
@@ -19,7 +25,7 @@ interface Props {
   departure: string;
   currency?: string;
   onChange: (lines: BookingArticleLine[], incomplete: string[]) => void;
-  /** A new object each time the booking is held up by articles. */
+  /** A new object each time articles are in the way. */
   refusal: Refusal | null;
 }
 
@@ -62,8 +68,11 @@ function ArticleExtras({
 
   useEffect(() => {
     if (!refusal) return;
-    if ('lines' in refusal) viewRef.current!.refuse(refusal.lines);
-    else viewRef.current!.recheck();
+    const view = viewRef.current!;
+    if (refusal.by === 'booking') view.refuse(refusal.lines);
+    else if (refusal.by === 'price') view.refusePrice(refusal.lines);
+    else if (refusal.by === 'incomplete') view.showIncomplete();
+    else view.recheck();
   }, [refusal]);
 
   return <div ref={containerRef} />;

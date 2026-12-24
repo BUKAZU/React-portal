@@ -185,7 +185,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     []
   );
   const refuseArticles = useCallback(
-    (lines: RefusedLine[]) => setRefusal({ lines }),
+    (lines: RefusedLine[]) => setRefusal({ by: 'price', lines }),
     []
   );
   const articles = billableArticles(house.articles);
@@ -292,9 +292,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
 
       // Booking without an article the guest added would be a surprise.
       if (incompleteArticles.current.length > 0) {
-        setRefusal({
-          lines: incompleteArticles.current.map((code) => ({ code }))
-        });
+        setRefusal({ by: 'incomplete' });
         return;
       }
 
@@ -351,7 +349,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
           submitError instanceof CreateBookingError &&
           submitError.refusedArticles.length > 0
         ) {
-          setRefusal({ lines: submitError.refusedArticles });
+          setRefusal({ by: 'booking', lines: submitError.refusedArticles });
           return;
         }
         // A clash found while confirming does not name the line.
@@ -361,7 +359,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
           !submitError.fieldErrors &&
           articleLines.length > 0
         ) {
-          setRefusal({ clash: true });
+          setRefusal({ by: 'clash' });
         }
         setError(
           submitError instanceof Error

@@ -68,11 +68,30 @@ describe('article extras rules', () => {
   });
 
   it('reads the refused lines', () => {
+    const sent = [
+      { code: 'b', quantity: 1 },
+      { code: 'a', quantity: 2 }
+    ];
     expect(
-      refusedLines({
-        refused_articles: [{ article: 'a', index: 1, reason: 'full' }, {}]
-      })
-    ).toEqual([{ code: 'a', index: 1, reason: 'full' }]);
+      refusedLines(
+        {
+          refused_articles: [
+            { article: 'a', index: 1, reason: 'full' },
+            // Not a position of that article, and none at all.
+            { article: 'a', index: 0 },
+            { article: 'a', index: 9 },
+            { article: 'a' },
+            {}
+          ]
+        },
+        sent
+      )
+    ).toEqual([
+      { code: 'a', line: sent[1], reason: 'full' },
+      { code: 'a' },
+      { code: 'a' },
+      { code: 'a' }
+    ]);
     expect(refusedLines(null)).toEqual([]);
     expect(refusedLines({})).toEqual([]);
     expect(new ArticleRefusedError('no', [{ code: 'a' }]).lines).toEqual([
