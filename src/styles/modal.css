@@ -38,7 +38,7 @@ dialog.bukazu-modal::backdrop {
     width: 100%;
     color: #fff;
     font-weight: bold;
-    background: #004fa7;
+    background: var(--bu-primary);
     border: 0;
     appearance: none;
     cursor: pointer;

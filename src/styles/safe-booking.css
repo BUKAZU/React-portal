@@ -1,4 +1,4 @@
-#bukazu-app {
+:is(#bukazu-app, .bu-portal) {
   .bu-safe-booking {
     width: 100%;
     padding: 16px;
@@ -8,13 +8,13 @@
   }
 
   .bu-safe-booking-link {
-    color: #808080;
+    color: var(--bu-text-muted);
     font-size: 14px;
     text-decoration: none;
   }
 
   .bu-safe-booking-icon {
     margin-right: 4px;
-    fill: #808080;
+    fill: var(--bu-text-muted);
   }
 }

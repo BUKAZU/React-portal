@@ -1,9 +1,4 @@
-@container (max-width: 875px) {
-  #bukazu-app #results {
-    padding: 8px;
-  }
-}
-#bukazu-app #results {
+:is(#bukazu-app, .bu-portal) #results {
   display: inline-flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -12,6 +7,9 @@
   align-content: flex-start;
   @container (max-width: 992px) {
     justify-content: space-around;
+  }
+  @container (max-width: 875px) {
+    padding: 8px;
   }
 
   /* Currency select and grid/list switch share the right edge of the toolbar */
@@ -24,31 +22,16 @@
     padding: 0 8px 8px;
     .bu-currency-selector {
       margin-bottom: 0;
-      /* The select shows the code itself; keep the label for screen readers only */
-      label {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        clip-path: inset(50%);
-        white-space: nowrap;
-        border: 0;
-      }
+      /* The select shows the code itself; the label is screen-reader only
+         (components.css) */
     }
     &:empty {
       display: none;
     }
   }
 
+  /* Segmented look comes from components.css */
   .bu-view-toggle {
-    display: inline-flex;
-    flex-shrink: 0;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 8px;
-    overflow: hidden;
     background: #fff;
     button {
       display: inline-flex;
@@ -57,61 +40,17 @@
       width: 40px;
       height: 38px;
       padding: 0;
-      border: 0;
-      background: #fff;
-      color: rgba(26, 25, 25, 0.62);
-      cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease;
-      & + button {
-        border-left: 1px solid rgba(69, 74, 83, 0.2);
-      }
-      &:hover {
-        color: rgba(26, 25, 25, 1);
-      }
-      &:focus-visible {
-        outline: none;
-        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--bukazu-button, #0055a5) 40%, transparent);
-      }
-      &[aria-pressed=true] {
-        background: var(--bukazu-button, #0055a5);
-        color: #fff;
+      &:hover:not([aria-pressed='true']) {
+        color: var(--bu-text);
       }
     }
   }
 
   .bu-paginator {
-        display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 8px 16px 0;
-  .pagination {
     display: flex;
-    list-style: none;
-    li {
-      padding: 8px;
-      a {
-        text-decoration: none;
-        color: #000;
-      }
-      &.disabled {
-        a {
-          color: rgba(0, 0, 0, 0.5);
-        }
-      }
-      &.active {
-        border: 1px solid var(--bukazu-button);
-        a {
-          color: #000 !important;
-        }
-      }
-    }
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 8px 16px 0;
   }
-  }
-}
-
-#bukazu-app #results .object-inner {
-  color: rgba(26, 25, 25, 1);
-  border: 1px solid rgba(69, 74, 83, 0.2);
-  border-radius: 5px;
 }
