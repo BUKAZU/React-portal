@@ -42,7 +42,7 @@ export type PriceResponse = Omit<PricesType, 'optional_house_costs'> & {
   accommodation?: AccommodationDetail;
 };
 
-interface FetchPriceParams {
+export interface FetchPriceParams {
   /** The configured api_url; only its origin is used to reach the REST API. */
   apiUrl: string;
   locale: string;

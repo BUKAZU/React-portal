@@ -1,4 +1,10 @@
-import { calendarIcon, imageIcon, infoIcon } from '../plain';
+import {
+  arrowIcon,
+  calendarIcon,
+  imageIcon,
+  infoIcon,
+  loadingIcon
+} from '../plain';
 
 describe('plain icons', () => {
   it('draws the calendar icon, 16px by default', () => {
@@ -23,5 +29,26 @@ describe('plain icons', () => {
       'height: 2em; width: 2em;'
     );
     expect(infoIcon().children).toHaveLength(3);
+  });
+
+  it('draws the arrow icon, 16px by default', () => {
+    expect(arrowIcon().getAttribute('width')).toBe('16');
+    expect(arrowIcon(18).getAttribute('height')).toBe('18');
+    expect(arrowIcon().querySelector('path')?.getAttribute('d')).toBe(
+      'M4 10h12M11 5l5 5-5 5'
+    );
+  });
+
+  it('draws three pulsing bars for loading', () => {
+    const bars = loadingIcon().querySelectorAll('rect');
+    expect(Array.from(bars, (bar) => bar.getAttribute('x'))).toEqual([
+      '0',
+      '8',
+      '16'
+    ]);
+    expect(bars[1].querySelectorAll('animate')).toHaveLength(3);
+    expect(bars[2].querySelector('animate')?.getAttribute('begin')).toBe(
+      '0.3s'
+    );
   });
 });
