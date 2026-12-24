@@ -19,6 +19,7 @@
   "price_after_discount": "Rental price incl. discount",
   "booking_from_til": "Booking dates",
   "total": "Total",
+  "total_including_deposit": "Total including deposit",
   "stay_details": "Travel group",
   "babies": "Babies",
   "babies_from": "(up to the age of {babies})",
@@ -302,5 +303,10 @@
   "return_to_map": "Back to the map",
   "returning_to_map": "You will return to the map in a moment.",
   "change_dates_loses_details": "You choose other dates on the map. The details you filled in here will be lost. Continue?",
-  "persons_reduced_to_max": "This accommodation has room for at most {count} persons, so we lowered the number of guests. Please check the guests below."
+  "persons_reduced_to_max": "This accommodation has room for at most {count} persons, so we lowered the number of guests. Please check the guests below.",
+  "per_stay": "Per stay",
+  "per_night": "Per night",
+  "for_whole_stay": "For your whole stay",
+  "stay_nights_times": "{count} nights × {amount}",
+  "not_available_all_nights": "Not available for all nights of your stay"
 }

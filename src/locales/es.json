@@ -19,6 +19,7 @@
   "price_after_discount": "Precio de alquiler con descuento.",
   "booking_from_til": "Fechas de reserva",
   "total": "Total",
+  "total_including_deposit": "Total con fianza incluida",
   "stay_details": "Grupo de viaje",
   "babies": "Numero de bebes",
   "babies_from": "(hasta {babies} años)",
@@ -297,5 +298,10 @@
   "return_to_map": "Volver al plano",
   "returning_to_map": "Volverás al plano en un momento.",
   "change_dates_loses_details": "Las otras fechas se eligen en el plano. Se perderán los datos que has rellenado aquí. ¿Continuar?",
-  "persons_reduced_to_max": "Este alojamiento admite como máximo {count} personas, por lo que hemos reducido el número de huéspedes. Compruebe los huéspedes a continuación."
+  "persons_reduced_to_max": "Este alojamiento admite como máximo {count} personas, por lo que hemos reducido el número de huéspedes. Compruebe los huéspedes a continuación.",
+  "per_stay": "Por estancia",
+  "per_night": "Por noche",
+  "for_whole_stay": "Para toda tu estancia",
+  "stay_nights_times": "{count} noches × {amount}",
+  "not_available_all_nights": "No disponible para todas las noches de tu estancia"
 }

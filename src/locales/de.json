@@ -20,6 +20,7 @@
   "price_after_discount": "Mietpreis inkl. Rabatt",
   "booking_from_til": "Buchungsdaten",
   "total": "Gesamt",
+  "total_including_deposit": "Gesamt inklusive Kaution",
   "stay_details": "Reisegruppe",
   "babies": "Babys",
   "babies_from": "(bis einschl. {babies} Jahre)",
@@ -302,5 +303,10 @@
   "return_to_map": "Zurück zum Lageplan",
   "returning_to_map": "Sie kehren gleich zum Lageplan zurück.",
   "change_dates_loses_details": "Andere Daten wählen Sie auf dem Lageplan. Ihre Eingaben in diesem Formular gehen dabei verloren. Fortfahren?",
-  "persons_reduced_to_max": "Diese Unterkunft bietet Platz für höchstens {count} Personen, daher haben wir die Anzahl der Gäste verringert. Bitte prüfen Sie die Gäste unten."
+  "persons_reduced_to_max": "Diese Unterkunft bietet Platz für höchstens {count} Personen, daher haben wir die Anzahl der Gäste verringert. Bitte prüfen Sie die Gäste unten.",
+  "per_stay": "Pro Aufenthalt",
+  "per_night": "Pro Nacht",
+  "for_whole_stay": "Für deinen ganzen Aufenthalt",
+  "stay_nights_times": "{count} Nächte × {amount}",
+  "not_available_all_nights": "Nicht für alle Nächte deines Aufenthalts verfügbar"
 }

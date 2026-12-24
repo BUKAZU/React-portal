@@ -2,40 +2,62 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Summary from '..';
+import { AppContext } from '../../../AppContext';
+import { CurrencyContext } from '../../../CurrencyContext';
 import type { HouseType } from '../../../../types';
 import type { PossibleValues } from '../../formParts/form_types';
+import type { PricesType } from '../cost_types';
 
-jest.mock(
-  '../StayCard',
-  () =>
-    ({ onChangeDates }: { onChangeDates?: () => void }) => (
-      <button data-testid="stay-card" onClick={onChangeDates}>
-        stay
-      </button>
-    )
-);
+const mockCreateStayCard = jest.fn();
+const mockMountCostSummary = jest.fn();
+const mockUnmountCosts = jest.fn();
+
+jest.mock('../summaryView', () => ({
+  createStayCard: (...args: unknown[]) => mockCreateStayCard(...args),
+  mountCostSummary: (...args: unknown[]) => mockMountCostSummary(...args)
+}));
 jest.mock('../../formParts/BookingOrOption', () => () => (
   <div data-testid="booking-or-option" />
 ));
-jest.mock(
-  '../CostSummary',
-  () =>
-    ({ onPrices }: { onPrices?: (p: unknown) => void }) => (
-      <button
-        data-testid="cost-summary"
-        onClick={() => onPrices?.({ total: 1 })}
-      >
-        costs
-      </button>
-    )
-);
 
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const house = {
+  babies_extra: 1,
+  articles: [{ code: 'boat' }]
+} as unknown as HouseType;
+
+const values = {
+  arrivalDate: { date: '2025-06-01' },
+  departureDate: { date: '2025-06-08' },
+  costs: { 3: '1' },
+  adults: 2,
+  children: 1,
+  babies: 2,
+  discount: 10,
+  discount_code: 'CODE10',
+  cancel_insurance: '1'
+} as unknown as PossibleValues;
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  mockCreateStayCard.mockImplementation(
+    (_house: unknown, _values: unknown, onChangeDates?: () => void) => {
+      const card = document.createElement('button');
+      card.className = 'stay-card';
+      if (onChangeDates) card.addEventListener('click', onChangeDates);
+      return card;
+    }
+  );
+  mockMountCostSummary.mockImplementation((node: HTMLElement) => {
+    node.textContent = 'costs';
+    return mockUnmountCosts;
+  });
   container = document.createElement('div');
   document.body.appendChild(container);
   act(() => {
@@ -44,53 +66,153 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  act(() => root.unmount());
   container.remove();
 });
 
+function render(
+  props: Partial<React.ComponentProps<typeof Summary>> = {},
+  locale: 'en' | 'nl' = 'en'
+) {
+  act(() => {
+    root.render(
+      <AppContext.Provider
+        value={{
+          portalCode: 'portal',
+          objectCode: 'object',
+          locale,
+          apiUrl: 'https://api.bukazu.com/graphql'
+        }}
+      >
+        <CurrencyContext.Provider
+          value={{
+            currency: 'USD',
+            setCurrency: () => undefined,
+            allowed: ['EUR', 'USD'],
+            multiCurrency: true
+          }}
+        >
+          <Summary house={house} values={values} {...props} />
+        </CurrencyContext.Provider>
+      </AppContext.Provider>
+    );
+  });
+}
+
+function reportPrices(prices: PricesType | null): void {
+  const options = mockMountCostSummary.mock.calls.at(-1)?.[2] as {
+    onPrices: (prices: PricesType | null) => void;
+  };
+  act(() => options.onPrices(prices));
+}
+
 describe('Summary', () => {
-  it('stacks the stay card, booking/option and the costs, wiring the callbacks', () => {
+  it('stacks the stay card, booking/option and the costs', () => {
     const onChangeDates = jest.fn();
-    const onPrices = jest.fn();
-    act(() => {
-      root.render(
-        <Summary
-          house={{} as HouseType}
-          values={{} as PossibleValues}
-          onChangeDates={onChangeDates}
-          onPrices={onPrices}
-        />
-      );
-    });
+    render({ onChangeDates });
+
     const summary = container.querySelector('.bu-summary') as HTMLElement;
-    expect(summary.children[0].getAttribute('data-testid')).toBe('stay-card');
-    expect(summary.children[1].getAttribute('data-testid')).toBe(
-      'booking-or-option'
+    const [stay, option, costs] = Array.from(summary.children) as HTMLElement[];
+    expect(stay.style.display).toBe('contents');
+    expect(stay.querySelector('.stay-card')).not.toBeNull();
+    expect(option.getAttribute('data-testid')).toBe('booking-or-option');
+    expect(costs.style.display).toBe('contents');
+    expect(costs.textContent).toBe('costs');
+
+    expect(mockCreateStayCard).toHaveBeenCalledWith(
+      house,
+      values,
+      onChangeDates
     );
-    expect(summary.children[2].getAttribute('data-testid')).toBe(
-      'cost-summary'
-    );
-    act(() => {
-      (summary.children[0] as HTMLElement).click();
-      (summary.children[2] as HTMLElement).click();
-    });
+    act(() => (stay.firstElementChild as HTMLElement).click());
     expect(onChangeDates).toHaveBeenCalledTimes(1);
-    expect(onPrices).toHaveBeenCalledWith({ total: 1 });
   });
 
-  it('renders without the optional callbacks', () => {
-    act(() => {
-      root.render(
-        <Summary house={{} as HouseType} values={{} as PossibleValues} />
-      );
+  it('requests the price for the stay and the house articles', () => {
+    const articles = [{ code: 'boat', quantity: 1 }] as never;
+    render({ articles });
+
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(1);
+    expect(mockMountCostSummary).toHaveBeenCalledWith(
+      expect.any(HTMLDivElement),
+      {
+        apiUrl: 'https://api.bukazu.com/graphql',
+        locale: 'en',
+        portalCode: 'portal',
+        objectCode: 'object',
+        startsAt: '2025-06-01',
+        endsAt: '2025-06-08',
+        persons: 4,
+        currency: 'USD',
+        costs: values.costs,
+        discount: 10,
+        discountCode: 'CODE10',
+        cancelInsurance: 1,
+        articles
+      },
+      { articles: house.articles, onPrices: expect.any(Function) }
+    );
+  });
+
+  it('reports prices to the latest callback without refetching', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    render({ onPrices: first });
+    render({ onPrices: second });
+
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(1);
+    const prices = { currency: 'EUR' } as PricesType;
+    reportPrices(prices);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(prices);
+  });
+
+  it('works without an onPrices callback', () => {
+    render();
+    expect(() => reportPrices(null)).not.toThrow();
+  });
+
+  it('redraws the stay card and refetches when the locale changes', () => {
+    render();
+    render({}, 'nl');
+    expect(mockCreateStayCard).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary.mock.calls[1][1]).toMatchObject({
+      locale: 'nl'
     });
-    const summary = container.querySelector('.bu-summary') as HTMLElement;
-    act(() => {
-      (summary.children[0] as HTMLElement).click();
-      (summary.children[2] as HTMLElement).click();
+  });
+
+  it('refetches with the new house articles', () => {
+    render();
+    const articles = [{ code: 'canoe' }] as unknown as HouseType['articles'];
+    render({ house: { ...house, articles } });
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary.mock.calls[1][2]).toMatchObject({ articles });
+  });
+
+  it('does not refetch for a new house with the same articles', () => {
+    render();
+    render({ house: { ...house } });
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(1);
+    expect(mockCreateStayCard).toHaveBeenCalledTimes(2);
+  });
+
+  it('refetches when the request changes and cleans up on unmount', () => {
+    render();
+    render({ values: { ...values, discount: 20 } });
+
+    expect(mockUnmountCosts).toHaveBeenCalledTimes(1);
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary.mock.calls[1][1]).toMatchObject({
+      discount: 20
     });
-    expect(summary.children).toHaveLength(3);
+    // The new values object also redraws the stay card.
+    expect(mockCreateStayCard).toHaveBeenCalledTimes(2);
+
+    act(() => root.unmount());
+    expect(mockUnmountCosts).toHaveBeenCalledTimes(2);
+    act(() => {
+      root = createRoot(container);
+    });
   });
 });

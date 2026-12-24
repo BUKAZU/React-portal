@@ -19,6 +19,7 @@
   "price_after_discount": "Prezzo di affitto incluso sconto",
   "booking_from_til": "Date di prenotazione",
   "total": "Total",
+  "total_including_deposit": "Totale cauzione inclusa",
   "stay_details": "Gruppo di viaggio",
   "babies": "Numero di bambini",
   "babies_from": "(fino a {babies} anni)",
@@ -293,5 +294,10 @@
   "return_to_map": "Torna alla mappa",
   "returning_to_map": "Tornerai alla mappa tra un momento.",
   "change_dates_loses_details": "Le altre date si scelgono sulla mappa. I dati inseriti qui andranno persi. Continuare?",
-  "persons_reduced_to_max": "Questo alloggio ospita al massimo {count} persone, quindi abbiamo ridotto il numero di ospiti. Controlla gli ospiti qui sotto."
+  "persons_reduced_to_max": "Questo alloggio ospita al massimo {count} persone, quindi abbiamo ridotto il numero di ospiti. Controlla gli ospiti qui sotto.",
+  "per_stay": "Per soggiorno",
+  "per_night": "Per notte",
+  "for_whole_stay": "Per tutto il soggiorno",
+  "stay_nights_times": "{count} notti × {amount}",
+  "not_available_all_nights": "Non disponibile per tutte le notti del soggiorno"
 }

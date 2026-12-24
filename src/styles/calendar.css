@@ -55,6 +55,12 @@
         24px
     );
   }
+  /* While the next months load, the current ones stay in place, dimmed. */
+  .bu-months[aria-busy='true'] .bu-days {
+    opacity: 0.5;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
   .bu-calendar,
   .calendar {
     display: flex;

@@ -2,7 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import BookingForm from '../BookingForm';
-import Price from '../PriceField/Price';
+import { mountStayPrice } from '../PriceField/priceView';
 import { AppContext } from '../../AppContext';
 import {
   CalendarContext,
@@ -454,22 +454,14 @@ describe('BookingForm tracking', () => {
       new PriceUnavailableError('2025-07-01', '2025-07-08')
     );
 
-    act(() => {
-      root.render(
-        <AppContext.Provider
-          value={{
-            locale: 'en',
-            portalCode: 'TEST',
-            objectCode: 'HOUSE1',
-            apiUrl: 'https://api.bukazu.com/graphql'
-          }}
-        >
-          <Price
-            persons={2}
-            variables={{ starts_at: '2025-07-01', ends_at: '2025-07-08' }}
-          />
-        </AppContext.Provider>
-      );
+    mountStayPrice(document.createElement('div'), {
+      apiUrl: 'https://api.bukazu.com/graphql',
+      locale: 'en',
+      portalCode: 'TEST',
+      objectCode: 'HOUSE1',
+      startsAt: '2025-07-01',
+      endsAt: '2025-07-08',
+      persons: 2
     });
     await flush();
     renderForm('2025-07-01', '2025-07-08');

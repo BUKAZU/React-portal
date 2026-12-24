@@ -1,5 +1,6 @@
-import React from 'react';
-import { t } from '../../../intl';
+import React, { useEffect, useRef } from 'react';
+import { mountPlainNode } from '../../../_lib/plain_mount';
+import { createLegend } from './calendarView';
 
 interface Props {
   house: {
@@ -7,28 +8,17 @@ interface Props {
   };
 }
 
-/** The four portal colours as pills: arrival, booked, departure, discount. */
-function Legend({ house }: Props): JSX.Element {
-  return (
-    <div className="legend bu-legend">
-      <div className="bu-legend-item">
-        <span className="legend-field bu-legend-swatch arrival" />
-        {t(`${house.house_type}.arrival_date`)}
-      </div>
-      <div className="bu-legend-item">
-        <span className="legend-field bu-legend-swatch booked" />
-        {t('booked')}
-      </div>
-      <div className="bu-legend-item">
-        <span className="legend-field bu-legend-swatch departure" />
-        {t(`${house.house_type}.departure_date`)}
-      </div>
-      <div className="bu-legend-item">
-        <span className="legend-field bu-legend-swatch last_minute_discount" />
-        {t('discount')}
-      </div>
-    </div>
+/** React host for the plain-TS legend (`createLegend`). */
+function Legend({ house }: Props): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      mountPlainNode(ref.current as HTMLDivElement, () =>
+        createLegend(house.house_type)
+      ),
+    [house.house_type]
   );
+  return <div ref={ref} style={{ display: 'contents' }} />;
 }
 
 export default Legend;

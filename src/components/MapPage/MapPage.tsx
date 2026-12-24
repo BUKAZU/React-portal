@@ -32,7 +32,7 @@ function stayDate(date: string, nights: number, arrival: boolean): BuDate {
 function PitchBooking({
   portalSite,
   onBack
-}: Props & { onBack: () => void }): JSX.Element | null {
+}: Props & { onBack: () => void }): React.JSX.Element | null {
   const { bookingStarted } = useContext(CalendarContext);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ function PitchBooking({
 }
 
 /** Thin React wrapper joining the plain map to the booking form. */
-function MapPage({ portalSite }: Props): JSX.Element {
+function MapPage({ portalSite }: Props): React.JSX.Element {
   const context = useContext(AppContext);
   const { portalCode, objectCode, apiUrl, locale } = context;
   const { currency } = useCurrency();

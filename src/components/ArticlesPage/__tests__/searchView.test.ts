@@ -135,6 +135,17 @@ describe('article search view', () => {
     expect(view.querySelectorAll('.bu-pill')).toHaveLength(2);
   });
 
+  it('leaves whole-stay articles out', async () => {
+    list.mockResolvedValue([
+      article(),
+      article({ code: 'cot', name: 'Cot', booked_per_stay: true })
+    ]);
+    const { cards } = create();
+    await flush();
+    expect(cards()).toHaveLength(1);
+    expect(price).toHaveBeenCalledTimes(1);
+  });
+
   it('opens an article whose durations the search does not offer', async () => {
     list.mockResolvedValue([article({ max_duration_minutes: 60 })]);
     price.mockResolvedValue(quote({ available: false }));

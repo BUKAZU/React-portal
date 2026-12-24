@@ -92,7 +92,9 @@ export async function fetchAccommodations({
       .json<AccommodationsResponse>();
   } catch (error) {
     if (error instanceof HTTPError) {
-      throw new Error(`Search request failed (${error.response.status})`);
+      throw new Error(`Search request failed (${error.response.status})`, {
+        cause: error
+      });
     }
     throw error;
   }

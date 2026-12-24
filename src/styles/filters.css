@@ -104,6 +104,9 @@
     }
     .bu-filters-backdrop {
       display: block;
+      padding: 0;
+      border: 0;
+      cursor: pointer;
     }
   }
   /* Folding block under the inline button (default). Hidden until opened. */

@@ -79,7 +79,11 @@ jest.mock('../formParts/Guests', () => () => {
   const { useBookingFormContext } = jest.requireActual('../BookingFormContext');
   const { setFieldValue } = useBookingFormContext();
   return (
-    <div data-testid="guests" onClick={() => setFieldValue('adults', 1)} />
+    <button
+      type="button"
+      data-testid="guests"
+      onClick={() => setFieldValue('adults', 1)}
+    />
   );
 });
 jest.mock('../formParts/discount', () => () => <div data-testid="discount" />);
