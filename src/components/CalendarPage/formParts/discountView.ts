@@ -16,6 +16,15 @@ export interface DiscountProps {
   form: FormState;
 }
 
+/**
+ * The percentages to choose from. No discount is always one of them: without
+ * it the select shows the first percentage while none is applied.
+ */
+function discountOptions(discounts: string): string[] {
+  const options = discounts.split(',').map((discount) => discount.trim());
+  return options.includes('0') ? options : ['0', ...options];
+}
+
 /** The select with the house's percentages and the reason for the discount. */
 function createDiscountFields(
   discounts: string[],
@@ -85,7 +94,7 @@ export function mountDiscount(
 
       if (house.discounts && house.discounts !== '0') {
         const fields = createDiscountFields(
-          house.discounts.split(','),
+          discountOptions(house.discounts),
           house.discounts_info,
           form
         );

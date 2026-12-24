@@ -61,6 +61,21 @@ describe('mountDiscount', () => {
     expect(container.childNodes).toHaveLength(0);
   });
 
+  it.each([
+    ['10,20', ['0', '10', '20']],
+    ['10, 20', ['0', '10', '20']],
+    ['0,10', ['0', '10']],
+    ['20,0', ['20', '0']]
+  ])('offers no discount and shows it at first for "%s"', (discounts, all) => {
+    const { container, toggle } = mount({
+      house: { discounts, discounts_info: null }
+    });
+    toggle().click();
+    const select = container.querySelector('select')!;
+    expect(Array.from(select.options, ({ value }) => value)).toEqual(all);
+    expect(select.value).toBe('0');
+  });
+
   it('keeps the fields while it is folded', () => {
     const { container, toggle } = mount();
     expect(container.querySelector('select')).toBeNull();

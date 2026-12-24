@@ -222,16 +222,19 @@ describe('Discount – discount select branch', () => {
     expect(container.querySelector('.form-section')).not.toBeNull();
   });
 
-  it('renders a select element with one <option> per discount value', () => {
+  it('renders a select element with one <option> per discount value and one for none', () => {
     renderDiscount({ discounts: '10,20,30' });
     const options = container.querySelectorAll('select option');
-    expect(options).toHaveLength(3);
+    expect(options).toHaveLength(4);
   });
 
   it('renders the correct option text including the % sign', () => {
     renderDiscount({ discounts: '15' });
-    const option = container.querySelector('select option');
-    expect(option?.textContent).toBe('15%');
+    const options = container.querySelectorAll('select option');
+    expect(Array.from(options, (option) => option.textContent)).toEqual([
+      '0%',
+      '15%'
+    ]);
   });
 
   it('renders a discount_reason input', () => {
