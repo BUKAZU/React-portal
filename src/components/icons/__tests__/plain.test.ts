@@ -4,6 +4,7 @@ import {
   checkIcon,
   chevronLeftIcon,
   chevronRightIcon,
+  closeIcon,
   editIcon,
   imageIcon,
   infoIcon,
@@ -33,6 +34,11 @@ describe('plain icons', () => {
       'height: 2em; width: 2em;'
     );
     expect(infoIcon().children).toHaveLength(3);
+  });
+
+  it('draws the close icon, 14px by default', () => {
+    expect(closeIcon().getAttribute('width')).toBe('14');
+    expect(closeIcon(18).getAttribute('height')).toBe('18');
   });
 
   it('draws the arrow icon, 16px by default', () => {

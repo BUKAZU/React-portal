@@ -51,22 +51,6 @@ jest.mock('../../icons/loading.svg', () => () => (
 jest.mock('../formParts/RequiredBookingFields', () => []);
 
 // ---------------------------------------------------------------------------
-// Mock heavy sub-components NOT under test
-// ---------------------------------------------------------------------------
-jest.mock('../formParts/Guests', () => () => <div data-testid="guests" />);
-jest.mock('../formParts/discount', () => () => <div data-testid="discount" />);
-jest.mock('../formParts/OptionalCosts', () => () => (
-  <div data-testid="optional-costs" />
-));
-jest.mock('../formParts/OptionalBookingFields', () => () => (
-  <div data-testid="optional-booking-fields" />
-));
-jest.mock('../Summary', () => () => <div data-testid="summary" />);
-jest.mock('../formParts/SuccessMessage', () => () => (
-  <div data-testid="success-message" />
-));
-
-// ---------------------------------------------------------------------------
 // Mock Calendar with arrival/departure buttons + real StartBooking
 // ---------------------------------------------------------------------------
 jest.mock('../Calendar', () => {

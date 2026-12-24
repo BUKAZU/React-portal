@@ -1,7 +1,8 @@
 import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import BookingOrOption from '../BookingOrOption';
+import { mountBookingOrOption } from '../bookingOrOptionView';
+import PlainViewHost from '../PlainViewHost';
 import type { FormState } from '../formState';
 import { HouseType } from '../../../../types';
 
@@ -48,7 +49,12 @@ const form: FormState = {
 function renderBookingOrOption(housePatch: Partial<typeof baseHouse> = {}) {
   const house = { ...baseHouse, ...housePatch };
   act(() => {
-    root.render(<BookingOrOption house={house} form={form} />);
+    root.render(
+      <PlainViewHost
+        mount={mountBookingOrOption}
+        props={{ house: house, form: form }}
+      />
+    );
   });
 }
 
