@@ -21,7 +21,6 @@ const mockPortalSite = {
   first_name_label: 'First name',
   last_name_label: 'Last name',
   email_label: 'Email',
-  phonenumber_label: 'Phone',
   country_label: 'Country',
   booking_fields: [{ id: '42', label: 'Custom field', field_type: 'text' }]
 };
@@ -370,14 +369,6 @@ describe('OptionalBookingFields - booking_field type (integer id)', () => {
     );
     const label = container.querySelector('label');
     expect(label?.textContent?.trim()).toBe('Extra field');
-  });
-});
-
-describe('OptionalBookingFields - telephone id normalisation', () => {
-  it('renames a field with id "telephone" to "phonenumber" before rendering', () => {
-    renderFields([{ id: 'telephone', type: 'text', required: false }]);
-    const label = container.querySelector('label');
-    expect(label?.textContent?.trim()).toBe('Phone');
   });
 });
 

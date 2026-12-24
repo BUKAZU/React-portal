@@ -6,6 +6,7 @@ import {
 import {
   createPersonsArray,
   initializeBookingFields,
+  normalizeBookingField,
   byString,
   validateAge,
   setByString,
@@ -26,6 +27,20 @@ describe('createPersonsArray', () => {
     expect(result).toHaveLength(6);
     expect(result[0]).toBe(0);
     expect(result[5]).toBe(5);
+  });
+});
+
+describe('normalizeBookingField', () => {
+  it.each(['telephone', 'phonenumber'])('renames "%s" to "phone"', (id) => {
+    expect(normalizeBookingField({ id, required: true })).toEqual({
+      id: 'phone',
+      required: true
+    });
+  });
+
+  it.each(['phone', 'phone_mobile', 'email'])('leaves "%s" alone', (id) => {
+    const field = { id };
+    expect(normalizeBookingField(field)).toBe(field);
   });
 });
 
