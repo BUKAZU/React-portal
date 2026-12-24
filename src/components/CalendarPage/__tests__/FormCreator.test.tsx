@@ -97,11 +97,22 @@ jest.mock('../formParts/OptionalCosts', () => () => (
 let lastOptionalBookingFieldsProps: {
   bookingFields?: any[];
   errors?: Record<string, string | undefined>;
+  touched?: Record<string, unknown>;
+  setFieldValue?: (name: string, value: unknown) => void;
+  setFieldTouched?: (name: string, touched?: boolean) => void;
 } = {};
 jest.mock('../formParts/OptionalBookingFields', () => ({
   __esModule: true,
   default: (props: any) => {
-    lastOptionalBookingFieldsProps = props;
+    const { useBookingFormContext } = jest.requireActual(
+      '../BookingFormContext'
+    );
+    const { setFieldValue, setFieldTouched } = useBookingFormContext();
+    lastOptionalBookingFieldsProps = {
+      ...props,
+      setFieldValue,
+      setFieldTouched
+    };
     return <div data-testid="optional-booking-fields" />;
   }
 }));
@@ -138,7 +149,12 @@ jest.mock('../formParts/SuccessMessage', () => () => (
   <div data-testid="success-message" />
 ));
 jest.mock('../../Modal', () => ({ children, onClose, buttonText }: any) => (
-  <div data-testid="modal">{children}</div>
+  <div data-testid="modal">
+    {children}
+    {onClose && (
+      <button type="button" data-testid="modal-close" onClick={onClose} />
+    )}
+  </div>
 ));
 jest.mock('../../Error', () => ({
   ApiError: () => <div data-testid="api-error" />
@@ -533,21 +549,31 @@ describe('FormCreator', () => {
     expect(optionSpan).toBeUndefined();
   });
 
-  it('should normalize a bookingField id of "telephone" to "phonenumber" before passing it to child components', () => {
-    const portalSiteWithTelephone: PortalSiteType = {
-      ...mockPortalSite,
-      options: {
-        ...mockPortalSite.options,
-        bookingFields: [{ id: 'telephone', required: false, type: 'text' }]
-      }
-    } as any;
+  it.each(['phone', 'telephone', 'phonenumber'])(
+    'books the phone number of a portal that calls the field "%s"',
+    async (id) => {
+      mockCreateBooking.mockResolvedValue(bookingResponse);
+      renderFormCreator(mockHouse, {
+        ...mockPortalSite,
+        options: {
+          ...mockPortalSite.options,
+          bookingFields: [{ id, required: true, type: 'text' }]
+        }
+      } as any);
 
-    renderFormCreator(mockHouse, portalSiteWithTelephone);
+      const [field] = lastOptionalBookingFieldsProps.bookingFields!;
+      expect(field).toEqual({ id: 'phone', required: true, type: 'text' });
 
-    expect(lastOptionalBookingFieldsProps.bookingFields).toEqual([
-      { id: 'phonenumber', required: false, type: 'text' }
-    ]);
-  });
+      act(() =>
+        lastOptionalBookingFieldsProps.setFieldValue!(field.id, '0612345678')
+      );
+      await submitForm();
+
+      expect(mockCreateBooking.mock.calls[0][0].payload.phone).toBe(
+        '0612345678'
+      );
+    }
+  );
 
   describe('date strip and popover', () => {
     it('shows the stay as pills above the form', () => {
@@ -890,5 +916,139 @@ describe('FormCreator with more persons than the house holds', () => {
     );
     act(() => smallRoot.unmount());
     host.remove();
+  });
+});
+
+describe('FormCreator form state', () => {
+  const setValue = (name: string, value: unknown) =>
+    act(() => lastOptionalBookingFieldsProps.setFieldValue!(name, value));
+
+  it('books the optional costs the guest picked', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    renderFormCreator({
+      ...mockHouse,
+      booking_price: { optional_house_costs: [{ id: '7' }, { id: '8' }] }
+    } as unknown as HouseType);
+    setValue('costs.7', '2');
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload.costs).toEqual({ 7: 2 });
+  });
+
+  it('marks a field as touched', () => {
+    renderFormCreator();
+    act(() => lastOptionalBookingFieldsProps.setFieldTouched!('email'));
+
+    expect(lastOptionalBookingFieldsProps.touched).toEqual({ email: true });
+  });
+
+  it('shows the errors of every field that applies after submitting', async () => {
+    renderFormCreator(mockHouse, {
+      ...mockPortalSite,
+      options: {
+        ...mockPortalSite.options,
+        bookingFields: [{ id: '42', required: true, type: 'booking_field' }]
+      }
+    } as unknown as PortalSiteType);
+    setValue('discount', '10');
+    setValue('cancel_insurance', '1');
+    await submitForm();
+
+    expect(mockCreateBooking).not.toHaveBeenCalled();
+    expect(lastOptionalBookingFieldsProps.touched).toMatchObject({
+      discount_reason: true,
+      address: true,
+      house_number: true,
+      zipcode: true,
+      city: true,
+      extra_fields: { booking_field_42: true, date_of_birth: true }
+    });
+  });
+
+  it('says so when the party is larger than the house holds', () => {
+    renderFormCreator();
+    setValue('children', 9);
+
+    expect(container.querySelector('.error-message.persons')).not.toBeNull();
+  });
+
+  it('drops an API error once its field is edited', async () => {
+    mockCreateBooking.mockRejectedValue(
+      new CreateBookingError(422, ['invalid'], {
+        phone: ['invalid'],
+        email: ['invalid']
+      })
+    );
+    renderFormCreator();
+    await submitForm();
+    setValue('phone', '0612345678');
+
+    expect(lastOptionalBookingFieldsProps.errors!.phone).toBeUndefined();
+    expect(lastOptionalBookingFieldsProps.errors!.email).toBe('invalid');
+  });
+
+  it('closes the error dialog', async () => {
+    // Not an Error, which the form has to cope with as well.
+    mockCreateBooking.mockRejectedValue('offline');
+    renderFormCreator();
+    await submitForm();
+    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    act(() =>
+      container
+        .querySelector<HTMLElement>('[data-testid="modal-close"]')!
+        .click()
+    );
+
+    expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
+  });
+
+  it('returns to the calendar 15 seconds after booking', async () => {
+    jest.useFakeTimers();
+    try {
+      mockCreateBooking.mockResolvedValue(bookingResponse);
+      renderFormCreator();
+      await submitForm();
+      act(() => jest.advanceTimersByTime(14999));
+      expect(mockDispatch).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(1));
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('leaves the terms frame empty for a house without rental terms', () => {
+    renderFormCreator({ ...mockHouse, rental_terms: null } as never);
+
+    expect(container.querySelector('iframe')!.hasAttribute('src')).toBe(false);
+  });
+
+  it('works without redirect urls and a number of months', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    renderFormCreator(mockHouse, {
+      ...mockPortalSite,
+      bookingFormConfiguration: {}
+    } as unknown as PortalSiteType);
+    await submitForm();
+
+    expect(
+      container.querySelector('[data-testid="success-message"]')
+    ).not.toBeNull();
+  });
+
+  it('keeps the booked dates while the calendar has none', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    renderFormCreator();
+    renderFormCreator(mockHouse, mockPortalSite, {
+      ...mockCalendarState,
+      arrivalDate: null,
+      departureDate: null
+    } as unknown as typeof mockCalendarState);
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload).toMatchObject({
+      starts_at: '2025-07-01',
+      ends_at: '2025-07-08'
+    });
   });
 });

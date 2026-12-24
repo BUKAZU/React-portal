@@ -44,6 +44,7 @@ import { isInt } from '../../_lib/utils';
 import {
   calculatePersons,
   initializeBookingFields,
+  normalizeBookingField,
   setByString
 } from './formParts/BookingHelpers';
 import OptionalCosts from './formParts/OptionalCosts';
@@ -105,8 +106,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const pitch = useContext(PitchContext);
   const { options, bookingFormConfiguration } = PortalSite;
   const bookingFields = (options.bookingFields as SingleBookingFieldType[]).map(
-    (field) =>
-      field.id === 'telephone' ? { ...field, id: 'phonenumber' } : field
+    normalizeBookingField
   );
   const bookingPrice = house.booking_price!;
   const personsReduced = persons > house.persons;

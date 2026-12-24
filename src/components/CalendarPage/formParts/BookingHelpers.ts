@@ -6,6 +6,14 @@ export function createPersonsArray(persons: number): number[] {
   return Array.from({ length: persons + 1 }, (_, index) => index);
 }
 
+/** Older names a portal may use for the phone field; the API only knows `phone`. */
+const PHONE_ALIASES = ['telephone', 'phonenumber'];
+
+/** Gives the phone field the name that its label, errors and payload use. */
+export function normalizeBookingField<T extends { id: string }>(field: T): T {
+  return PHONE_ALIASES.includes(field.id) ? { ...field, id: 'phone' } : field;
+}
+
 export function initializeBookingFields(
   bookingFields: Array<{ id: string }>
 ): Record<string, string> {

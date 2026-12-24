@@ -154,7 +154,7 @@ function createFieldRow(
   countries: Countries,
   form: () => FormState
 ): FieldView | null {
-  const id = input.id === 'telephone' ? 'phonenumber' : input.id;
+  const { id } = input;
   const required = !!input.required;
 
   if (input.type === 'booking_field' || isInt(id)) {
