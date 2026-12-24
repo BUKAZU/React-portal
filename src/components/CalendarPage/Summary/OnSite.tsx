@@ -3,38 +3,23 @@ import CostRow from './CostRow';
 import OptionalOnSite from './OptionalOnSite';
 import { t } from '../../../intl';
 import { PricesType } from './cost_types';
+import { onSiteRows, requiredOnSiteRows } from './on_site_costs';
 
 interface Props {
   prices: PricesType;
 }
 
-export default function OnSite({ prices }: Props): JSX.Element {
-  const { required_costs } = prices.total_costs;
-  const { on_site } = required_costs;
+export default function OnSite({ prices }: Props): JSX.Element | null {
+  if (onSiteRows(prices).length === 0) return null;
+
   return (
     <div className="costs-section">
       <strong>{t('costs_on_site')}</strong>
       <table>
         <tbody>
-          {prices.required_house_costs.map((cost) => {
-            if (cost.on_site && cost.gl !== '0120') {
-              if (cost.method === 'none') {
-                return (
-                  <CostRow key={cost.id} {...cost} currency={prices.currency} />
-                );
-              } else {
-                let amount = on_site.find((x) => x.id == cost.id)?.amount ?? 0;
-                return (
-                  <CostRow
-                    key={cost.id}
-                    {...cost}
-                    amount={amount}
-                    currency={prices.currency}
-                  />
-                );
-              }
-            }
-          })}
+          {requiredOnSiteRows(prices).map((cost) => (
+            <CostRow key={cost.id} {...cost} currency={prices.currency} />
+          ))}
           <OptionalOnSite prices={prices} />
         </tbody>
       </table>

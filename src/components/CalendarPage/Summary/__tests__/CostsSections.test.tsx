@@ -12,6 +12,7 @@ import OptionalNotOnSite from '../OptionalNotOnSite';
 import OptionalOnSite from '../OptionalOnSite';
 import OnSite from '../OnSite';
 import Totals from '../Totals';
+import { CostType, PricesType } from '../cost_types';
 
 const mockCostRow = jest.fn(() => <tr data-testid="cost-row" />);
 
@@ -40,6 +41,44 @@ function render(node: React.ReactNode) {
     root?.render(node);
   });
   return { container, root: root! };
+}
+
+function cost(overrides: Partial<CostType>): CostType {
+  return {
+    id: 1,
+    on_site: true,
+    gl: '0100',
+    method: 'per_unit',
+    amount: 0,
+    name: 'cost',
+    ...overrides
+  };
+}
+
+function buildPrices({
+  required_house_costs = [],
+  optional_house_costs = [],
+  optionalOnSite = []
+}: {
+  required_house_costs?: CostType[];
+  optional_house_costs?: CostType[];
+  optionalOnSite?: CostType[];
+}): PricesType {
+  return {
+    currency: 'EUR',
+    rent_price: 0,
+    discount: 0,
+    discounted_price: 0,
+    total_costs: {
+      sub_total: 0,
+      total_price: 0,
+      insurances: { cancel_insurance: 0, insurance_costs: 0 },
+      required_costs: { on_site: [], not_on_site: [] },
+      optional_costs: { on_site: optionalOnSite, not_on_site: [] }
+    },
+    required_house_costs,
+    optional_house_costs
+  };
 }
 
 describe('Booking summary cost sections', () => {
@@ -273,6 +312,59 @@ describe('Booking summary cost sections', () => {
     );
     expect(mockCostRow).toHaveBeenCalledWith(
       expect.objectContaining({ id: 2, amount: 9 })
+    );
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it('renders nothing when there are no on-site costs to show', () => {
+    const prices = buildPrices({
+      required_house_costs: [
+        cost({
+          id: 1,
+          on_site: false,
+          gl: '0101',
+          amount: 2,
+          name: 'tourist tax'
+        }),
+        cost({
+          id: 2,
+          gl: '0120',
+          method: 'none',
+          amount: 100,
+          name: 'deposit'
+        })
+      ],
+      optional_house_costs: [cost({ id: 3, amount: 5, name: 'not selected' })]
+    });
+
+    const { root, container } = render(<OnSite prices={prices} />);
+
+    expect(container.textContent).not.toContain('t_costs_on_site');
+    expect(container.innerHTML).toBe('');
+    expect(mockCostRow).not.toHaveBeenCalled();
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it('renders the on-site heading when only an optional cost was selected', () => {
+    const prices = buildPrices({
+      optional_house_costs: [cost({ id: 3, amount: 5, name: 'breakfast' })],
+      optionalOnSite: [cost({ id: 3, amount: 10, name: 'breakfast' })]
+    });
+
+    const { root, container } = render(<OnSite prices={prices} />);
+
+    expect(container.textContent).toContain('t_costs_on_site');
+    expect(mockCostRow).toHaveBeenCalledTimes(1);
+    expect(mockCostRow).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 3, amount: 10 })
     );
 
     act(() => {
