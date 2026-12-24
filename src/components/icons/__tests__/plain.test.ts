@@ -1,6 +1,8 @@
 import {
   arrowIcon,
   calendarIcon,
+  chevronLeftIcon,
+  chevronRightIcon,
   imageIcon,
   infoIcon,
   loadingIcon
@@ -49,6 +51,16 @@ describe('plain icons', () => {
     expect(bars[1].querySelectorAll('animate')).toHaveLength(3);
     expect(bars[2].querySelector('animate')?.getAttribute('begin')).toBe(
       '0.3s'
+    );
+  });
+
+  it('draws the month navigation chevrons', () => {
+    expect(chevronLeftIcon().querySelector('path')?.getAttribute('d')).toBe(
+      'M12 5l-5 5 5 5'
+    );
+    expect(chevronRightIcon(20).getAttribute('width')).toBe('20');
+    expect(chevronRightIcon().querySelector('path')?.getAttribute('d')).toBe(
+      'M8 5l5 5-5 5'
     );
   });
 });

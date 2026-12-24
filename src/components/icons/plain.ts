@@ -85,3 +85,13 @@ export function loadingIcon(): SVGSVGElement {
     loadingBar(16, '0.3s')
   );
 }
+
+/** Plain-DOM version of `ChevronLeft.svg.tsx`. */
+export function chevronLeftIcon(size = 16): SVGSVGElement {
+  return svg('svg', outline(size), svg('path', { d: 'M12 5l-5 5 5 5' }));
+}
+
+/** Plain-DOM version of `ChevronRight.svg.tsx`. */
+export function chevronRightIcon(size = 16): SVGSVGElement {
+  return svg('svg', outline(size), svg('path', { d: 'M8 5l5 5-5 5' }));
+}
