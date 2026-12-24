@@ -25,11 +25,11 @@ const config = {
 };
 const answers = (value: unknown) => ({ json: () => Promise.resolve(value) });
 const fails = (error: unknown) => ({ json: () => Promise.reject(error) });
-const httpError = (body: () => Promise<unknown>) => {
+/** Like ky: the body is already read and sits on `data`. */
+const httpError = (data: unknown) => {
   const error = Object.create(HTTPError.prototype);
-  Object.defineProperty(error, 'response', {
-    value: { status: 422, json: body }
-  });
+  Object.defineProperty(error, 'response', { value: { status: 422 } });
+  error.data = data;
   return error;
 };
 
@@ -88,16 +88,14 @@ describe('articles REST client', () => {
   });
 
   it("surfaces the API's message", async () => {
-    get.mockReturnValue(
-      fails(httpError(() => Promise.resolve({ error: 'Taken' })))
-    );
+    get.mockReturnValue(fails(httpError({ error: 'Taken' })));
     await expect(fetchArticles(config)).rejects.toEqual(
       new ArticleApiError(422, 'Taken')
     );
   });
 
   it('falls back to the status for a non-JSON body', async () => {
-    get.mockReturnValue(fails(httpError(() => Promise.reject(new Error()))));
+    get.mockReturnValue(fails(httpError(undefined)));
     await expect(fetchArticles(config)).rejects.toThrow(
       'Article request failed (422)'
     );

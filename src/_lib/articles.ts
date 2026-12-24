@@ -133,15 +133,11 @@ export function buildArticleUrl(
   return url.toString();
 }
 
-async function toApiError(error: unknown): Promise<unknown> {
+function toApiError(error: unknown): unknown {
   if (!(error instanceof HTTPError)) return error;
-  let message: string | undefined;
-  try {
-    message = ((await error.response.json()) as { error?: string }).error;
-  } catch {
-    // Non-JSON body: the status alone has to do.
-  }
-  return new ArticleApiError(error.response.status, message);
+  // ky has read the body already; without JSON the status alone has to do.
+  const data = error.data as { error?: string } | undefined;
+  return new ArticleApiError(error.response.status, data?.error);
 }
 
 async function request<T>(
@@ -157,7 +153,7 @@ async function request<T>(
         : http.post(url, { headers, json });
     return await response.json<T>();
   } catch (error) {
-    throw await toApiError(error);
+    throw toApiError(error);
   }
 }
 

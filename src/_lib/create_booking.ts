@@ -81,18 +81,12 @@ export function buildBookingsUrl({ apiUrl }: { apiUrl: string }): string {
 }
 
 /** Turn an error response body into the messages and field errors to render. */
-async function toCreateBookingError(
-  error: HTTPError
-): Promise<CreateBookingError> {
+function toCreateBookingError(error: HTTPError): CreateBookingError {
   const status = error.response.status;
-  let body: ErrorBody;
-
-  try {
-    body = (await error.response.json()) as ErrorBody;
-  } catch {
-    // Non-JSON body (proxy error page, empty response): fall back to the status alone.
-    return new CreateBookingError(status, []);
-  }
+  // ky has read the body already: `response.json()` would fail here.
+  const body = error.data as ErrorBody | string | undefined;
+  // Non-JSON body (proxy error page, empty response): only the status is left.
+  if (typeof body !== 'object') return new CreateBookingError(status, []);
 
   const messages = body.error ? [body.error] : [];
   return new CreateBookingError(
@@ -123,7 +117,7 @@ export async function createBooking({
       .json<CreateBookingResponse>();
   } catch (error) {
     if (error instanceof HTTPError) {
-      throw await toCreateBookingError(error);
+      throw toCreateBookingError(error);
     }
     throw error;
   }

@@ -15,19 +15,17 @@ import { http } from '../http_client';
 
 const mockHttp = http as jest.Mocked<typeof http>;
 
-function httpErrorWith(status: number, body: unknown, parseable = true) {
-  const response = {
-    status,
-    json: parseable
-      ? jest.fn().mockResolvedValue(body)
-      : jest.fn().mockRejectedValue(new SyntaxError('Unexpected token <'))
-  } as unknown as Response;
+/** Like ky: the body is already read and sits on `data`. */
+function httpErrorWith(status: number, body: unknown) {
+  const response = { status } as Response;
   const request = {
     method: 'POST',
     url: 'https://example.com'
   } as Request;
 
-  return new HTTPError(response, request, {} as never);
+  const error = new HTTPError(response, request, {} as never);
+  error.data = body;
+  return error;
 }
 
 describe('bookings REST client', () => {
@@ -174,7 +172,7 @@ describe('bookings REST client', () => {
 
     it('falls back to the status when the error body is not JSON', async () => {
       (mockHttp.post as jest.Mock).mockReturnValue({
-        json: jest.fn().mockRejectedValue(httpErrorWith(500, '<html>', false))
+        json: jest.fn().mockRejectedValue(httpErrorWith(500, '<html>'))
       });
 
       const error: CreateBookingError = await createBooking({
@@ -221,5 +219,20 @@ describe('refused articles', () => {
         payload: {} as CreateBookingPayload
       })
     ).rejects.toMatchObject({ refusedArticles: ['boat'] });
+  });
+});
+
+describe('a refusal without a message', () => {
+  it('falls back to the status', async () => {
+    (mockHttp.post as jest.Mock).mockReturnValue({
+      json: jest.fn().mockRejectedValue(httpErrorWith(422, {}))
+    });
+    await expect(
+      createBooking({
+        apiUrl: 'https://api.bukazu.com/graphql',
+        locale: 'en',
+        payload: {} as CreateBookingPayload
+      })
+    ).rejects.toMatchObject({ messages: ['Booking request failed (422)'] });
   });
 });
