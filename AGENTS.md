@@ -23,7 +23,7 @@ npm test
 ## Code Style
 
 - Code formatting is handled by **Prettier** (`.prettierrc`).
-- Linting is handled by **ESLint** (`.eslintrc`).
+- Linting is handled by **ESLint** (`eslint.config.mjs`, flat config).
 - Before committing, run:
 
   ```bash

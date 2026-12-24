@@ -158,7 +158,9 @@ export async function fetchPrice(
         }
         throw new PriceUnavailableError(params.startsAt, params.endsAt);
       }
-      throw new Error(`Price request failed (${error.response.status})`);
+      throw new Error(`Price request failed (${error.response.status})`, {
+        cause: error
+      });
     }
     throw error;
   }

@@ -91,7 +91,10 @@ export async function fetchAvailability({
       .json<AvailabilityResponse>();
   } catch (error) {
     if (error instanceof HTTPError) {
-      throw new Error(`Availability request failed (${error.response.status})`);
+      throw new Error(
+        `Availability request failed (${error.response.status})`,
+        { cause: error }
+      );
     }
     throw error;
   }

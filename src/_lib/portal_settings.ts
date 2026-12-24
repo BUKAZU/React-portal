@@ -145,7 +145,8 @@ async function fetchConfig<T>(url: string, locale: string): Promise<T> {
   } catch (error) {
     if (error instanceof HTTPError) {
       throw new Error(
-        `Portal settings request failed (${error.response.status})`
+        `Portal settings request failed (${error.response.status})`,
+        { cause: error }
       );
     }
     throw error;
