@@ -19,6 +19,7 @@
   "price_after_discount": "Prezzo di affitto incluso sconto",
   "booking_from_til": "Date di prenotazione",
   "total": "Total",
+  "total_including_deposit": "Totale cauzione inclusa",
   "stay_details": "Gruppo di viaggio",
   "babies": "Numero di bambini",
   "babies_from": "(fino a {babies} anni)",
