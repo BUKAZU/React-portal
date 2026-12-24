@@ -923,11 +923,37 @@ describe('FormCreator form state', () => {
   const setValue = (name: string, value: unknown) =>
     act(() => lastOptionalBookingFieldsProps.setFieldValue!(name, value));
 
+  const extra = (id: string, max_available = 5) => ({
+    id,
+    method: 'once',
+    max_available
+  });
+
+  it('matches the chosen extras to those of the new dates', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    const houseWith = (...optional_house_costs: unknown[]) =>
+      ({
+        ...mockHouse,
+        booking_price: { optional_house_costs }
+      }) as unknown as HouseType;
+    renderFormCreator(houseWith(extra('7'), extra('8'), extra('9')));
+    setValue('costs.7', '2');
+    setValue('costs.8', '4');
+    setValue('costs.9', '1');
+    renderFormCreator(houseWith(extra('8', 3), extra('9')));
+    await submitForm();
+
+    expect(mockCreateBooking.mock.calls[0][0].payload.costs).toEqual({
+      8: 3,
+      9: 1
+    });
+  });
+
   it('books the optional costs the guest picked', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
     renderFormCreator({
       ...mockHouse,
-      booking_price: { optional_house_costs: [{ id: '7' }, { id: '8' }] }
+      booking_price: { optional_house_costs: [extra('7'), extra('8')] }
     } as unknown as HouseType);
     setValue('costs.7', '2');
     await submitForm();

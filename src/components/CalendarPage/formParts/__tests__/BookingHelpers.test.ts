@@ -7,6 +7,8 @@ import {
   createPersonsArray,
   initializeBookingFields,
   normalizeBookingField,
+  isBookableCost,
+  matchCosts,
   byString,
   validateAge,
   setByString,
@@ -174,5 +176,48 @@ describe('validateAge', () => {
   it('should return true for a date in the future (not yet born / very young)', () => {
     const futureDate = formatDateKey(addYears(new Date(), 1));
     expect(validateAge(futureDate)).toBe(true);
+  });
+});
+
+describe('isBookableCost', () => {
+  it.each([
+    ['once', 1, true],
+    ['once', 0, false],
+    ['none', 1, false],
+    ['total', 1, false]
+  ])('method "%s" with %i available: %s', (method, max_available, expected) => {
+    expect(isBookableCost({ method, max_available })).toBe(expected);
+  });
+});
+
+describe('matchCosts', () => {
+  const cost = (id: string, max_available = 5, method = 'once') => ({
+    id,
+    method,
+    max_available
+  });
+
+  it('starts every extra at 0', () => {
+    expect(matchCosts({}, [cost('1'), cost('2')])).toEqual({ 1: '0', 2: '0' });
+  });
+
+  it('drops extras that are gone and keeps the other choices', () => {
+    expect(matchCosts({ 1: '2', 2: '3' }, [cost('2'), cost('3')])).toEqual({
+      2: '3',
+      3: '0'
+    });
+  });
+
+  it('lowers a quantity to what is available', () => {
+    expect(matchCosts({ 1: '4' }, [cost('1', 2)])).toEqual({ 1: '2' });
+  });
+
+  it('resets an extra the guest can no longer change', () => {
+    expect(matchCosts({ 1: '1' }, [cost('1', 5, 'none')])).toEqual({ 1: '0' });
+  });
+
+  it('returns the same object when nothing changes', () => {
+    const chosen = { 1: '2' };
+    expect(matchCosts(chosen, [cost('1')])).toBe(chosen);
   });
 });

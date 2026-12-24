@@ -26,6 +26,41 @@ export function initializeBookingFields(
   return initialFields;
 }
 
+interface OfferedCost {
+  id: string;
+  method: string;
+  max_available: number;
+}
+
+/** Whether the guest can add this extra on the form. */
+export function isBookableCost({
+  method,
+  max_available
+}: Pick<OfferedCost, 'method' | 'max_available'>): boolean {
+  return !['none', 'total'].includes(method) && max_available > 0;
+}
+
+/**
+ * The chosen quantities for the extras on offer: an extra that is gone is
+ * dropped, a new one starts at 0 and none goes over what is available.
+ * Returns `chosen` itself when it already matches.
+ */
+export function matchCosts(
+  chosen: Record<string, string>,
+  offered: OfferedCost[]
+): Record<string, string> {
+  const matched: Record<string, string> = {};
+
+  offered.forEach((cost) => {
+    const available = isBookableCost(cost) ? cost.max_available : 0;
+    matched[cost.id] = String(
+      Math.min(Number(chosen[cost.id]) || 0, available)
+    );
+  });
+
+  return JSON.stringify(matched) === JSON.stringify(chosen) ? chosen : matched;
+}
+
 function getPathSegments(path: string): string[] {
   return path
     .replace(/\[(\w+)\]/g, '.$1')
