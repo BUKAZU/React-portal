@@ -70,14 +70,17 @@ afterEach(() => {
   container.remove();
 });
 
-function render(props: Partial<React.ComponentProps<typeof Summary>> = {}) {
+function render(
+  props: Partial<React.ComponentProps<typeof Summary>> = {},
+  locale: 'en' | 'nl' = 'en'
+) {
   act(() => {
     root.render(
       <AppContext.Provider
         value={{
           portalCode: 'portal',
           objectCode: 'object',
-          locale: 'en',
+          locale,
           apiUrl: 'https://api.bukazu.com/graphql'
         }}
       >
@@ -167,6 +170,31 @@ describe('Summary', () => {
   it('works without an onPrices callback', () => {
     render();
     expect(() => reportPrices(null)).not.toThrow();
+  });
+
+  it('redraws the stay card and refetches when the locale changes', () => {
+    render();
+    render({}, 'nl');
+    expect(mockCreateStayCard).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary.mock.calls[1][1]).toMatchObject({
+      locale: 'nl'
+    });
+  });
+
+  it('refetches with the new house articles', () => {
+    render();
+    const articles = [{ code: 'canoe' }] as unknown as HouseType['articles'];
+    render({ house: { ...house, articles } });
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(2);
+    expect(mockMountCostSummary.mock.calls[1][2]).toMatchObject({ articles });
+  });
+
+  it('does not refetch for a new house with the same articles', () => {
+    render();
+    render({ house: { ...house } });
+    expect(mockMountCostSummary).toHaveBeenCalledTimes(1);
+    expect(mockCreateStayCard).toHaveBeenCalledTimes(2);
   });
 
   it('refetches when the request changes and cleans up on unmount', () => {

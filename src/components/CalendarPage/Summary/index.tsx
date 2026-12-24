@@ -50,7 +50,8 @@ function Summary({
       mountPlainNode(stayRef.current as HTMLDivElement, () =>
         createStayCard(house, values, onChangeDates)
       ),
-    [house, values, onChangeDates]
+    // locale: the card's labels and dates are translated when it is built.
+    [house, values, onChangeDates, locale]
   );
 
   useEffect(
@@ -94,7 +95,8 @@ function Summary({
       values.discount,
       values.discount_code,
       values.cancel_insurance,
-      articles
+      articles,
+      house.articles
     ]
   );
 

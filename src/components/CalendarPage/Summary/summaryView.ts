@@ -323,22 +323,34 @@ export function mountCostSummary(
   let cancelled = false;
   container.replaceChildren(el('span', {}, 'Loading...'));
 
+  function showError(error: unknown): void {
+    container.replaceChildren(
+      el(
+        'div',
+        {},
+        error instanceof ArticleRefusedError ? error.message : String(error)
+      )
+    );
+    onPrices?.(null);
+  }
+
   fetchPrice(request).then(
     (prices) => {
       if (cancelled) return;
-      container.replaceChildren(createCostBreakdown(prices, articles));
+      let breakdown: DocumentFragment;
+      try {
+        breakdown = createCostBreakdown(prices, articles);
+      } catch (error) {
+        // A price payload the breakdown cannot draw is shown as an error, not
+        // left on the loading text.
+        showError(error);
+        return;
+      }
+      container.replaceChildren(breakdown);
       onPrices?.(prices);
     },
     (error: unknown) => {
-      if (cancelled) return;
-      container.replaceChildren(
-        el(
-          'div',
-          {},
-          error instanceof ArticleRefusedError ? error.message : String(error)
-        )
-      );
-      onPrices?.(null);
+      if (!cancelled) showError(error);
     }
   );
 

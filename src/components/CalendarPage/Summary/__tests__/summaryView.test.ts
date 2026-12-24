@@ -448,6 +448,21 @@ describe('mountCostSummary', () => {
     expect(container.textContent).toBe('Error: Network error');
   });
 
+  it('shows an error when the prices cannot be drawn', async () => {
+    mockFetchPrice.mockResolvedValue({
+      currency: 'EUR',
+      total_costs: {}
+    });
+    const container = document.createElement('div');
+    const onPrices = jest.fn();
+    mountCostSummary(container, request, { onPrices });
+    await settle();
+    expect(container.firstElementChild?.tagName).toBe('DIV');
+    expect(container.textContent).toMatch(/^TypeError/);
+    expect(onPrices).toHaveBeenCalledTimes(1);
+    expect(onPrices).toHaveBeenCalledWith(null);
+  });
+
   it('drops a late response once cancelled and empties the container', async () => {
     const success = deferred<PricesType>();
     const failure = deferred<PricesType>();
