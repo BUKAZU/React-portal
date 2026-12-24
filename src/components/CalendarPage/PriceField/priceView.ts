@@ -158,21 +158,13 @@ export function defaultPersons(capacity: number): number {
   return capacity > 2 ? 2 : capacity;
 }
 
-function slot(label: string, value: string, empty: boolean): HTMLElement {
-  return el(
-    'div',
-    { class: 'bu-stay-slot' },
-    el('span', { class: 'bu-stay-slot-label' }, label),
-    el(
-      'span',
-      { class: `bu-stay-slot-value${empty ? ' bu-empty' : ''}` },
-      value
-    )
-  );
-}
-
 function longDate(date: BuDate): string {
   return FormatIntl(Parse_EN_US(date.date), LONG_DATE_FORMAT);
+}
+
+/** An inline container whose children lay out as children of its parent. */
+function region(): HTMLElement {
+  return el('span', { style: 'display: contents;' });
 }
 
 /**
@@ -180,6 +172,10 @@ function longDate(date: BuDate): string {
  * and Next. It is visible from the start (the empty slots say what to do) and
  * Next only enables once both dates are chosen. The number of persons is the
  * bar's own state, kept across updates.
+ *
+ * The bar is built once; updates change the existing elements in place, so a
+ * focused control (e.g. the currency select that caused the update) keeps
+ * its focus.
  */
 export function mountStayBar(
   container: HTMLElement,
@@ -189,8 +185,62 @@ export function mountStayBar(
   let persons = defaultPersons(initial.house.persons);
   let priceKey: string | null = null;
   let stopPrice: (() => void) | null = null;
-  // Kept across redraws, so a pending price is not refetched.
+  let capacity: number | null = null;
+  let currencyKey: string | null = null;
+
+  const arrivalLabel = el('span', { class: 'bu-stay-slot-label' });
+  const arrivalValue = el('span', { class: 'bu-stay-slot-value' });
+  const departureLabel = el('span', { class: 'bu-stay-slot-label' });
+  const departureValue = el('span', { class: 'bu-stay-slot-value' });
+  const nightsRegion = region();
+  const personsLabel = el('span', { class: 'bu-visually-hidden' });
+  const select = el('select', { class: 'calendar--picker--persons' });
+  const currencyRegion = region();
+  // Kept across updates, so a pending price is not refetched.
   const priceSlot = el('div', { style: 'display: contents;' });
+  const clearRegion = region();
+  const clear = el('button', {
+    type: 'button',
+    class: 'bu-link-button bu-stay-clear'
+  });
+  const nextLabel = document.createTextNode('');
+  const next = el(
+    'button',
+    { type: 'button', class: 'button bu-stay-next' },
+    nextLabel,
+    arrowIcon()
+  );
+
+  select.addEventListener('change', () => {
+    persons = Number(select.value);
+    syncPrice();
+  });
+  clear.addEventListener('click', () => props.onReset());
+  next.addEventListener('click', () => {
+    if (props.arrivalDate && props.departureDate) props.onStart(persons);
+  });
+
+  container.replaceChildren(
+    el(
+      'div',
+      { class: 'calendar--picker bu-stay-bar' },
+      el(
+        'div',
+        { class: 'bu-stay-bar-dates' },
+        el('div', { class: 'bu-stay-slot' }, arrivalLabel, arrivalValue),
+        el(
+          'span',
+          { class: 'bu-stay-arrow', 'aria-hidden': 'true' },
+          arrowIcon(18)
+        ),
+        el('div', { class: 'bu-stay-slot' }, departureLabel, departureValue),
+        nightsRegion,
+        el('label', { class: 'bu-stay-persons' }, personsLabel, select),
+        currencyRegion
+      ),
+      el('div', { class: 'bu-stay-bar-actions' }, priceSlot, clearRegion, next)
+    )
+  );
 
   function syncPrice(): void {
     const { arrivalDate, departureDate, config, currency } = props;
@@ -222,113 +272,93 @@ export function mountStayBar(
     stopPrice = mountStayPrice(priceSlot, request);
   }
 
+  function syncPersons(complete: boolean): void {
+    const { house } = props;
+    if (house.persons !== capacity) {
+      capacity = house.persons;
+      select.replaceChildren(
+        ...createPersonsArray(house.persons).map((count) =>
+          el('option', { value: String(count) }, `${count} ${t('persons')}`)
+        )
+      );
+    }
+    select.value = String(persons);
+    select.disabled = !complete;
+    personsLabel.textContent = t('persons');
+  }
+
+  function syncCurrency(): void {
+    const { currency } = props;
+    const key = `${currency.multiCurrency}:${currency.allowed.join(',')}`;
+    if (key !== currencyKey) {
+      currencyKey = key;
+      const selector = createCurrencySelector({
+        ...currency,
+        // Always reach the latest setter, not the one this was built with.
+        setCurrency: (code) => props.currency.setCurrency(code)
+      });
+      currencyRegion.replaceChildren(...(selector ? [selector] : []));
+    }
+    const current = currencyRegion.querySelector('select');
+    if (current && currency.currency) current.value = currency.currency;
+  }
+
   function render(): void {
-    const { house, arrivalDate, departureDate, onReset, onStart } = props;
+    const { house, arrivalDate, departureDate } = props;
     const type = house.house_type;
     const complete = Boolean(arrivalDate && departureDate);
 
-    let nights: HTMLElement | null = null;
+    arrivalLabel.textContent = t(`${type}.arrival`);
+    arrivalValue.textContent = arrivalDate
+      ? longDate(arrivalDate)
+      : t(`${type}.pick_your_arrivaldate_in_the_calendar`);
+    arrivalValue.classList.toggle('bu-empty', !arrivalDate);
+
+    departureLabel.textContent = t(`${type}.departure`);
+    departureValue.textContent = departureDate
+      ? longDate(departureDate)
+      : arrivalDate
+        ? t(`${type}.pick_your_departure_in_the_calendar`)
+        : '—';
+    departureValue.classList.toggle('bu-empty', !departureDate);
+
     if (arrivalDate && departureDate) {
       const count = differenceInCalendarDays(
         Parse_EN_US(departureDate.date),
         Parse_EN_US(arrivalDate.date)
       );
-      nights = el(
-        'span',
-        { class: 'bu-pill bu-stay-nights' },
-        t('nights', { count })
+      nightsRegion.replaceChildren(
+        el('span', { class: 'bu-pill bu-stay-nights' }, t('nights', { count }))
       );
     } else if (arrivalDate) {
-      nights = el(
-        'span',
-        { class: 'bu-stay-nights bu-stay-nights-empty' },
-        t('minimum_nights', { minimum: arrivalDate.min_nights })
-      );
-    }
-
-    const select = el(
-      'select',
-      { class: 'calendar--picker--persons', disabled: !complete },
-      ...createPersonsArray(house.persons).map((count) =>
-        el('option', { value: String(count) }, `${count} ${t('persons')}`)
-      )
-    );
-    select.value = String(persons);
-    select.addEventListener('change', () => {
-      persons = Number(select.value);
-      syncPrice();
-    });
-
-    let clear: HTMLElement | null = null;
-    if (arrivalDate) {
-      clear = el(
-        'button',
-        { type: 'button', class: 'bu-link-button bu-stay-clear' },
-        t('clear_dates')
-      );
-      clear.addEventListener('click', onReset);
-    }
-
-    const next = el(
-      'button',
-      { type: 'button', class: 'button bu-stay-next', disabled: !complete },
-      t('calculate'),
-      arrowIcon()
-    );
-    next.addEventListener('click', () => {
-      if (props.arrivalDate && props.departureDate) onStart(persons);
-    });
-
-    const arrow = el(
-      'span',
-      { class: 'bu-stay-arrow', 'aria-hidden': 'true' },
-      arrowIcon(18)
-    );
-
-    container.replaceChildren(
-      el(
-        'div',
-        { class: 'calendar--picker bu-stay-bar' },
+      nightsRegion.replaceChildren(
         el(
-          'div',
-          { class: 'bu-stay-bar-dates' },
-          slot(
-            t(`${type}.arrival`),
-            arrivalDate
-              ? longDate(arrivalDate)
-              : t(`${type}.pick_your_arrivaldate_in_the_calendar`),
-            !arrivalDate
-          ),
-          arrow,
-          slot(
-            t(`${type}.departure`),
-            departureDate
-              ? longDate(departureDate)
-              : arrivalDate
-                ? t(`${type}.pick_your_departure_in_the_calendar`)
-                : '—',
-            !departureDate
-          ),
-          nights,
-          el(
-            'label',
-            { class: 'bu-stay-persons' },
-            el('span', { class: 'bu-visually-hidden' }, t('persons')),
-            select
-          ),
-          createCurrencySelector(props.currency)
-        ),
-        el('div', { class: 'bu-stay-bar-actions' }, priceSlot, clear, next)
-      )
-    );
+          'span',
+          { class: 'bu-stay-nights bu-stay-nights-empty' },
+          t('minimum_nights', { minimum: arrivalDate.min_nights })
+        )
+      );
+    } else {
+      nightsRegion.replaceChildren();
+    }
+
+    syncPersons(complete);
+    syncCurrency();
+
+    clear.textContent = t('clear_dates');
+    clearRegion.replaceChildren(...(arrivalDate ? [clear] : []));
+
+    nextLabel.textContent = t('calculate');
+    next.disabled = !complete;
+
     syncPrice();
   }
 
   render();
 
   return {
-    update(next) {
-      props = next;
+    update(nextProps) {
+      props = nextProps;
       render();
     },
     destroy() {

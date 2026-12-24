@@ -339,6 +339,100 @@ describe('mountStayBar', () => {
     expect($('.bu-stay-price.bu-empty')).not.toBeNull();
   });
 
+  describe('updates in place', () => {
+    const multi = (code?: string, set = setCurrency) => ({
+      currency: code,
+      setCurrency: set,
+      allowed: ['EUR', 'USD', 'GBP'],
+      multiCurrency: true
+    });
+
+    it('keeps the focused currency select across the update it caused', () => {
+      document.body.appendChild(container);
+      const bar = mountStayBar(
+        container,
+        props({
+          arrivalDate: arrival,
+          departureDate: departure,
+          currency: multi('EUR')
+        })
+      );
+      const currency = $<HTMLSelectElement>('#bu-currency');
+      const select = persons();
+      const nextButton = next();
+      currency.focus();
+      currency.value = 'USD';
+      currency.dispatchEvent(new Event('change'));
+      expect(setCurrency).toHaveBeenCalledWith('USD');
+
+      bar.update(
+        props({
+          arrivalDate: arrival,
+          departureDate: departure,
+          currency: multi('USD')
+        })
+      );
+      expect($('#bu-currency')).toBe(currency);
+      expect(document.activeElement).toBe(currency);
+      expect(currency.value).toBe('USD');
+      expect(persons()).toBe(select);
+      expect(next()).toBe(nextButton);
+      container.remove();
+    });
+
+    it('keeps the persons select while the dates change', () => {
+      const bar = mountStayBar(container, props({ arrivalDate: arrival }));
+      const select = persons();
+      expect(select.disabled).toBe(true);
+      bar.update(props({ arrivalDate: arrival, departureDate: departure }));
+      expect(persons()).toBe(select);
+      expect(select.disabled).toBe(false);
+      expect(values()[1].classList.contains('bu-empty')).toBe(false);
+    });
+
+    it('rebuilds the persons options when the capacity changes', () => {
+      const bar = mountStayBar(container, props());
+      bar.update(props({ house: { house_type: 'house', persons: 3 } }));
+      expect(persons().options).toHaveLength(4);
+      expect(persons().value).toBe('2');
+    });
+
+    it('rebuilds the currency select when the allowed currencies change', () => {
+      const bar = mountStayBar(container, props({ currency: multi('EUR') }));
+      const first = $('#bu-currency');
+      bar.update(
+        props({
+          currency: { ...multi('EUR'), allowed: ['EUR', 'CHF'] }
+        })
+      );
+      expect($('#bu-currency')).not.toBe(first);
+      bar.update(props());
+      expect($('#bu-currency')).toBeNull();
+    });
+
+    it('calls the latest currency setter', () => {
+      const later = jest.fn();
+      const bar = mountStayBar(container, props({ currency: multi() }));
+      expect($<HTMLSelectElement>('#bu-currency').value).toBe('EUR');
+      bar.update(props({ currency: multi(undefined, later) }));
+      const currency = $<HTMLSelectElement>('#bu-currency');
+      currency.value = 'GBP';
+      currency.dispatchEvent(new Event('change'));
+      expect(later).toHaveBeenCalledWith('GBP');
+      expect(setCurrency).not.toHaveBeenCalled();
+    });
+
+    it('shows the clear button only while an arrival is chosen', () => {
+      const bar = mountStayBar(container, props({ arrivalDate: arrival }));
+      const clear = $('.bu-stay-clear');
+      bar.update(props());
+      expect($('.bu-stay-clear')).toBeNull();
+      expect($('.bu-stay-nights')).toBeNull();
+      bar.update(props({ arrivalDate: arrival }));
+      expect($('.bu-stay-clear')).toBe(clear);
+    });
+  });
+
   it('defaults persons to the house capacity when that is below two', () => {
     mountStayBar(
       container,
