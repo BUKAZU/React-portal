@@ -1,110 +1,70 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import DiscountCode from '../DiscountCode';
-import { AppContext } from '../../../AppContext';
-import { BookingFormContext } from '../../BookingFormContext';
-import { DiscountCodeError } from '../../../../_lib/discount_code';
-import { HouseType } from '../../../../types';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+import {
+  DiscountCodeError,
+  fetchDiscountCode
+} from '../../../../_lib/discount_code';
+import { createDiscountCodeField } from '../discountCodeView';
+import type { FormState } from '../formState';
 
 jest.mock('../../../../_lib/discount_code', () => {
   const actual = jest.requireActual('../../../../_lib/discount_code');
   return { ...actual, fetchDiscountCode: jest.fn() };
 });
 
-import { fetchDiscountCode } from '../../../../_lib/discount_code';
-
 const mockFetch = fetchDiscountCode as jest.MockedFunction<
   typeof fetchDiscountCode
 >;
 
-const baseHouse = {
-  id: 1,
-  code: 'HOUSE1',
-  name: 'Test House',
-  house_type: 'house',
-  persons: 4,
-  max_nights: 14,
-  babies_extra: 0
-} as unknown as HouseType;
-
-const appContext = {
-  locale: 'nl' as const,
-  portalCode: 'PORTAL1',
-  objectCode: 'HOUSE1',
-  apiUrl: 'https://api.bukazu.com/graphql'
-};
-
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
-  (window as any).__localeId__ = 'en';
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  window.__localeId__ = 'en';
+  container = document.body.appendChild(document.createElement('div'));
   jest.clearAllMocks();
 });
 
-afterEach(() => {
-  delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
-  container.remove();
-});
+afterEach(() => container.remove());
 
-/** Wrapper that keeps the discount_code field value, so the input is really controlled. */
-function Wrapper() {
-  const [value, setValue] = React.useState('');
-  const formContext = {
-    values: { discount_code: value } as any,
+/** The field on a form that keeps the code. */
+function renderDiscountCode() {
+  const form = (code: string): FormState => ({
+    values: { discount_code: code } as unknown as FormState['values'],
     errors: {},
     touched: {},
-    isSubmitting: false,
-    setFieldValue: (_name: string, fieldValue: unknown) =>
-      setValue(String(fieldValue)),
-    setFieldTouched: () => undefined
-  };
-
-  return (
-    <AppContext.Provider value={appContext}>
-      <BookingFormContext.Provider value={formContext}>
-        <DiscountCode house={baseHouse} />
-      </BookingFormContext.Provider>
-    </AppContext.Provider>
+    setFieldValue: (_name, value) => {
+      state = form(String(value));
+      field.sync(state);
+    }
+  });
+  let state = form('');
+  const field = createDiscountCodeField(
+    () => state,
+    () => ({
+      apiUrl: 'https://api.bukazu.com/graphql',
+      locale: 'nl',
+      portalCode: 'PORTAL1',
+      objectCode: 'HOUSE1'
+    })
   );
+  field.sync(state);
+  container.append(field.node);
 }
 
-function renderDiscountCode() {
-  act(() => {
-    root.render(<Wrapper />);
-  });
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+function typeCode(code: string) {
+  const input = container.querySelector('input') as HTMLInputElement;
+  input.value = code;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return input;
 }
 
 /** Type a code into the input and blur it, which is what triggers the lookup. */
 async function enterCode(code: string) {
-  const input = container.querySelector('input') as HTMLInputElement;
-  const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-    window.HTMLInputElement.prototype,
-    'value'
-  )!.set!;
-
-  await act(async () => {
-    nativeInputValueSetter.call(input, code);
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-
-  await act(async () => {
-    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-  });
+  typeCode(code).dispatchEvent(new FocusEvent('blur'));
+  await settle();
 }
 
-describe('DiscountCode – basic rendering', () => {
+describe('createDiscountCodeField – basic rendering', () => {
   it('renders the "Discount code" label', () => {
     renderDiscountCode();
     const label = container.querySelector('label[for="discount_code"]');
@@ -127,7 +87,7 @@ describe('DiscountCode – basic rendering', () => {
   });
 });
 
-describe('DiscountCode – looking a code up', () => {
+describe('createDiscountCodeField – looking a code up', () => {
   it('looks the code up on blur, with the portal, accommodation and locale', async () => {
     mockFetch.mockResolvedValue({
       name: 'SUMMER20',
@@ -151,16 +111,8 @@ describe('DiscountCode – looking a code up', () => {
 
   it('does not look anything up while typing', async () => {
     renderDiscountCode();
-    const input = container.querySelector('input') as HTMLInputElement;
-    const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      'value'
-    )!.set!;
-
-    await act(async () => {
-      nativeInputValueSetter.call(input, 'SUMM');
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    typeCode('SUMM');
+    await settle();
 
     expect(mockFetch).not.toHaveBeenCalled();
   });
@@ -188,20 +140,19 @@ describe('DiscountCode – looking a code up', () => {
       'Loading...'
     );
 
-    await act(async () => {
-      resolveLookup({
-        name: 'SUMMER20',
-        use_price: false,
-        percentage: 20,
-        price: null,
-        currency: 'EUR'
-      });
+    resolveLookup({
+      name: 'SUMMER20',
+      use_price: false,
+      percentage: 20,
+      price: null,
+      currency: 'EUR'
     });
+    await settle();
     expect(container.textContent).toContain('SUMMER20');
   });
 });
 
-describe('DiscountCode – success state', () => {
+describe('createDiscountCodeField – success state', () => {
   it('shows the discount name and percentage when use_price is false', async () => {
     mockFetch.mockResolvedValue({
       name: 'SAVE20',
@@ -268,7 +219,7 @@ describe('DiscountCode – success state', () => {
   });
 });
 
-describe('DiscountCode – failure states', () => {
+describe('createDiscountCodeField – failure states', () => {
   it('shows "No discount found with entered code" on a 404', async () => {
     mockFetch.mockRejectedValue(new DiscountCodeError(404));
     renderDiscountCode();
@@ -322,17 +273,55 @@ describe('DiscountCode – failure states', () => {
     await enterCode('SECOND');
     expect(container.textContent).toContain('SECOND');
 
-    await act(async () => {
-      resolveFirst({
-        name: 'FIRST',
-        use_price: false,
-        percentage: 50,
-        price: null,
-        currency: 'EUR'
-      });
+    resolveFirst({
+      name: 'FIRST',
+      use_price: false,
+      percentage: 50,
+      price: null,
+      currency: 'EUR'
     });
+    await settle();
 
     expect(container.textContent).toContain('SECOND');
     expect(container.textContent).not.toContain('FIRST');
   });
+
+  it('drops a stale failure that lands after a newer code', async () => {
+    let rejectFirst: (error: Error) => void = () => undefined;
+    mockFetch.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectFirst = reject;
+      })
+    );
+    renderDiscountCode();
+
+    await enterCode('FIRST');
+    await enterCode('');
+    rejectFirst(new DiscountCodeError(404));
+    await settle();
+
+    expect(container.querySelector('.bu_discount_code')).toBeNull();
+  });
+});
+
+describe('createDiscountCodeField – incomplete results', () => {
+  it.each([true, false])(
+    'shows only the name without an amount (use_price: %s)',
+    async (use_price) => {
+      mockFetch.mockResolvedValue({
+        name: 'EMPTY',
+        use_price,
+        percentage: null,
+        price: null,
+        currency: 'EUR'
+      });
+      renderDiscountCode();
+
+      await enterCode('EMPTY');
+
+      expect(container.querySelector('.bu_discount_code')?.textContent).toBe(
+        'EMPTY'
+      );
+    }
+  );
 });
