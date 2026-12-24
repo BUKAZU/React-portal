@@ -2,13 +2,19 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Discount from '../discount';
+import { AppContext } from '../../../AppContext';
+import { CurrencyContext } from '../../../CurrencyContext';
+import { fetchDiscountCode } from '../../../../_lib/discount_code';
 import { BookingFormContext } from '../../BookingFormContext';
 import { setByString } from '../BookingHelpers';
 import { BookingFormConfigurationType } from '../../../../types';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-jest.mock('../DiscountCode', () => () => <div data-testid="discount-code" />);
+jest.mock('../../../../_lib/discount_code', () => ({
+  ...jest.requireActual('../../../../_lib/discount_code'),
+  fetchDiscountCode: jest.fn(() => new Promise(() => undefined))
+}));
 
 const baseHouse = {
   id: 1,
@@ -193,7 +199,7 @@ describe('Discount – folded by default', () => {
       }
     );
     expect(
-      container.querySelector('[data-testid="discount-code"]')
+      container.querySelector('input[name="discount_code"]')
     ).not.toBeNull();
   });
 });
@@ -259,10 +265,10 @@ describe('Discount – discount select branch', () => {
 });
 
 describe('Discount – DiscountCode branch', () => {
-  it('renders the DiscountCode component when showDiscountCode is true', () => {
+  it('renders the discount code input when showDiscountCode is true', () => {
     renderDiscount({ discounts: undefined }, { show_discount_code: true });
     expect(
-      container.querySelector('[data-testid="discount-code"]')
+      container.querySelector('input[name="discount_code"]')
     ).not.toBeNull();
   });
 
@@ -270,7 +276,78 @@ describe('Discount – DiscountCode branch', () => {
     renderDiscount({ discounts: '10' }, { show_discount_code: true });
     expect(container.querySelector('select')).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="discount-code"]')
+      container.querySelector('input[name="discount_code"]')
     ).not.toBeNull();
+  });
+});
+
+describe('Discount – editing', () => {
+  it('keeps the reason input in place while the form changes', () => {
+    renderDiscount({ discounts: '0,10,20' });
+    const select = container.querySelector<HTMLSelectElement>('#discount')!;
+    const reason =
+      container.querySelector<HTMLInputElement>('#discount_reason')!;
+    reason.focus();
+    act(() => {
+      select.value = '20';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    act(() => {
+      reason.value = 'Regular guest';
+      reason.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(select.value).toBe('20');
+    expect(container.querySelector('#discount_reason')).toBe(reason);
+    expect(document.activeElement).toBe(reason);
+    expect(reason.value).toBe('Regular guest');
+  });
+});
+
+describe('Discount – looking a code up', () => {
+  it('passes the portal, the house and the currency on', () => {
+    act(() => {
+      root.render(
+        <AppContext.Provider
+          value={{
+            apiUrl: 'https://api.bukazu.com/graphql',
+            locale: 'nl',
+            portalCode: 'PORTAL1',
+            objectCode: 'OTHER'
+          }}
+        >
+          <CurrencyContext.Provider
+            value={{
+              currency: 'GBP',
+              setCurrency: () => undefined,
+              allowed: ['EUR', 'GBP'],
+              multiCurrency: true
+            }}
+          >
+            <DiscountHarness
+              house={baseHouse}
+              bookingFormConfiguration={{
+                ...baseConfig,
+                show_discount_code: true
+              }}
+              errors={{}}
+              initialValues={{ ...baseValues, discount_code: 'SUMMER' }}
+            />
+          </CurrencyContext.Provider>
+        </AppContext.Provider>
+      );
+    });
+    act(() => {
+      container
+        .querySelector('#discount_code')!
+        .dispatchEvent(new FocusEvent('blur'));
+    });
+    expect(fetchDiscountCode).toHaveBeenCalledWith({
+      apiUrl: 'https://api.bukazu.com/graphql',
+      locale: 'nl',
+      portalCode: 'PORTAL1',
+      objectCode: 'TEST',
+      currency: 'GBP',
+      code: 'SUMMER'
+    });
   });
 });
