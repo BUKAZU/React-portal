@@ -85,7 +85,7 @@ async function toCreateBookingError(
   error: HTTPError
 ): Promise<CreateBookingError> {
   const status = error.response.status;
-  let body: ErrorBody = {};
+  let body: ErrorBody;
 
   try {
     body = (await error.response.json()) as ErrorBody;

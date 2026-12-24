@@ -117,7 +117,9 @@ export async function loadReviewsHouse({
     };
   } catch (error) {
     if (error instanceof HTTPError) {
-      throw new Error(`Reviews request failed (${error.response.status})`);
+      throw new Error(`Reviews request failed (${error.response.status})`, {
+        cause: error
+      });
     }
     throw error;
   }
