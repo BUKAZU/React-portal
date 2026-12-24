@@ -57,6 +57,17 @@ describe('articles REST client', () => {
     expect(get.mock.calls[0][1]).toEqual({ headers: { locale: 'nl' } });
   });
 
+  it('quotes a whole-stay article for the stay', async () => {
+    get.mockReturnValue(answers({}));
+    await fetchQuote(config, 'cot', 1, undefined, undefined, 'NL1', {
+      arrival_date: '2026-07-10',
+      departure_date: '2026-07-17'
+    });
+    expect(get.mock.calls[0][0]).toContain(
+      'quantity=1&object_code=NL1&arrival_date=2026-07-10&departure_date=2026-07-17'
+    );
+  });
+
   it('adds the currency to a quote when given', async () => {
     get.mockReturnValue(answers({}));
     await fetchQuote(config, 'a', 1, undefined, 'GBP');
