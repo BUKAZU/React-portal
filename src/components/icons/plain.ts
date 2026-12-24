@@ -100,3 +100,8 @@ export function chevronRightIcon(size = 16): SVGSVGElement {
 export function editIcon(size = 14): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 16h3l9-9-3-3-9 9z' }));
 }
+
+/** A check mark, 12px by default. */
+export function checkIcon(size = 12): SVGSVGElement {
+  return svg('svg', outline(size), svg('path', { d: 'M4 10l4 4 8-8' }));
+}

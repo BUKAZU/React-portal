@@ -1,6 +1,7 @@
 import {
   arrowIcon,
   calendarIcon,
+  checkIcon,
   chevronLeftIcon,
   chevronRightIcon,
   editIcon,
@@ -70,6 +71,14 @@ describe('plain icons', () => {
     expect(editIcon(20).getAttribute('height')).toBe('20');
     expect(editIcon().querySelector('path')?.getAttribute('d')).toBe(
       'M4 16h3l9-9-3-3-9 9z'
+    );
+  });
+
+  it('draws the check mark, 12px by default', () => {
+    expect(checkIcon().getAttribute('width')).toBe('12');
+    expect(checkIcon(28).getAttribute('height')).toBe('28');
+    expect(checkIcon().querySelector('path')?.getAttribute('d')).toBe(
+      'M4 10l4 4 8-8'
     );
   });
 });
