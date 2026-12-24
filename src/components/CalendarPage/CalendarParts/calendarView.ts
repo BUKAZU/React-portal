@@ -291,14 +291,20 @@ export function mountMonths(
   let data: AvailabilityResponse | null = null;
   let layout: { house: HouseType; perRow: number; nav: boolean } | null = null;
   let cells: DayCell[] = [];
+  // The previous months stay on screen while the next ones load.
+  let stale = false;
 
   const context: CellContext = {
     get house() {
       return props.house;
     },
     booking: () => props.booking,
-    onDayClick: (day) => props.onDayClick(day),
-    onHover: (date, valid) => props.onHover(date, valid),
+    onDayClick: (day) => {
+      if (!stale) props.onDayClick(day);
+    },
+    onHover: (date, valid) => {
+      if (!stale) props.onHover(date, valid);
+    },
     onUnhover: () => props.onUnhover()
   };
 
@@ -309,15 +315,30 @@ export function mountMonths(
     cells = [];
   }
 
+  function showError(): void {
+    stale = false;
+    stopLayout();
+    container.replaceChildren(el('div', {}, 'Error'));
+  }
+
   function load(): void {
     cancelFetch?.();
-    stopLayout();
     data = null;
     let cancelled = false;
     cancelFetch = () => {
       cancelled = true;
     };
-    container.replaceChildren(el('div', {}, loadingIcon()));
+    // Paging keeps the current months in place, dimmed, until the next ones
+    // are in, so the calendar keeps its size and the stay bar under it does
+    // not jump. Only the first load shows a spinner.
+    const current = container.querySelector<HTMLElement>('.bu-months');
+    if (current) {
+      stale = true;
+      current.setAttribute('aria-busy', 'true');
+    } else {
+      stopLayout();
+      container.replaceChildren(el('div', {}, loadingIcon()));
+    }
 
     const { config, currentMonth, numberOfMonths } = props;
     fetchAvailability({
@@ -333,12 +354,37 @@ export function mountMonths(
         build();
       },
       () => {
-        if (!cancelled) container.replaceChildren(el('div', {}, 'Error'));
+        if (!cancelled) showError();
       }
     );
   }
 
+  /** The label of the focused paging button, to focus it again after a rebuild. */
+  function focusedNav(): string | null {
+    const active = document.activeElement;
+    return active instanceof HTMLElement &&
+      container.contains(active) &&
+      active.classList.contains('bu-month-nav')
+      ? active.getAttribute('aria-label')
+      : null;
+  }
+
+  /** Focuses the same paging button again, or the other one if it is disabled. */
+  function restoreFocus(grid: HTMLElement, labelled: string | null): void {
+    if (!labelled) return;
+    const buttons = Array.from(
+      grid.querySelectorAll<HTMLButtonElement>('button.bu-month-nav')
+    ).filter((button) => !button.disabled);
+    const target =
+      buttons.find(
+        (button) => button.getAttribute('aria-label') === labelled
+      ) ?? buttons[0];
+    target?.focus();
+  }
+
   function build(): void {
+    const refocus = focusedNav();
+    stale = false;
     stopLayout();
     const response = data as AvailabilityResponse;
     const { house, numberOfMonths, currentMonth, onChangeMonth } = props;
@@ -416,6 +462,8 @@ export function mountMonths(
         rights[index] = next;
       }
     });
+    // The first measure runs right away and has placed the next button.
+    restoreFocus(grid, refocus);
   }
 
   function paint(): void {

@@ -501,12 +501,66 @@ describe('mountMonths', () => {
       expect(prev().disabled).toBe(true);
     });
 
-    it('refetches when paged and stops measuring the old grid', async () => {
+    it('keeps the current months, dimmed and inert, while paging', async () => {
       const view = await mount({
         currentMonth: future,
         numberOfMonths: 2,
         onChangeMonth
       });
+      const grid = container.querySelector('.bu-months') as HTMLElement;
+      const day = container.querySelector('[role="button"]') as HTMLElement;
+      const pending = deferred<never>();
+      mockedFetchAvailability.mockReturnValueOnce(pending.promise);
+
+      const paged = addMonths(future, 2);
+      view.update(
+        props({ currentMonth: paged, numberOfMonths: 2, onChangeMonth })
+      );
+      expect(mockedFetchAvailability).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('.bu-months')).toBe(grid);
+      expect(grid.getAttribute('aria-busy')).toBe('true');
+      // No spinner replaces the grid.
+      expect(container.children).toHaveLength(1);
+      day.click();
+      day.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(onDayClick).not.toHaveBeenCalled();
+      expect(onHover).not.toHaveBeenCalled();
+      expect(mockStopObserving).not.toHaveBeenCalled();
+
+      pending.resolve({
+        name: 'House',
+        last_minute_days: 0,
+        availabilities: availabilityFor(paged, 2),
+        discounts: []
+      } as never);
+      await settle();
+      const fresh = container.querySelector('.bu-months') as HTMLElement;
+      expect(fresh).not.toBe(grid);
+      expect(fresh.hasAttribute('aria-busy')).toBe(false);
+      expect(mockStopObserving).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('.bu-month-title')?.textContent).toBe(
+        FormatIntl(paged, MONTH_FORMAT)
+      );
+      (container.querySelector('[role="button"]') as HTMLElement).click();
+      expect(onDayClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the error when paging fails', async () => {
+      const view = await mount({ currentMonth: future, onChangeMonth });
+      mockedFetchAvailability.mockRejectedValueOnce(new Error('down'));
+      view.update(props({ currentMonth: addMonths(future, 1), onChangeMonth }));
+      await settle();
+      expect(container.innerHTML).toBe('<div>Error</div>');
+      expect(mockStopObserving).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps focus on the paging button across the swap', async () => {
+      const view = await mount({
+        currentMonth: future,
+        numberOfMonths: 2,
+        onChangeMonth
+      });
+      next().focus();
       view.update(
         props({
           currentMonth: addMonths(future, 2),
@@ -514,14 +568,40 @@ describe('mountMonths', () => {
           onChangeMonth
         })
       );
-      expect(mockStopObserving).toHaveBeenCalledTimes(1);
-      expect(mockedFetchAvailability).toHaveBeenCalledTimes(2);
-      expect(container.querySelector('.bu-months')).toBeNull();
       await settle();
-      expect(container.querySelector('.bu-month-title')?.textContent).toBe(
-        FormatIntl(addMonths(future, 2), MONTH_FORMAT)
+      expect(document.activeElement).toBe(next());
+
+      prev().focus();
+      view.update(
+        props({ currentMonth: future, numberOfMonths: 2, onChangeMonth })
       );
-      expect(container.querySelectorAll('.bu-calendar')).toHaveLength(2);
+      await settle();
+      expect(document.activeElement).toBe(prev());
+    });
+
+    it('moves focus to next when previous is disabled after paging back', async () => {
+      const now = startOfMonth(new Date());
+      respond(now, 4);
+      const view = await mount({
+        currentMonth: addMonths(now, 1),
+        numberOfMonths: 1,
+        onChangeMonth
+      });
+      prev().focus();
+      view.update(
+        props({ currentMonth: now, numberOfMonths: 1, onChangeMonth })
+      );
+      await settle();
+      expect(prev().disabled).toBe(true);
+      expect(document.activeElement).toBe(next());
+    });
+
+    it('leaves focus alone when no paging button had it', async () => {
+      const view = await mount({ currentMonth: future, onChangeMonth });
+      (container.querySelector('[role="button"]') as HTMLElement).focus();
+      view.update(props({ currentMonth: addMonths(future, 1), onChangeMonth }));
+      await settle();
+      expect(document.activeElement).toBe(document.body);
     });
 
     it('rebuilds without refetching when the layout changes', async () => {
