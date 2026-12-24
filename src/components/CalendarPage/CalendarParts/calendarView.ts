@@ -110,6 +110,11 @@ interface DayCell {
   monthStart: Date;
 }
 
+/** Nothing before the current month can be booked, so that is the floor. */
+function atFloor(month: Date): boolean {
+  return !isAfter(startOfMonth(month), startOfMonth(new Date()));
+}
+
 function isPast(day: Date): boolean {
   return isBefore(day, subDays(new Date(), 1));
 }
@@ -351,7 +356,13 @@ export function mountMonths(
       (result) => {
         if (cancelled) return;
         data = result;
-        build();
+        try {
+          build();
+        } catch {
+          // A response the grid cannot be drawn from is an error, not a
+          // spinner (or dimmed grid) that never goes away.
+          showError();
+        }
       },
       () => {
         if (!cancelled) showError();
@@ -391,11 +402,7 @@ export function mountMonths(
     const perRow = props.numberOfMonthsInARow || 2;
     layout = { house, perRow, nav: Boolean(onChangeMonth) };
 
-    // Nothing before the current month can be booked, so that is the floor.
-    const prevDisabled = !isAfter(
-      startOfMonth(currentMonth),
-      startOfMonth(new Date())
-    );
+    const prevDisabled = atFloor(currentMonth);
     const rights: HTMLElement[] = [];
     const months: HTMLElement[] = [];
     for (let i = 0; i < numberOfMonths; i++) {
@@ -405,10 +412,15 @@ export function mountMonths(
           ? navButton(
               t('previous_month'),
               chevronLeftIcon(),
-              () =>
+              () => {
+                // The button stays clickable on the dimmed grid while the
+                // previous page loads, so check the floor for the month
+                // that is now on its way, not the one shown.
+                if (atFloor(props.currentMonth)) return;
                 props.onChangeMonth?.(
                   subMonths(props.currentMonth, props.numberOfMonths)
-                ),
+                );
+              },
               prevDisabled
             )
           : navSpacer();
@@ -449,6 +461,8 @@ export function mountMonths(
     // Next sits on the last month of the first row, so both arrows share the
     // top row; narrow screens wrap, so measure rather than trust the setting.
     stopObserving = observeFirstRow(grid, (length) => {
+      // No months (the portal shows none): there is no header to put it on.
+      if (rights.length === 0) return;
       const index = Math.min(Math.max(length, 1), numberOfMonths) - 1;
       // Take the button out first, so moving it never overwrites a header.
       rights.forEach((current, i) => {

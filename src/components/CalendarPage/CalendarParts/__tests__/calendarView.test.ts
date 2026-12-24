@@ -545,6 +545,44 @@ describe('mountMonths', () => {
       expect(onDayClick).toHaveBeenCalledTimes(1);
     });
 
+    it('does not page back past the current month from the dimmed grid', async () => {
+      const now = startOfMonth(new Date());
+      respond(now, 4);
+      const view = await mount({
+        currentMonth: addMonths(now, 2),
+        numberOfMonths: 2,
+        onChangeMonth
+      });
+      const stalePrev = prev();
+      mockedFetchAvailability.mockReturnValueOnce(new Promise(() => undefined));
+
+      stalePrev.click();
+      expect(onChangeMonth).toHaveBeenCalledWith(now);
+      // The parent pages to the current month; the old grid stays dimmed.
+      view.update(
+        props({ currentMonth: now, numberOfMonths: 2, onChangeMonth })
+      );
+      expect(prev()).toBe(stalePrev);
+      expect(stalePrev.disabled).toBe(false);
+
+      stalePrev.click();
+      expect(onChangeMonth).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the error when the paged months cannot be drawn', async () => {
+      const view = await mount({ currentMonth: future, onChangeMonth });
+      mockedFetchAvailability.mockResolvedValueOnce({
+        name: 'House',
+        last_minute_days: 0,
+        availabilities: null,
+        discounts: []
+      } as never);
+      view.update(props({ currentMonth: addMonths(future, 1), onChangeMonth }));
+      await settle();
+      expect(container.innerHTML).toBe('<div>Error</div>');
+      expect(mockStopObserving).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the error when paging fails', async () => {
       const view = await mount({ currentMonth: future, onChangeMonth });
       mockedFetchAvailability.mockRejectedValueOnce(new Error('down'));
@@ -637,6 +675,24 @@ describe('mountMonths', () => {
       expect(container.querySelector('.bu-months')).not.toBe(perRow3);
       expect(mockedFetchAvailability).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('shows the error when the first response cannot be drawn', async () => {
+    mockedFetchAvailability.mockResolvedValue({
+      name: 'House',
+      last_minute_days: 0,
+      availabilities: availabilityFor(JUNE_2030),
+      discounts: null
+    } as never);
+    await mount();
+    expect(container.innerHTML).toBe('<div>Error</div>');
+  });
+
+  it('draws nothing, without failing, when the portal shows no months', async () => {
+    await mount({ numberOfMonths: 0, onChangeMonth });
+    expect(container.querySelector('.bu-months')?.children).toHaveLength(0);
+    expect(container.querySelector('button')).toBeNull();
+    expect(() => mockRemeasure?.(2)).not.toThrow();
   });
 
   it('ignores updates while loading and drops late responses', async () => {
