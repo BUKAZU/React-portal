@@ -663,6 +663,39 @@ describe('article order view with the same rental in the order', () => {
     expect(times()).toEqual(shown);
   });
 
+  it('says so when an available article has no price', async () => {
+    price.mockResolvedValue(quote({ priced: false, sub_total: null }));
+    const { view, submit } = await open({}, []);
+    expect(submit().disabled).toBe(true);
+    expect(view.querySelector('.bu-article-message')!.textContent).toContain(
+      'Not available'
+    );
+  });
+
+  it('drops the error of an order once a line is removed from it', async () => {
+    create_.mockRejectedValue(new ArticleApiError(422, 'The boat is full'));
+    const cart = [
+      inOrder('10:00', '12:00'),
+      { ...inOrder('12:00', '14:00'), id: 'wood', code: 'wood' }
+    ];
+    const view = createOrderView({
+      config,
+      isActive: () => true,
+      choice: { date: tomorrow, time: null, minutes: 0, quantity: 1 },
+      cart,
+      onAdd: jest.fn(),
+      onRemove: () => void cart.shift(),
+      onBack: jest.fn(),
+      onPlaced: jest.fn()
+    });
+    view.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await flush();
+    const message = view.querySelector('.bu-article-message')!;
+    expect(message.textContent).not.toBe('');
+    view.querySelector<HTMLButtonElement>('.bu-article-lines button')!.click();
+    expect(message.textContent).toBe('');
+  });
+
   it('does not let the quantity pass what is left', async () => {
     free.mockResolvedValue([{ starts_at: at('09:00'), ends_at: at('14:00') }]);
     const { view, press } = await open({ max_quantity_per_order: 4 });

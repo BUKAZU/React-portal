@@ -844,6 +844,202 @@ describe('extras section of the booking form', () => {
       expect(noticeOf(view).textContent).toContain('Firewood is not available');
     });
 
+    /** One boat: with a line at 09:00 only 11:00 is left. */
+    const oneBoat = () =>
+      free.mockImplementation((_c, _code, date: string, quantity: number) =>
+        Promise.resolve([
+          {
+            starts_at: `${date}T${quantity > 1 ? '11' : '09'}:00:00Z`,
+            ends_at: `${date}T13:00:00Z`
+          }
+        ])
+      );
+
+    it('finds the refused one of two equal lines', async () => {
+      const section = await twice();
+      const { view, lines, item } = section;
+      await press(section, '.bu-extra-day button', 'Fri 10 Jul');
+      const [first, second] = lines();
+      expect(second).toEqual(first);
+
+      view.refusePrice([{ code: 'boat', line: first }]);
+      await flush();
+      expect(lines()).toEqual([second]);
+      expect(lines()[0]).toBe(second);
+      expect(rows(item('boat'))[0].textContent).toContain('Not available');
+
+      view.refusePrice([{ code: 'boat', line: second }]);
+      await flush();
+      expect(lines()).toEqual([]);
+    });
+
+    it('lets a line that is looking for a time start over', async () => {
+      const section = create([
+        article({ time_zone: 'UTC', min_duration_minutes: 120 }),
+        wood
+      ]);
+      const { view, item, click, lines } = section;
+      oneBoat();
+      price.mockResolvedValue(quote({ remaining: 1 }));
+      click(item('wood'), 'Add');
+      click(item('boat'), 'Add');
+      await flush();
+      click(item('boat'), ANOTHER);
+      await flush();
+      const shared = deferred<unknown>();
+      free.mockImplementationOnce((_c, _code, date: string) =>
+        Promise.resolve(windowsFor(date))
+      );
+      free.mockReturnValueOnce(shared.promise);
+      await press(section, '.bu-extra-day button', 'Fri 10 Jul');
+
+      // Asked again after the refusal, which takes a while as well.
+      const again = deferred<unknown>();
+      free.mockImplementation((_c, _code, date: string, quantity: number) =>
+        quantity > 1 ? again.promise : Promise.resolve(windowsFor(date))
+      );
+      view.refusePrice([
+        {
+          code: 'wood',
+          line: lines().find((line: { code: string }) => line.code === 'wood')
+        }
+      ]);
+      shared.resolve([]);
+      await flush();
+      again.resolve([
+        { starts_at: '2026-07-10T11:00:00Z', ends_at: '2026-07-10T13:00:00Z' }
+      ]);
+      await flush();
+      expect(
+        lines().map((line: { starts_at: string }) => line.starts_at)
+      ).toEqual(['2026-07-10T09:00:00.000Z', '2026-07-10T11:00:00.000Z']);
+    });
+
+    it('keeps naming what is in the way of the booking', async () => {
+      const { view, item, click, lines } = create();
+      click(item('boat'), 'Add');
+      click(item('wood'), 'Add');
+      await flush();
+      const [boatLine, woodLine] = lines();
+      view.refuse([{ code: 'boat', line: boatLine }]);
+      view.refusePrice([{ code: 'wood', line: woodLine }]);
+      await flush();
+      expect(noticeOf(view).textContent).toContain('has not been made');
+      expect(noticeOf(view).textContent).toContain('Boat (Fri 10 Jul');
+      expect(noticeOf(view).textContent).toContain('Firewood');
+
+      // Solving one leaves the other.
+      click(item('boat'), 'Remove');
+      expect(noticeOf(view).textContent).toContain('has not been made');
+      expect(noticeOf(view).textContent).not.toContain('Boat');
+      expect(noticeOf(view).textContent).toContain('Firewood');
+      click(item('wood'), 'Remove');
+      expect(noticeOf(view).textContent).toBe('');
+    });
+
+    it('keeps the time of a line whose request failed', async () => {
+      const section = await twice();
+      const { view, lines } = section;
+      oneBoat();
+      price.mockRejectedValue(new Error('offline'));
+      view.recheck();
+      await flush();
+      expect(lines()).toEqual([]);
+
+      price.mockResolvedValue(quote({ remaining: 1 }));
+      await press(section, '.bu-extra-day button', 'Fri 10 Jul');
+      expect(lines()[0].starts_at).toBe('2026-07-10T11:00:00.000Z');
+      view.showIncomplete();
+      await flush();
+      expect(lines()).toHaveLength(2);
+    });
+
+    it('gives a waiting line the time of one that found none', async () => {
+      const section = await waiting();
+      const { item, lines, click } = section;
+      const onFull = free.getMockImplementation()!;
+      free.mockImplementation((_c, code, date: string, quantity: number) =>
+        date === '2026-07-12'
+          ? Promise.resolve([])
+          : onFull(_c, code, date, quantity)
+      );
+      click(rows(item('boat'))[0], 'Change');
+      await press(section, '.bu-extra-day button', 'Sun 12 Jul');
+
+      expect(lines()).toHaveLength(1);
+      expect(lines()[0].starts_at).toBe('2026-07-10T09:00:00.000Z');
+    });
+
+    it('does not call a line unavailable while it is loading', async () => {
+      const { view, item, click, lines } = create();
+      click(item('boat'), 'Add');
+      view.showIncomplete();
+      expect(noticeOf(view).textContent).toContain('has not been made');
+      expect(noticeOf(view).textContent).toContain('Loading');
+      expect(noticeOf(view).textContent).not.toContain('not available');
+
+      await flush();
+      expect(lines()).toHaveLength(1);
+      expect(noticeOf(view).textContent).toBe('');
+    });
+
+    it.each(['refusal', 'recheck'])(
+      'shows what is free on the filtered day after a %s',
+      async (reason) => {
+        const { view, item, click, selects, lines } = create();
+        click(item('wood'), 'Add');
+        change(selects()[0], '2026-07-11');
+        await flush();
+        if (reason === 'refusal') {
+          view.refusePrice([{ code: 'wood', line: lines()[0] }]);
+        } else view.recheck();
+        await flush();
+        expect(item('boat').querySelector('.bu-extra-free')).not.toBeNull();
+      }
+    );
+
+    it('does not name a refused line that was changed and then removed', async () => {
+      const { view, item, click, lines } = create();
+      click(item('wood'), 'Add');
+      await flush();
+      const [line] = lines();
+      click(item('wood'), 'One more');
+      click(item('wood'), 'Remove');
+      view.refuse([{ code: 'wood', line }]);
+
+      expect(noticeOf(view).textContent).toBe(
+        'Your booking has not been made yet'
+      );
+    });
+
+    it('names a refused line that was changed in the meantime', async () => {
+      const { view, item, click, lines } = create();
+      click(item('boat'), 'Add');
+      click(item('wood'), 'Add');
+      await flush();
+      const [boatLine, woodLine] = lines();
+      click(item('boat'), 'One more');
+      click(item('wood'), 'One more');
+      await flush();
+      view.refuse([
+        { code: 'boat', line: boatLine },
+        { code: 'wood', line: woodLine }
+      ]);
+      await flush();
+
+      expect(lines()).toHaveLength(2);
+      expect(noticeOf(view).textContent).toContain('Boat (Fri 10 Jul, 09:00');
+      expect(noticeOf(view).textContent).toContain('Firewood is not available');
+      expect(noticeOf(view).querySelector('button')).toBeNull();
+      // The price does not bring it up again.
+      view.refusePrice([{ code: 'boat', line: boatLine }]);
+      expect(lines()).toHaveLength(2);
+
+      click(item('boat'), 'One fewer');
+      expect(noticeOf(view).textContent).not.toContain('Boat');
+      expect(noticeOf(view).textContent).toContain('Firewood');
+    });
+
     it.each(['resolves', 'fails'])(
       'ignores older availability that %s after it was forgotten',
       async (outcome) => {

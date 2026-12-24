@@ -178,8 +178,12 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       incompleteArticles.current = incomplete;
       if (lines.length + incomplete.length > 0) edited.current = true;
       // Keep the identity when nothing changed, so the price is not refetched.
+      // An equal line that is another object is another line of the guest.
       setArticleLines((current) =>
-        JSON.stringify(current) === JSON.stringify(lines) ? current : lines
+        current.length === lines.length &&
+        current.every((line, index) => line === lines[index])
+          ? current
+          : lines
       );
     },
     []

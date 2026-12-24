@@ -175,11 +175,14 @@ export function createOrderView({
   }
 
   /** Says why the chosen article cannot be ordered, or nothing if it can. */
-  function showProblem({ available }: ArticleQuote): void {
+  function showProblem({ available, priced, sub_total }: ArticleQuote): void {
     const own = clash();
     let problem = '';
-    if (!available) problem = t('article_unavailable');
-    else if (own) problem = t('extra_already_booked', { count: own });
+    if (!available || !priced || sub_total === null) {
+      problem = t('article_unavailable');
+    } else if (own) {
+      problem = t('extra_already_booked', { count: own });
+    }
     message.textContent = problem;
   }
 
@@ -286,7 +289,9 @@ export function createOrderView({
             void reload();
             return;
           }
-          if (quote?.available) showProblem(quote);
+          if (quote) showProblem(quote);
+          // At the checkout it can only be about the order as it was.
+          else if (!article) message.textContent = '';
           render();
         });
         return el(
