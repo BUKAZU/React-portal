@@ -10,8 +10,10 @@
  * Attribute API (set on the host element):
  *   portal-code  – required  – portal identifier (empty string shows an error state)
  *   object-code  – optional  – object/property identifier (omit for search)
- *   page         – optional  – page type override: `reviews` (with `object-code`)
- *                              or `articles` (search and order extras)
+ *   page         – optional  – page type override: `reviews` (with `object-code`),
+ *                              `map` (pick a pitch on the campground map, with
+ *                              the `object-code` of any pitch there) or
+ *                              `articles` (search and order extras)
  *   language     – optional  – locale, either a bare code (`nl`) or a full BCP-47
  *                              tag (`nl-NL`); unsupported languages fall back to
  *                              English

@@ -1,21 +1,20 @@
-.bukazu-result {
+/* :where() keeps these at class specificity, so a site's own CSS for the
+   result cards still overrides them. */
+:where(#bukazu-app, .bu-portal) .bukazu-result {
   width: 300px;
   margin: 8px;
   overflow: hidden;
   appearance: none;
   text-decoration: none;
   display: block;
-  /* box-shadow: 0px 0px 0px rgba(0, 0, 0, 0.25); */
-  /* border-radius: 16px; */
   transition: all 0.5s ease;
   &:hover {
-    /* box-shadow: 2px 2px 16px rgba(0, 0, 0, 0.25); */
     text-decoration: none;
   }
   &-inner {
     overflow: hidden;
-    color: rgba(26, 25, 25, 1);
-    border: 1px solid rgba(69, 74, 83, 0.2);
+    color: var(--bu-text);
+    border: 1px solid var(--bu-line);
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -30,8 +29,9 @@
         left: 0;
         bottom: 0;
         right: 0;
+        width: 100%;
         height: 100%;
-        min-height: 100%;
+        object-fit: cover;
       }
     }
 
@@ -58,7 +58,7 @@
         padding: 8px;
         display: flex;
         justify-content: space-evenly;
-        border-bottom: 1px solid rgba(69, 74, 83, 0.2);
+        border-bottom: 1px solid var(--bu-line);
       }
       &-rating {
         position: absolute;
@@ -67,7 +67,7 @@
         &-inner {
           background: #fff;
           position: relative;
-          color: rgba(26, 25, 25, 1);
+          color: var(--bu-text);
           font-weight: bold;
           padding: 6px 10px;
           font-size: 13px;
@@ -84,29 +84,29 @@
         padding: 12px 8px;
 
         span.price {
-            padding: 8px 0 0;
+          padding: 8px 0 0;
           font-size: 18px;
           font-weight: bold;
         }
       }
       &-button {
-        background: var(--bukazu-button_cta);
+        background: var(--bu-cta);
         color: #fff;
         text-align: center;
         padding: 10px 8px;
         margin: 0 8px 8px;
-        border-radius: 8px;
+        border-radius: var(--bu-radius);
         overflow: hidden;
         position: relative;
-        display:flex;
+        display: flex;
         align-items: center;
         justify-content: center;
         font-weight: bold;
         &:before {
           position: absolute;
           height: 100%;
-          content: "";
-          background-color: var(--bukazu-button_cta);
+          content: '';
+          background-color: var(--bu-cta);
           mix-blend-mode: multiply;
           width: 0px;
           left: 0;
@@ -115,7 +115,6 @@
           transition: all 0.8s ease;
         }
         &:hover {
-          mix-blend-mode: multiply;
           &:before {
             width: 100%;
           }
@@ -124,7 +123,7 @@
     }
   }
 }
-.list .bukazu-result {
+:where(#bukazu-app, .bu-portal) .list .bukazu-result {
   @container (min-width: 992px) {
     width: 100%;
     .bukazu-result-inner {
@@ -135,7 +134,7 @@
         padding: 0;
         img {
           width: 100%;
-          height: auto;
+          height: 100%;
         }
       }
       .result {

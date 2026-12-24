@@ -1,0 +1,93 @@
+/* Campground map: dates, pitches on the image and the picked pitch. */
+:is(#bukazu-app, .bu-portal) .bu-map {
+  color: var(--bu-text);
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  .bu-map-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .bu-map-field {
+    display: flex;
+    flex: 1 1 160px;
+    flex-direction: column;
+    gap: 4px;
+    input,
+    select {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--bu-line);
+      border-radius: var(--bu-radius);
+      background-color: #fff;
+    }
+    select {
+      padding-right: 40px;
+    }
+  }
+  /* Small screens pan the map instead of piling the markers on each other. */
+  .bu-map-scroll {
+    overflow: auto;
+  }
+  .bu-map-canvas {
+    position: relative;
+    min-width: 640px;
+    img {
+      display: block;
+      width: 100%;
+    }
+  }
+  .bu-map-spot {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--bu-primary);
+    color: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+    &[data-state='free'] {
+      background: #1d7a3a;
+      &::after {
+        content: '✓';
+      }
+    }
+    &[data-state='booked'] {
+      border-radius: 6px;
+      background: #6b7079;
+      &::after {
+        content: '×';
+      }
+    }
+    &[aria-pressed='true'] {
+      outline: 3px solid var(--bu-cta);
+      outline-offset: 2px;
+    }
+  }
+  .bu-map-detail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-top: 12px;
+    &:empty {
+      display: none;
+    }
+  }
+  .bu-map-price {
+    font-size: 18px;
+    font-weight: bold;
+  }
+}

@@ -6,6 +6,7 @@ import CalendarPage from './CalendarPage/CalendarPage';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
 import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
+import MapPage from './MapPage/MapPage';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
 import { AppContext } from './AppContext';
@@ -110,6 +111,13 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
           locale={contextLocale}
           currencies={portalSite.currencies}
         />
+      </ErrorBoundary>
+    );
+  } else if (pageType === 'map') {
+    page = (
+      <ErrorBoundary>
+        <MapPage portalSite={portalSite} />
+        <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
       </ErrorBoundary>
     );
   } else if (objectCode && objectCode !== null && pageType !== 'reviews') {

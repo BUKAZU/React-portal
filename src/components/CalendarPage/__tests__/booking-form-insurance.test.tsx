@@ -356,15 +356,17 @@ describe('Booking form – cancel_insurance enabled on house', () => {
     expect(heading?.textContent).toBe('Insurances');
   });
 
-  it('renders None and Standard as chips, None pressed', async () => {
+  it('renders None, Standard and Group as chips, None pressed', async () => {
     setupHouse(makeHouseWithInsurance(true));
     renderApp();
     await navigateToBookingForm();
 
     const chips = container.querySelectorAll('#insurances .bu-chip');
-    expect(chips).toHaveLength(2);
+    expect(chips).toHaveLength(3);
     expect(chips[0].getAttribute('aria-pressed')).toBe('true');
     expect(chips[1].getAttribute('aria-pressed')).toBe('false');
+    expect(chips[2].textContent).toBe('Group');
+    expect(chips[2].getAttribute('aria-pressed')).toBe('false');
   });
 
   it('does NOT show the date-of-birth field before insurance is chosen', async () => {

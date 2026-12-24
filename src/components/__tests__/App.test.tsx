@@ -25,6 +25,7 @@ jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
 jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
+jest.mock('../MapPage/MapPage', () => () => <div data-testid="map-page" />);
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../Error', () => ({
   ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
@@ -315,6 +316,16 @@ describe('App page routing', () => {
     ).not.toBeNull();
     expect(mockedLoadPortalSite).toHaveBeenCalledWith(
       expect.objectContaining({ isSearchPage: false, isBookingPage: false })
+    );
+  });
+
+  it('renders the campground map with the booking form settings', async () => {
+    mockedLoadPortalSite.mockResolvedValue(makePortalSite());
+    await renderApp('OBJ1', 'map');
+
+    expect(container.querySelector('[data-testid="map-page"]')).not.toBeNull();
+    expect(mockedLoadPortalSite).toHaveBeenCalledWith(
+      expect.objectContaining({ isBookingPage: true, isSearchPage: false })
     );
   });
 

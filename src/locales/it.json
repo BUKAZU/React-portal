@@ -59,6 +59,8 @@
   "required": "Questo campo è obbligatorio.",
   "cancel_insurance_all_risk": "All Risk",
   "cancel_insurance_normal": "Standard",
+  "cancel_insurance_group": "Gruppo",
+  "cancel_insurance_group_hint": "L'assicurazione di gruppo è per più di 4 famiglie o più di 9 compagni di viaggio.",
   "none": "None",
   "cancel_insurance": "Cancellation insurance",
   "insurance_costs": "Insurance Costs",
@@ -280,5 +282,16 @@
   "add_and_choose_more": "Aggiungi e scegli altro",
   "checkout": "Vai al pagamento",
   "in_your_order": "{count} nel tuo ordine",
-  "time_taken": "Quell’orario non è più disponibile. Scegline un altro."
+  "time_taken": "Quell’orario non è più disponibile. Scegline un altro.",
+  "map_choose_dates": "Scegli la data di arrivo e di partenza.",
+  "map_free": "libera",
+  "map_booked": "non disponibile",
+  "map_free_count": "Piazzole libere: {count}",
+  "map_none_free": "Nessuna piazzola è libera in queste date. Prova altre date: possono esserci giorni di arrivo fissi o un soggiorno minimo.",
+  "map_not_available_for_dates": "Non disponibile in queste date.",
+  "map_not_found": "Non c’è una mappa per questa struttura.",
+  "return_to_map": "Torna alla mappa",
+  "returning_to_map": "Tornerai alla mappa tra un momento.",
+  "change_dates_loses_details": "Le altre date si scelgono sulla mappa. I dati inseriti qui andranno persi. Continuare?",
+  "persons_reduced_to_max": "Questo alloggio ospita al massimo {count} persone, quindi abbiamo ridotto il numero di ospiti. Controlla gli ospiti qui sotto."
 }

@@ -59,6 +59,8 @@
   "required": "Dit veld is verplicht.",
   "cancel_insurance_all_risk": "All Risk",
   "cancel_insurance_normal": "Normaal",
+  "cancel_insurance_group": "Groep",
+  "cancel_insurance_group_hint": "Een groepsverzekering is voor meer dan 4 gezinnen of meer dan 9 reisgenoten.",
   "none": "Geen",
   "cancel_insurance": "Annuleringsverzekering",
   "insurance_costs": "Poliskosten",
@@ -290,5 +292,16 @@
   "add_and_choose_more": "Toevoegen en verder kiezen",
   "checkout": "Afrekenen",
   "in_your_order": "{count} in je bestelling",
-  "time_taken": "Die tijd is niet meer beschikbaar. Kies een andere."
+  "time_taken": "Die tijd is niet meer beschikbaar. Kies een andere.",
+  "map_choose_dates": "Kies je aankomst- en vertrekdatum.",
+  "map_free": "vrij",
+  "map_booked": "niet beschikbaar",
+  "map_free_count": "Vrije plekken: {count}",
+  "map_none_free": "Voor deze data is geen plek vrij. Probeer andere data: er kunnen vaste aankomstdagen of een minimumverblijf gelden.",
+  "map_not_available_for_dates": "Niet beschikbaar voor deze data.",
+  "map_not_found": "Voor dit terrein is er geen plattegrond.",
+  "return_to_map": "Terug naar de plattegrond",
+  "returning_to_map": "Je gaat zo terug naar de plattegrond.",
+  "change_dates_loses_details": "Andere data kies je op de plattegrond. De gegevens die je hier hebt ingevuld, gaan dan verloren. Doorgaan?",
+  "persons_reduced_to_max": "Deze accommodatie is voor maximaal {count} personen, daarom hebben we het aantal gasten verlaagd. Controleer de gasten hieronder."
 }

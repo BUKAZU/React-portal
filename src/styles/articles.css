@@ -1,7 +1,6 @@
 /* Articles: search, order and order status. */
 :is(#bukazu-app, .bu-portal) .bu-articles {
-  --bu-line: rgba(69, 74, 83, 0.2);
-  color: rgba(26, 25, 25, 1);
+  color: var(--bu-text);
 
   button,
   input,
@@ -9,7 +8,7 @@
   textarea {
     font: inherit;
   }
-  input:not([type='checkbox']),
+  input:not([type='checkbox'], [type='radio']),
   select,
   textarea {
     box-sizing: border-box;
@@ -17,12 +16,15 @@
     min-height: 44px;
     padding: 8px 12px;
     border: 1px solid var(--bu-line);
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
     background-color: #fff;
+  }
+  select {
+    padding-right: 40px;
   }
   .bu-article-muted {
     font-size: 13px;
-    color: #5c6068;
+    color: var(--bu-text-muted);
   }
   .bu-article-text {
     white-space: pre-line;
@@ -33,19 +35,16 @@
     gap: 10px;
     min-height: 44px;
   }
+  /* The shared call to action (components.css), but its label can be a whole
+     sentence: let it wrap, and keep it readable when disabled, because then it
+     says why the article cannot be ordered. */
   .bu-article-order {
-    min-height: 44px;
-    padding: 8px 16px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--bukazu-button_cta, #e94e1b);
-    color: #fff;
-    font-weight: bold;
-    cursor: pointer;
+    height: auto;
+    min-height: 48px;
+    padding: 8px 24px;
     &:disabled {
       background: #f2f3f5;
       color: #5c6068;
-      cursor: default;
     }
   }
 
@@ -161,7 +160,7 @@
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
   }
   .bu-article-thumbnails {
     display: flex;
@@ -177,7 +176,7 @@
     background: none;
     cursor: pointer;
     &[aria-pressed='true'] {
-      border-color: var(--bukazu-button, #0055a5);
+      border-color: var(--bu-primary);
     }
     img {
       width: 100%;
@@ -205,7 +204,7 @@
     gap: 14px;
     padding: 20px;
     border: 1px solid var(--bu-line);
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
     h3 {
       margin: 0;
     }
@@ -234,12 +233,12 @@
     min-height: 44px;
     padding: 0 16px;
     border: 1px solid var(--bu-line);
-    border-radius: 999px;
+    border-radius: var(--bu-radius-pill);
     background: #fff;
     cursor: pointer;
     &[aria-pressed='true'] {
-      border-color: var(--bukazu-button, #0055a5);
-      background: var(--bukazu-button, #0055a5);
+      border-color: var(--bu-primary);
+      background: var(--bu-primary);
       color: #fff;
     }
   }
@@ -258,42 +257,30 @@
       position: fixed;
       left: 50%;
       bottom: 24px;
-      z-index: 9996;
+      z-index: calc(var(--bu-z-backdrop) - 1);
       transform: translateX(-50%);
       min-height: 48px;
       padding: 0 24px;
       border: 0;
-      border-radius: 999px;
-      background: var(--bukazu-button, #0055a5);
+      border-radius: var(--bu-radius-pill);
+      background: var(--bu-primary);
       color: #fff;
       font-weight: bold;
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
     }
     .bu-article-backdrop:not([hidden]) {
       display: block;
-      position: fixed;
-      inset: 0;
-      z-index: 9997;
-      background: rgba(0, 0, 0, 0.35);
     }
     .bu-article-filters {
       display: none;
       box-sizing: border-box;
+      /* sheet chrome and grab handle come from components.css */
       &.bu-open {
         display: flex;
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 9998;
         width: auto;
-        max-height: 90%;
-        overflow-y: auto;
-        padding: 16px;
+        padding: 10px 16px 16px;
         border: 0;
-        border-radius: 20px 20px 0 0;
         background: #fff;
-        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.2);
       }
     }
     .bu-article-apply {
@@ -303,8 +290,8 @@
       flex-shrink: 0;
       min-height: 48px;
       border: 0;
-      border-radius: 999px;
-      background: var(--bukazu-button, #0055a5);
+      border-radius: var(--bu-radius-pill);
+      background: var(--bu-primary);
       color: #fff;
       font-weight: bold;
     }
@@ -359,7 +346,7 @@
   .bu-extras-notice:not(:empty) {
     padding: 12px;
     border: 1px solid #f1b8b2;
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
     background: #fdecea;
     color: #8a1c12;
   }
@@ -369,9 +356,9 @@
     gap: 12px;
     padding: 12px;
     border: 1px solid var(--bu-line);
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
     &.bu-added {
-      border-color: var(--bukazu-button, #0055a5);
+      border-color: var(--bu-primary);
     }
   }
   .bu-extra-head {
@@ -382,7 +369,7 @@
     img {
       width: 72px;
       height: 72px;
-      border-radius: 8px;
+      border-radius: var(--bu-radius);
       object-fit: cover;
     }
     > div {
@@ -404,10 +391,10 @@
   .bu-extra-secondary {
     min-height: 44px;
     padding: 0 18px;
-    border: 1px solid var(--bukazu-button, #0055a5);
-    border-radius: 8px;
+    border: 1px solid var(--bu-primary);
+    border-radius: var(--bu-radius);
     background: #fff;
-    color: var(--bukazu-button, #0055a5);
+    color: var(--bu-primary);
     font-weight: bold;
     cursor: pointer;
   }
@@ -434,7 +421,7 @@
       &.bu-open {
         position: fixed;
         inset: 0;
-        z-index: 9998;
+        z-index: var(--bu-z-sheet);
         box-sizing: border-box;
         margin: 0;
         padding: 16px;
@@ -462,8 +449,8 @@
     gap: 12px;
     margin-bottom: 16px;
     padding: 12px;
-    border: 1px solid var(--bukazu-button, #0055a5);
-    border-radius: 8px;
+    border: 1px solid var(--bu-primary);
+    border-radius: var(--bu-radius);
   }
   .bu-article-lines {
     display: flex;
@@ -476,10 +463,10 @@
   }
   .bu-article-summary > .bu-extra-secondary {
     min-height: 44px;
-    border: 1px solid var(--bukazu-button, #0055a5);
-    border-radius: 8px;
+    border: 1px solid var(--bu-primary);
+    border-radius: var(--bu-radius);
     background: #fff;
-    color: var(--bukazu-button, #0055a5);
+    color: var(--bu-primary);
     font-weight: bold;
     cursor: pointer;
   }
@@ -487,5 +474,5 @@
 
 :is(#bukazu-app, .bu-portal) .bu-cost-period {
   display: block;
-  color: #5f6368;
+  color: var(--bu-text-muted);
 }

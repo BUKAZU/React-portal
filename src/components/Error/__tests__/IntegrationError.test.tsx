@@ -121,3 +121,20 @@ describe('IntegrationError', () => {
     );
   });
 });
+
+describe('IntegrationError map page', () => {
+  it('needs an object code', () => {
+    renderError({ portalCode: 'VALID', locale: 'en', pageType: 'map' });
+    expect(container.textContent).toContain(
+      'The map page needs an object code'
+    );
+
+    renderError({
+      portalCode: 'VALID',
+      locale: 'en',
+      pageType: 'map',
+      objectCode: 'A'
+    });
+    expect(container.innerHTML).toBe('');
+  });
+});

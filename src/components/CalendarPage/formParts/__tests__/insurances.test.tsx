@@ -58,15 +58,28 @@ afterEach(() => {
 });
 
 /** Holds the form values so the chips can change cancel_insurance for real. */
-function Harness({ house, initial }: { house: HouseType; initial: string }) {
+function Harness({
+  house,
+  initial,
+  adults,
+  errors
+}: {
+  house: HouseType;
+  initial: string;
+  adults: number;
+  errors: Record<string, string>;
+}) {
   const [values, setValues] = useState<Record<string, unknown>>({
-    cancel_insurance: initial
+    cancel_insurance: initial,
+    adults,
+    children: 0,
+    babies: 0
   });
   return (
     <BookingFormContext.Provider
       value={{
         values: values as any,
-        errors: {},
+        errors,
         touched: {},
         isSubmitting: false,
         setFieldValue: (name, value) => {
@@ -82,13 +95,17 @@ function Harness({ house, initial }: { house: HouseType; initial: string }) {
 
 function renderInsurances(
   housePatch: Partial<HouseType> = {},
-  cancelInsuranceValue = '0'
+  cancelInsuranceValue = '0',
+  adults = 10,
+  errors: Record<string, string> = {}
 ) {
   act(() => {
     root.render(
       <Harness
         house={{ ...baseHouse, ...housePatch }}
         initial={cancelInsuranceValue}
+        adults={adults}
+        errors={errors}
       />
     );
   });
@@ -123,11 +140,12 @@ describe('Insurances – house.cancel_insurance is true', () => {
     ).toBe('Cancellation insurance');
   });
 
-  it('offers None and Standard as chips, with None pressed by default', () => {
+  it('offers None, Standard and Group as chips, with None pressed by default', () => {
     renderInsurances();
     expect(chips().map((chip) => chip.textContent)).toEqual([
       'None',
-      'Standard'
+      'Standard',
+      'Group'
     ]);
     expect(pressed()).toEqual(['None']);
     expect(hidden().value).toBe('0');
@@ -136,7 +154,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
     ).toBe('cancel_insurance_label');
   });
 
-  it('leaves both chips unpressed while nothing is chosen', () => {
+  it('leaves every chip unpressed while nothing is chosen', () => {
     renderInsurances({}, '');
     expect(pressed()).toEqual([]);
     expect(hidden().value).toBe('');
@@ -179,7 +197,38 @@ describe('Insurances – house.cancel_insurance is true', () => {
     expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
   });
 
-  it('shows the date of birth for the second insurance option as well', () => {
+  it('explains when the group insurance applies', () => {
+    renderInsurances();
+    expect(container.querySelector('.bu-input-description')?.textContent).toBe(
+      'Group insurance is for more than 4 families or more than 9 travel companions.'
+    );
+  });
+
+  it('sends 2 and asks for the date of birth once Group is pressed', () => {
+    renderInsurances();
+    act(() => {
+      chips()[2].click();
+    });
+    expect(pressed()).toEqual(['Group']);
+    expect(hidden().value).toBe('2');
+    expect(
+      container.querySelector('[data-testid="date-field"]')
+    ).not.toBeNull();
+  });
+
+  it('disables Group for a party that is too small for it', () => {
+    renderInsurances({}, '0', 4);
+    expect(chips().map((chip) => chip.disabled)).toEqual([false, false, true]);
+  });
+
+  it('shows the group rule as an error when the party became too small', () => {
+    renderInsurances({}, '2', 4, { cancel_insurance: 'too small' });
+    expect(container.querySelector('.bu-error-message')?.textContent).toBe(
+      'Group insurance is for more than 4 families or more than 9 travel companions.'
+    );
+  });
+
+  it('shows the date of birth for the group insurance option as well', () => {
     renderInsurances({}, '2');
     expect(
       container.querySelector('[data-testid="date-field"]')

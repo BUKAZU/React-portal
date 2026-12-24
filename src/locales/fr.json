@@ -63,6 +63,8 @@
   "required": "Ce champ est requis.",
   "cancel_insurance_all_risk": "All Risk",
   "cancel_insurance_normal": "Standard",
+  "cancel_insurance_group": "Groupe",
+  "cancel_insurance_group_hint": "L'assurance de groupe concerne plus de 4 familles ou plus de 9 accompagnants.",
   "none": "None",
   "cancel_insurance": "Cancellation insurance",
   "insurance_costs": "Insurance Costs",
@@ -284,5 +286,16 @@
   "add_and_choose_more": "Ajouter et continuer",
   "checkout": "Payer la commande",
   "in_your_order": "{count} dans votre commande",
-  "time_taken": "Cet horaire n'est plus disponible. Choisissez-en un autre."
+  "time_taken": "Cet horaire n'est plus disponible. Choisissez-en un autre.",
+  "map_choose_dates": "Choisissez votre date d'arrivée et de départ.",
+  "map_free": "libre",
+  "map_booked": "non disponible",
+  "map_free_count": "Emplacements libres : {count}",
+  "map_none_free": "Aucun emplacement n'est libre à ces dates. Essayez d'autres dates : il peut y avoir des jours d'arrivée fixes ou un séjour minimum.",
+  "map_not_available_for_dates": "Non disponible à ces dates.",
+  "map_not_found": "Il n'y a pas de plan pour ce terrain.",
+  "return_to_map": "Retour au plan",
+  "returning_to_map": "Vous allez revenir au plan dans un instant.",
+  "change_dates_loses_details": "Vous choisissez d'autres dates sur le plan. Les informations saisies ici seront perdues. Continuer ?",
+  "persons_reduced_to_max": "Cet hébergement accueille au maximum {count} personnes, nous avons donc réduit le nombre de voyageurs. Veuillez vérifier les voyageurs ci-dessous."
 }

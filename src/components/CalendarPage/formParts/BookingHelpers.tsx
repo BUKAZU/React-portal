@@ -97,6 +97,19 @@ export function calculatePersons(
   return Number(values.children) + Number(values.adults) + babies;
 }
 
+/**
+ * The group insurance is for more than 4 families or more than 9 travel
+ * companions, so a party of fewer than 5 people can never qualify. Whether a
+ * larger party does depends on its families, which the form does not know.
+ */
+export function canTakeGroupInsurance(
+  values: Pick<PossibleValues, 'adults' | 'children' | 'babies'>
+): boolean {
+  return (
+    Number(values.adults) + Number(values.children) + Number(values.babies) > 4
+  );
+}
+
 export function translatedOption(id: string, value: string): JSX.Element {
   return <option value={value}>{t(id)}</option>;
 }

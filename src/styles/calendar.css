@@ -3,7 +3,17 @@
  * -departure, -discount) show as soft tints with a 3px bar; the chosen stay
  * paints over them in the primary colour: solid ends, 8% band between.
  */
-#bukazu-app {
+:is(#bukazu-app, .bu-portal) {
+  /* availability colours: the bar under the number and the soft cell tint */
+  --bu-bar-arrival: var(--bukazu-arrival, #2fb35a);
+  --bu-bar-booked: var(--bukazu-booked, #d9342b);
+  --bu-bar-departure: var(--bukazu-departure, #e3b800);
+  --bu-bar-discount: var(--bukazu-discount, #e08a00);
+  --bu-tint-arrival: color-mix(in srgb, var(--bu-bar-arrival) 18%, #fff);
+  --bu-tint-booked: color-mix(in srgb, var(--bu-bar-booked) 16%, #fff);
+  --bu-tint-departure: color-mix(in srgb, var(--bu-bar-departure) 22%, #fff);
+  --bu-tint-discount: color-mix(in srgb, var(--bu-bar-discount) 18%, #fff);
+
   .bu-calendar-page {
     position: relative;
     display: flex;
@@ -27,11 +37,11 @@
     &-title {
       font-size: 15px;
       font-weight: 600;
-      color: rgba(26, 25, 25, 1);
+      color: var(--bu-text);
     }
     &-hint {
       font-size: 13px;
-      color: rgba(26, 25, 25, 0.62);
+      color: var(--bu-text-muted);
     }
   }
 
@@ -65,7 +75,7 @@
     font-size: 15px;
     font-weight: 600;
     text-transform: capitalize;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
   .bu-month-nav {
     display: inline-flex;
@@ -75,9 +85,9 @@
     height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
     background: transparent;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     cursor: pointer;
     transition: background-color 0.15s ease;
     &:hover {
@@ -85,11 +95,10 @@
     }
     &:focus-visible {
       outline: none;
-      box-shadow: 0 0 0 3px
-        color-mix(in srgb, var(--bukazu-button, #0055a5) 25%, transparent);
+      box-shadow: var(--bu-focus-ring);
     }
     &:disabled {
-      color: rgba(26, 25, 25, 0.3);
+      color: var(--bu-text-disabled);
       cursor: default;
       background: transparent;
     }
@@ -105,7 +114,7 @@
     height: 24px;
     font-size: 12px;
     font-weight: 500;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.02em;
   }
@@ -124,7 +133,7 @@
     height: 40px;
     font-size: 14px;
     font-weight: 400;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
     user-select: none;
     & > span {
       position: relative;
@@ -133,7 +142,7 @@
       justify-content: center;
       width: 40px;
       height: 40px;
-      border-radius: 8px;
+      border-radius: var(--bu-radius);
       transition:
         background-color 0.15s ease,
         color 0.15s ease;
@@ -146,7 +155,7 @@
       right: 6px;
       bottom: 3px;
       height: 3px;
-      border-radius: 999px;
+      border-radius: var(--bu-radius-pill);
       background: transparent;
     }
     /* the stay band behind the cell */
@@ -163,8 +172,7 @@
     &:focus-visible {
       outline: none;
       & > span {
-        box-shadow: 0 0 0 3px
-          color-mix(in srgb, var(--bukazu-button, #0055a5) 25%, transparent);
+        box-shadow: var(--bu-focus-ring);
       }
     }
   }
@@ -172,20 +180,20 @@
     visibility: hidden;
   }
   .bu-day.bu-past {
-    color: rgba(26, 25, 25, 0.3);
+    color: var(--bu-text-disabled);
     & > span {
       opacity: 0.6;
     }
   }
   .bu-day.bu-today > span {
-    box-shadow: inset 0 0 0 2px var(--bukazu-button, #0055a5);
+    box-shadow: inset 0 0 0 2px var(--bu-primary);
   }
 
   /* availability tints */
   .bu-day.arrival,
   .bu-day.departure-arrival,
   .bu-day.departure {
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     font-weight: 500;
     cursor: pointer;
     &:hover > span {
@@ -193,50 +201,46 @@
     }
   }
   .bu-day.arrival > span {
-    background: color-mix(in srgb, var(--bukazu-arrival, #2fb35a) 16%, #fff);
+    background: var(--bu-tint-arrival);
     &::after {
-      background: var(--bukazu-arrival, #2fb35a);
+      background: var(--bu-bar-arrival);
     }
   }
   .bu-day.departure > span {
-    background: color-mix(in srgb, var(--bukazu-departure, #e3b800) 22%, #fff);
+    background: var(--bu-tint-departure);
     &::after {
-      background: var(--bukazu-departure, #e3b800);
+      background: var(--bu-bar-departure);
     }
   }
   .bu-day.booked {
-    color: rgba(26, 25, 25, 0.38);
+    color: var(--bu-text-faint);
     cursor: not-allowed;
     & > span {
-      background: color-mix(in srgb, var(--bukazu-booked, #d9342b) 16%, #fff);
+      background: var(--bu-tint-booked);
       &::after {
-        background: var(--bukazu-booked, #d9342b);
+        background: var(--bu-bar-booked);
       }
     }
   }
   /* free night before, booked from here: a departure is still possible */
   .bu-day.booked-departure {
-    color: rgba(26, 25, 25, 0.38);
+    color: var(--bu-text-faint);
     & > span {
-      background: linear-gradient(
-        135deg,
-        #fff 50%,
-        color-mix(in srgb, var(--bukazu-booked, #d9342b) 16%, #fff) 50%
-      );
+      background: linear-gradient(135deg, #fff 50%, var(--bu-tint-booked) 50%);
       &::after {
-        background: var(--bukazu-booked, #d9342b);
+        background: var(--bu-bar-booked);
       }
     }
     &.departure {
-      color: rgba(26, 25, 25, 1);
+      color: var(--bu-text);
       & > span {
         background: linear-gradient(
           135deg,
-          color-mix(in srgb, var(--bukazu-departure, #e3b800) 22%, #fff) 50%,
-          color-mix(in srgb, var(--bukazu-booked, #d9342b) 16%, #fff) 50%
+          var(--bu-tint-departure) 50%,
+          var(--bu-tint-booked) 50%
         );
         &::after {
-          background: var(--bukazu-departure, #e3b800);
+          background: var(--bu-bar-departure);
         }
       }
     }
@@ -245,39 +249,39 @@
   .bu-day.departure-arrival > span {
     background: linear-gradient(
       135deg,
-      color-mix(in srgb, var(--bukazu-booked, #d9342b) 16%, #fff) 50%,
-      color-mix(in srgb, var(--bukazu-arrival, #2fb35a) 18%, #fff) 50%
+      var(--bu-tint-booked) 50%,
+      var(--bu-tint-arrival) 50%
     );
     &::after {
-      background: var(--bukazu-arrival, #2fb35a);
+      background: var(--bu-bar-arrival);
     }
   }
   .bu-day.discount > span {
-    background: color-mix(in srgb, var(--bukazu-discount, #e08a00) 18%, #fff);
+    background: var(--bu-tint-discount);
     &::after {
-      background: var(--bukazu-discount, #e08a00);
+      background: var(--bu-bar-discount);
     }
   }
   .bu-day.discount.arrival > span {
     background: linear-gradient(
       135deg,
-      color-mix(in srgb, var(--bukazu-arrival, #2fb35a) 18%, #fff) 50%,
-      color-mix(in srgb, var(--bukazu-discount, #e08a00) 18%, #fff) 50%
+      var(--bu-tint-arrival) 50%,
+      var(--bu-tint-discount) 50%
     );
     &::after {
-      background: var(--bukazu-arrival, #2fb35a);
+      background: var(--bu-bar-arrival);
     }
   }
   .bu-day.discount.departure > span {
-    background: color-mix(in srgb, var(--bukazu-departure, #e3b800) 22%, #fff);
+    background: var(--bu-tint-departure);
     &::after {
-      background: var(--bukazu-departure, #e3b800);
+      background: var(--bu-bar-departure);
     }
   }
   .bu-day.discount.booked > span {
-    background: color-mix(in srgb, var(--bukazu-booked, #d9342b) 16%, #fff);
+    background: var(--bu-tint-booked);
     &::after {
-      background: var(--bukazu-booked, #d9342b);
+      background: var(--bu-bar-booked);
     }
   }
 
@@ -288,7 +292,7 @@
     font-weight: 600;
     cursor: pointer;
     & > span {
-      background: var(--bukazu-button, #0055a5);
+      background: var(--bu-primary);
       &::after {
         display: none;
       }
@@ -298,7 +302,7 @@
     }
   }
   .bu-day.selected.bu-stay-in {
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     font-weight: 500;
     & > span {
       background: transparent;
@@ -310,7 +314,7 @@
   .bu-day.bu-stay-in::before,
   .bu-day.bu-stay-start.bu-stay-has-end::before,
   .bu-day.bu-stay-end::before {
-    background: color-mix(in srgb, var(--bukazu-button, #0055a5) 8%, #fff);
+    background: color-mix(in srgb, var(--bu-primary) 8%, #fff);
   }
   .bu-day.bu-stay-start.bu-stay-has-end::before {
     left: 50%;
@@ -324,11 +328,11 @@
   .bu-day.bu-preview-end,
   .bu-day.bu-stay-start.bu-preview-start {
     &::before {
-      background: color-mix(in srgb, var(--bukazu-button, #0055a5) 4%, #fff);
+      background: color-mix(in srgb, var(--bu-primary) 4%, #fff);
       border-top: 1px dashed
-        color-mix(in srgb, var(--bukazu-button, #0055a5) 30%, transparent);
+        color-mix(in srgb, var(--bu-primary) 30%, transparent);
       border-bottom: 1px dashed
-        color-mix(in srgb, var(--bukazu-button, #0055a5) 30%, transparent);
+        color-mix(in srgb, var(--bu-primary) 30%, transparent);
     }
   }
   .bu-day.bu-stay-start.bu-preview-start::before {
@@ -338,7 +342,7 @@
     right: 50%;
   }
   .bu-day.bu-preview.bu-preview-in {
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     & > span {
       background: transparent;
       &::after {
@@ -347,22 +351,22 @@
     }
   }
   .bu-day.bu-preview.bu-preview-end {
-    color: var(--bukazu-button, #0055a5);
+    color: var(--bu-primary);
     font-weight: 600;
     & > span {
       background: #fff;
-      box-shadow: inset 0 0 0 1px var(--bukazu-button, #0055a5);
+      box-shadow: inset 0 0 0 1px var(--bu-primary);
       &::after {
         display: none;
       }
     }
   }
   .bu-day.bu-preview.bu-preview-invalid {
-    color: rgba(26, 25, 25, 0.38);
+    color: var(--bu-text-faint);
     cursor: not-allowed;
     & > span {
       background: #f2f3f5;
-      box-shadow: inset 0 0 0 1px rgba(69, 74, 83, 0.45);
+      box-shadow: inset 0 0 0 1px var(--bu-line-strong);
       &::after {
         display: none;
       }
@@ -377,7 +381,7 @@
     z-index: 2;
     padding: 6px 10px;
     border-radius: 6px;
-    background: rgba(26, 25, 25, 1);
+    background: var(--bu-text);
     color: #fff;
     font-size: 12px;
     font-weight: 500;
@@ -399,11 +403,11 @@
     gap: 8px;
     height: 28px;
     padding: 0 10px 0 8px;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 999px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius-pill);
     background: #fff;
     font-size: 13px;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     white-space: nowrap;
   }
   .bu-legend-swatch {
@@ -413,51 +417,28 @@
     margin: 0;
     border-radius: 4px;
     &.arrival {
-      background: color-mix(in srgb, var(--bukazu-arrival, #2fb35a) 16%, #fff);
-      box-shadow: inset 0 -3px 0 var(--bukazu-arrival, #2fb35a);
+      background: var(--bu-tint-arrival);
+      box-shadow: inset 0 -3px 0 var(--bu-bar-arrival);
     }
     &.booked {
-      background: color-mix(in srgb, var(--bukazu-booked, #d9342b) 16%, #fff);
-      box-shadow: inset 0 -3px 0 var(--bukazu-booked, #d9342b);
+      background: var(--bu-tint-booked);
+      box-shadow: inset 0 -3px 0 var(--bu-bar-booked);
     }
     &.departure {
-      background: color-mix(
-        in srgb,
-        var(--bukazu-departure, #e3b800) 22%,
-        #fff
-      );
-      box-shadow: inset 0 -3px 0 var(--bukazu-departure, #e3b800);
+      background: var(--bu-tint-departure);
+      box-shadow: inset 0 -3px 0 var(--bu-bar-departure);
     }
     &.last_minute_discount {
-      background: color-mix(in srgb, var(--bukazu-discount, #e08a00) 18%, #fff);
-      box-shadow: inset 0 -3px 0 var(--bukazu-discount, #e08a00);
+      background: var(--bu-tint-discount);
+      box-shadow: inset 0 -3px 0 var(--bu-bar-discount);
     }
   }
 
-  .bu-visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  /* shared pill (also used by the date strip in the form) */
+  /* pill size; colours in components.css */
   .bu-pill {
-    display: inline-flex;
-    align-items: center;
     gap: 6px;
     height: 32px;
     padding: 0 12px;
-    border: 1px solid
-      color-mix(in srgb, var(--bukazu-button, #0055a5) 30%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--bukazu-button, #0055a5) 8%, #fff);
-    color: var(--bukazu-button, #0055a5);
     font-size: 14px;
     font-weight: 500;
     line-height: 1;
@@ -467,7 +448,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--bukazu-button, #0055a5);
+    color: var(--bu-primary);
     font: inherit;
     font-size: 13px;
     font-weight: 500;

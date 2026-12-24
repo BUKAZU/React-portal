@@ -129,6 +129,8 @@ export type HouseType = AccommodationDetail & {
     total_price: number;
     /** ISO 4217 currency code the price is expressed in. */
     currency?: string;
+    arrival_time?: string | null;
+    departure_time?: string | null;
     optional_house_costs: OptionalHouseCostType[];
   };
 };

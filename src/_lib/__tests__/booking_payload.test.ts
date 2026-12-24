@@ -193,3 +193,16 @@ describe('articles in the booking payload', () => {
     expect(build([])).not.toHaveProperty('articles');
   });
 });
+
+describe('the pitch in the booking payload', () => {
+  it('is only sent for a picked instance', () => {
+    const build = (instanceId: number | null) =>
+      buildBookingPayload({
+        ...baseParams,
+        values: buildValues(),
+        instanceId
+      });
+    expect(build(12).instance_id).toBe(12);
+    expect(build(null)).not.toHaveProperty('instance_id');
+  });
+});

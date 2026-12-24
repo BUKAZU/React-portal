@@ -2,7 +2,7 @@
  * Reviews page: a header card with the house score and the criteria averages,
  * then one card per review. Reviews without text are slim cards.
  */
-#bukazu-app {
+:is(#bukazu-app, .bu-portal) {
   .bu_reviews,
   .bu-reviews {
     display: flex;
@@ -27,7 +27,7 @@
     height: 32px;
     margin: 0;
     padding: 0 6px;
-    border-radius: 8px;
+    border-radius: var(--bu-radius);
     color: #fff;
     font-size: 14px;
     font-weight: 700;
@@ -35,17 +35,17 @@
     letter-spacing: 0;
     flex-shrink: 0;
     &.best {
-      background: #1b7f3b;
+      background: var(--bu-score-best);
     }
     &.good {
-      background: #2fb35a;
+      background: var(--bu-score-good);
     }
     &.medium {
-      background: #e3b800;
-      color: rgba(26, 25, 25, 1);
+      background: var(--bu-score-medium);
+      color: var(--bu-text);
     }
     &.low {
-      background: #d9342b;
+      background: var(--bu-score-low);
     }
     &.bu-score-lg {
       min-width: 64px;
@@ -63,8 +63,8 @@
     align-items: flex-start;
     gap: 24px 32px;
     padding: 24px;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 8px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius);
     background: #fff;
   }
   .bu-reviews-header-score {
@@ -80,13 +80,13 @@
   .bu-reviews-header-label {
     font-size: 20px;
     font-weight: 700;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
   .bu_reviews__overview__number {
     padding: 0;
     font-size: 14px;
     font-weight: 400;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
   }
   .bu-criteria-averages {
     display: flex;
@@ -101,28 +101,28 @@
     align-items: center;
     gap: 12px;
     font-size: 13px;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
   .bu-criteria-bar {
     height: 6px;
-    border-radius: 999px;
+    border-radius: var(--bu-radius-pill);
     background: #eef0f2;
     overflow: hidden;
     span {
       display: block;
       height: 100%;
-      border-radius: 999px;
+      border-radius: var(--bu-radius-pill);
       &.best {
-        background: #1b7f3b;
+        background: var(--bu-score-best);
       }
       &.good {
-        background: #2fb35a;
+        background: var(--bu-score-good);
       }
       &.medium {
-        background: #e3b800;
+        background: var(--bu-score-medium);
       }
       &.low {
-        background: #d9342b;
+        background: var(--bu-score-low);
       }
     }
   }
@@ -133,7 +133,7 @@
   }
   .bu-criteria-averages-hint {
     font-size: 12px;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
   }
 
   /* ---- review card ---- */
@@ -143,8 +143,8 @@
     gap: 14px;
     margin: 0;
     padding: 20px;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 8px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius);
     background: #fff;
     transition: none;
     &:hover {
@@ -174,21 +174,21 @@
   .bu_review_summary__name {
     font-size: 15px;
     font-weight: 600;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
   .bu_review_summary__date {
     font-size: 13px;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
   }
   .bu_review_summary__source {
     display: inline-flex;
     align-items: center;
     height: 24px;
     padding: 0 10px;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 999px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius-pill);
     background: #fff;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0;
@@ -201,7 +201,7 @@
     font-size: 15px;
     font-style: normal;
     line-height: 1.55;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
 
   /* criteria as pills with a colour dot */
@@ -220,28 +220,28 @@
     gap: 6px;
     height: 28px;
     padding: 0 10px;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 999px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius-pill);
     font-size: 13px;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     white-space: nowrap;
   }
   .bu-criterion-dot {
     display: inline-block;
     width: 8px;
     height: 8px;
-    border-radius: 999px;
+    border-radius: var(--bu-radius-pill);
     &.best {
-      background: #1b7f3b;
+      background: var(--bu-score-best);
     }
     &.good {
-      background: #2fb35a;
+      background: var(--bu-score-good);
     }
     &.medium {
-      background: #e3b800;
+      background: var(--bu-score-medium);
     }
     &.low {
-      background: #d9342b;
+      background: var(--bu-score-low);
     }
   }
   .bu-criterion-score {
@@ -263,9 +263,8 @@
     gap: 6px;
     margin-left: 24px;
     padding: 12px 14px;
-    border: 1px solid rgba(69, 74, 83, 0.2);
-    border-left: 1px solid rgba(69, 74, 83, 0.2);
-    border-radius: 8px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius);
     background: #fafbfc;
   }
   .bu_review_response__header {
@@ -282,16 +281,16 @@
     justify-content: center;
     width: 24px;
     height: 24px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--bukazu-button, #0055a5) 8%, #fff);
-    color: var(--bukazu-button, #0055a5);
+    border-radius: var(--bu-radius-pill);
+    background: color-mix(in srgb, var(--bu-primary) 8%, #fff);
+    color: var(--bu-primary);
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
   }
   .bu_review_response__sender {
     font-weight: 600;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     text-transform: none;
   }
   .bu_review_response__label,
@@ -301,13 +300,13 @@
     font-weight: 400;
     letter-spacing: 0;
     text-transform: none;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
   }
   .bu_review_response__message {
     margin: 0;
     font-size: 14px;
     line-height: 1.5;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
 
   /* ---- load more, note ---- */
@@ -320,10 +319,10 @@
     display: inline-flex;
     width: auto;
     margin: 0;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
     text-decoration: none;
     &:hover {
-      color: rgba(26, 25, 25, 1);
+      color: var(--bu-text);
     }
   }
   .bu_reviews__note {
@@ -334,12 +333,12 @@
     font-size: 12px;
     line-height: 1.5;
     text-align: center;
-    color: rgba(26, 25, 25, 0.62);
+    color: var(--bu-text-muted);
     a {
-      color: rgba(26, 25, 25, 0.62);
+      color: var(--bu-text-muted);
       text-decoration: none;
       &:hover {
-        color: var(--bukazu-button, #0055a5);
+        color: var(--bu-primary);
         text-decoration: underline;
       }
     }

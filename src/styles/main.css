@@ -1,3 +1,5 @@
+@import 'tokens.css';
+@import 'components.css';
 @import 'calendar.css';
 @import 'form.css';
 @import 'field.css';
@@ -11,12 +13,13 @@
 @import 'reviews.css';
 @import 'safe-booking.css';
 @import 'articles.css';
+@import 'map.css';
 
 .bu-portal {
   container-type: inline-size;
 }
 
-#bukazu-app {
+:is(#bukazu-app, .bu-portal) {
   #search-page {
     &.bu-reverse {
       flex-direction: row-reverse;
@@ -47,10 +50,6 @@
   }
   tr {
     border: 0;
-  }
-  .align-center {
-    display: flex;
-    align-items: center;
   }
   select {
     /* Single chevron replaces the old three-gradient arrow */
@@ -86,19 +85,6 @@
     border: solid 1px #f0f0f0;
   }
 
-  .bup-4 {
-    padding: 4px;
-  }
-
-  .bup-8 {
-    padding: 8px;
-  }
-
-  .bup-x16 {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
   .bup-16 {
     padding: 16px;
   }
@@ -110,76 +96,22 @@
   .bu-grid {
     display: grid;
   }
-
-  .bu-gap-16 {
-    gap: 16px;
-  }
-
-  .bu-grid-cols-3 {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .bu-grid-cols-2 {
-    grid-template-columns: repeat(2, 1fr);
-    @container (max-width: 992px) {
-      grid-template-columns: repeat(1, 1fr);
-    }
-  }
-  .bu-grid-cols-4 {
-    grid-template-columns: repeat(4, 1fr);
-  }
   .bu-grid-cols-7 {
     grid-template-columns: repeat(7, 1fr);
-  }
-  .bu-center {
-    justify-content: center;
-    align-items: center;
-  }
-
-  .bu-rounded {
-    border-radius: 8px;
-  }
-  .bu-rounded-4 {
-    border-radius: 4px;
-  }
-  .bu-rounded-half {
-    border-radius: 50%;
-  }
-
-  .bu-h-16 {
-    height: 16px;
-  }
-  .bu-h-32 {
-    height: 32px;
-  }
-  .bu-h-42 {
-    height: 42px;
-  }
-  .bu-w-16 {
-    width: 16px;
-  }
-  .bu-w-32 {
-    width: 32px;
-  }
-  .bu-w-42 {
-    width: 42px;
   }
 
   .bu-text-center {
     text-align: center;
   }
-
-  .bu-hover-bright:hover {
-    filter: brightness(1.2);
-  }
 }
 
-#bukazu-app .bu-currency-selector {
+:is(#bukazu-app, .bu-portal) .bu-currency-selector {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
   font-size: 14px;
-  color: rgba(26, 25, 25, 0.62);
+  color: var(--bu-text-muted);
 
   /* Sizing, border, radius and chevron come from the shared select rules in
      field.css so it matches the other redesigned controls. */
@@ -188,6 +120,6 @@
     flex-shrink: 0;
     padding-left: 14px;
     font-weight: 500;
-    color: rgba(26, 25, 25, 1);
+    color: var(--bu-text);
   }
 }
