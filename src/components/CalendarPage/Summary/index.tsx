@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import { HouseType } from '../../../types';
-
+import { mountPlainNode } from '../../../_lib/plain_mount';
+import { AppContext } from '../../AppContext';
+import { useCurrency } from '../../CurrencyContext';
 import BookingOrOption from '../formParts/BookingOrOption';
 import { PossibleValues } from '../formParts/form_types';
-import CostSummary from './CostSummary';
 import { PricesType } from './cost_types';
-import StayCard from './StayCard';
+import { summaryPersons } from './cost_rows';
+import { createStayCard, mountCostSummary } from './summaryView';
 import type { BookingArticleLine } from '../../../_lib/article_extras';
 
 interface Props {
@@ -18,23 +20,89 @@ interface Props {
   onPrices?: (prices: PricesType | null) => void;
 }
 
+/** Lets the plain-DOM children lay out as direct children of `.bu-summary`. */
+const SLOT_STYLE = { display: 'contents' } as const;
+
+/**
+ * React host for the plain-TS summary views. Only the booking/option choice
+ * is still React, because it reads the booking form state.
+ */
 function Summary({
   values,
   house,
   articles,
   onChangeDates,
   onPrices
-}: Props): JSX.Element {
+}: Props): React.JSX.Element {
+  const stayRef = useRef<HTMLDivElement>(null);
+  const costsRef = useRef<HTMLDivElement>(null);
+  const onPricesRef = useRef(onPrices);
+  const { portalCode, objectCode, locale, apiUrl } = useContext(AppContext);
+  const { currency } = useCurrency();
+  const persons = summaryPersons(values, house);
+
+  useEffect(() => {
+    onPricesRef.current = onPrices;
+  }, [onPrices]);
+
+  useEffect(
+    () =>
+      mountPlainNode(stayRef.current as HTMLDivElement, () =>
+        createStayCard(house, values, onChangeDates)
+      ),
+    [house, values, onChangeDates]
+  );
+
+  useEffect(
+    () =>
+      mountCostSummary(
+        costsRef.current as HTMLDivElement,
+        {
+          apiUrl,
+          locale,
+          portalCode,
+          objectCode,
+          startsAt: values.arrivalDate.date,
+          endsAt: values.departureDate.date,
+          persons,
+          currency,
+          costs: values.costs,
+          discount: Number(values.discount),
+          discountCode: values.discount_code,
+          cancelInsurance: Number(values.cancel_insurance),
+          articles
+        },
+        {
+          articles: house.articles,
+          // onPrices is a callback prop; re-running on its identity would
+          // refetch every render.
+          onPrices: (prices) => onPricesRef.current?.(prices)
+        }
+      ),
+    // Only what the price request depends on; values and house as a whole
+    // change identity on every form change.
+    [
+      apiUrl,
+      locale,
+      portalCode,
+      objectCode,
+      values.arrivalDate.date,
+      values.departureDate.date,
+      persons,
+      currency,
+      values.costs,
+      values.discount,
+      values.discount_code,
+      values.cancel_insurance,
+      articles
+    ]
+  );
+
   return (
     <div className="bu-summary">
-      <StayCard house={house} values={values} onChangeDates={onChangeDates} />
+      <div ref={stayRef} style={SLOT_STYLE} />
       <BookingOrOption house={house} />
-      <CostSummary
-        values={values}
-        house={house}
-        articles={articles}
-        onPrices={onPrices}
-      />
+      <div ref={costsRef} style={SLOT_STYLE} />
     </div>
   );
 }
