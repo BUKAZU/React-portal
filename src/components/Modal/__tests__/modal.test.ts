@@ -35,16 +35,15 @@ describe('createModal', () => {
     expect(close.textContent).toBe('Close');
   });
 
-  it('opens on the trigger and hides it until closed', () => {
+  it('opens on the trigger, which stays in place', () => {
     const onClose = jest.fn();
     const { trigger, dialog, close } = setup(onClose);
     trigger.click();
     expect(dialog.open).toBe(true);
-    expect(trigger.hidden).toBe(true);
+    expect(trigger.hidden).toBe(false);
 
     close.click();
     expect(dialog.open).toBe(false);
-    expect(trigger.hidden).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
 
     trigger.click();
@@ -65,14 +64,14 @@ describe('createModal', () => {
     trigger.click();
     dialog.dispatchEvent(new Event('cancel'));
     expect(dialog.open).toBe(false);
-    expect(trigger.hidden).toBe(false);
   });
 
-  it('only resets the trigger when the dialog was already closed', () => {
-    const { trigger, dialog } = setup();
+  it('reports the closing when the dialog was already closed', () => {
+    const onClose = jest.fn();
+    const { trigger, dialog } = setup(onClose);
     trigger.click();
     dialog.close();
     dialog.dispatchEvent(new Event('cancel'));
-    expect(trigger.hidden).toBe(false);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

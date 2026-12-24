@@ -8,10 +8,8 @@
  *   • the date-of-birth field is hidden initially (value = "0" / not chosen)
  *   • the date-of-birth field appears after selecting an insurance type
  *
- * The setup mirrors booking-flow.test.tsx with two key differences:
- *   1. insurances.tsx is NOT mocked.
- *   2. DateField from FormItems is mocked so the native date input is replaced
- *      with a simple div, keeping the test environment stable.
+ * The setup mirrors booking-flow.test.tsx, except that insurances.tsx is NOT
+ * mocked.
  */
 
 import React from 'react';
@@ -47,31 +45,6 @@ jest.mock('../../icons/loading.svg', () => () => (
   <div data-testid="loading-icon" />
 ));
 
-// insurances.tsx uses an info SVG and Modal – keep them lightweight
-jest.mock('../../icons/info.svg', () => () => <span data-testid="info-icon" />);
-
-jest.mock('../../Modal', () => ({ children, buttonText, show }: any) => {
-  if (show === false || show === undefined) {
-    return (
-      <button type="button" data-testid="modal-button">
-        {buttonText}
-      </button>
-    );
-  }
-  return <div data-testid="modal">{children}</div>;
-});
-
-// Mock DateField so we don't need a full date-picker in jsdom
-jest.mock('../FormItems', () => ({
-  DateField: ({ name }: { name: string }) => (
-    <div data-testid="date-field" data-name={name} />
-  ),
-  NumberSelect: ({ name }: { name: string }) => (
-    <div data-testid={`number-select-${name}`} />
-  ),
-  Select: () => <div data-testid="select-field" />
-}));
-
 // ---------------------------------------------------------------------------
 // Mock RequiredBookingFields → [] so no extra required fields block submit
 // ---------------------------------------------------------------------------
@@ -91,9 +64,6 @@ jest.mock('../formParts/OptionalBookingFields', () => () => (
 jest.mock('../Summary', () => () => <div data-testid="summary" />);
 jest.mock('../formParts/SuccessMessage', () => () => (
   <div data-testid="success-message" />
-));
-jest.mock('../formParts/CancelInsuranceText', () => () => (
-  <div data-testid="cancel-insurance-text" />
 ));
 
 // ---------------------------------------------------------------------------
@@ -374,7 +344,9 @@ describe('Booking form – cancel_insurance enabled on house', () => {
     renderApp();
     await navigateToBookingForm();
 
-    expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
+    expect(
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
+    ).toBeNull();
   });
 
   it('shows the date-of-birth field after pressing Standard', async () => {
@@ -390,9 +362,11 @@ describe('Booking form – cancel_insurance enabled on house', () => {
     });
 
     expect(standard.getAttribute('aria-pressed')).toBe('true');
-    const dobField = container.querySelector('[data-testid="date-field"]');
+    const dobField = container.querySelector(
+      '[id="bukazu_form_extra_fields.date_of_birth"]'
+    );
     expect(dobField).not.toBeNull();
-    expect(dobField?.getAttribute('data-name')).toBe(
+    expect(dobField?.querySelector('input')?.name).toBe(
       'extra_fields.date_of_birth'
     );
   });
@@ -409,12 +383,14 @@ describe('Booking form – cancel_insurance enabled on house', () => {
       chips[1].click();
     });
     expect(
-      container.querySelector('[data-testid="date-field"]')
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
     ).not.toBeNull();
 
     await act(async () => {
       chips[0].click();
     });
-    expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
+    expect(
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
+    ).toBeNull();
   });
 });
