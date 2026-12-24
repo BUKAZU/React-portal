@@ -2,19 +2,11 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Guests from '../Guests';
+import { BookingFormContext } from '../../BookingFormContext';
+import type { PossibleValues } from '../form_types';
 import { BookingFormConfigurationType, HouseType } from '../../../../types';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-
-// Mock NumberSelect to render a simple labelled div so we can assert presence
-jest.mock('../../FormItems', () => ({
-  NumberSelect: ({ name, label, description }: any) => (
-    <div data-testid={`number-select-${name}`}>
-      <span data-testid={`label-${name}`}>{label}</span>
-      <span data-testid={`description-${name}`}>{description}</span>
-    </div>
-  )
-}));
 
 const baseHouse: HouseType = {
   id: 1,
@@ -78,38 +70,82 @@ function renderGuests(configPatch: Partial<BookingFormConfigurationType> = {}) {
 }
 
 describe('Guests', () => {
-  it('always renders the adults NumberSelect', () => {
+  it('always renders the adults select', () => {
     renderGuests();
     expect(
-      container.querySelector('[data-testid="number-select-adults"]')
+      container.querySelector('#bukazu_form_adults select')
     ).not.toBeNull();
   });
 
-  it('renders children NumberSelect when childrenAllowed is true', () => {
+  it('renders children select when childrenAllowed is true', () => {
     renderGuests({ children_allowed: true });
     expect(
-      container.querySelector('[data-testid="number-select-children"]')
+      container.querySelector('#bukazu_form_children select')
     ).not.toBeNull();
   });
 
-  it('does not render children NumberSelect when childrenAllowed is false', () => {
+  it('does not render children select when childrenAllowed is false', () => {
     renderGuests({ children_allowed: false });
-    expect(
-      container.querySelector('[data-testid="number-select-children"]')
-    ).toBeNull();
+    expect(container.querySelector('#bukazu_form_children select')).toBeNull();
   });
 
-  it('renders babies NumberSelect when babiesAllowed is true', () => {
+  it('renders babies select when babiesAllowed is true', () => {
     renderGuests({ babies_allowed: true });
     expect(
-      container.querySelector('[data-testid="number-select-babies"]')
+      container.querySelector('#bukazu_form_babies select')
     ).not.toBeNull();
   });
 
-  it('does not render babies NumberSelect when babiesAllowed is false', () => {
+  it('does not render babies select when babiesAllowed is false', () => {
     renderGuests({ babies_allowed: false });
+    expect(container.querySelector('#bukazu_form_babies select')).toBeNull();
+  });
+
+  it('explains the ages and offers one child fewer than there are places', () => {
+    renderGuests();
     expect(
-      container.querySelector('[data-testid="number-select-babies"]')
-    ).toBeNull();
+      Array.from(
+        container.querySelectorAll('.age-description'),
+        (node) => node.textContent
+      )
+    ).toEqual([
+      expect.stringContaining('18'),
+      expect.stringMatching(/3.*17/),
+      expect.stringContaining('2')
+    ]);
+    const counts = Array.from(
+      container.querySelectorAll('select'),
+      (select) => select.options.length
+    );
+    expect(counts).toEqual([5, 4, 4]);
+  });
+
+  it('reports a choice to the form', () => {
+    const setFieldValue = jest.fn();
+    act(() => {
+      root.render(
+        <BookingFormContext.Provider
+          value={{
+            values: {
+              adults: 2,
+              children: 0,
+              babies: 0
+            } as unknown as PossibleValues,
+            errors: {},
+            touched: {},
+            isSubmitting: false,
+            setFieldValue,
+            setFieldTouched: () => undefined
+          }}
+        >
+          <Guests bookingFormConfiguration={baseConfig} house={baseHouse} />
+        </BookingFormContext.Provider>
+      );
+    });
+    const adults = container.querySelector<HTMLSelectElement>('#adults')!;
+    expect(adults.value).toBe('2');
+    adults.value = '3';
+    adults.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(setFieldValue).toHaveBeenCalledWith('adults', '3');
   });
 });

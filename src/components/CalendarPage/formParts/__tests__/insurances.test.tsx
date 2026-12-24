@@ -8,24 +8,6 @@ import { HouseType } from '../../../../types';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-jest.mock('../../../Modal', () => ({ children }: any) => (
-  <div data-testid="modal">{children}</div>
-));
-
-jest.mock('../../../icons/info.svg', () => () => (
-  <span data-testid="info-icon" />
-));
-
-jest.mock('../CancelInsuranceText', () => () => (
-  <div data-testid="cancel-insurance-text" />
-));
-
-jest.mock('../../FormItems', () => ({
-  DateField: ({ name, label }: { name: string; label: string }) => (
-    <div data-testid="date-field" data-name={name} data-label={label} />
-  )
-}));
-
 const baseHouse = {
   id: 1,
   code: 'TEST',
@@ -136,7 +118,8 @@ describe('Insurances – house.cancel_insurance is true', () => {
     expect(container.querySelector('#insurances')).not.toBeNull();
     expect(container.querySelector('h2')?.textContent).toBe('Insurances');
     expect(
-      container.querySelector('#cancel_insurance_label')?.textContent
+      container.querySelector('#cancel_insurance_label')?.firstChild
+        ?.textContent
     ).toBe('Cancellation insurance');
   });
 
@@ -162,17 +145,26 @@ describe('Insurances – house.cancel_insurance is true', () => {
 
   it('renders the explanation behind the info button', () => {
     renderInsurances();
-    expect(container.querySelector('[data-testid="modal"]')).not.toBeNull();
-    expect(
-      container.querySelector('[data-testid="cancel-insurance-text"]')
-    ).not.toBeNull();
+    const dialog = container.querySelector('dialog');
+    expect(dialog?.open).toBe(false);
+    act(() => {
+      container.querySelector<HTMLButtonElement>('.info-button')?.click();
+    });
+    expect(dialog?.open).toBe(true);
+    expect(dialog?.querySelector('h2')?.textContent).toContain(
+      'Short-term Cancellation Insurance'
+    );
   });
 
   it('does not ask for a date of birth without insurance', () => {
     renderInsurances({}, '0');
-    expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
+    expect(
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
+    ).toBeNull();
     renderInsurances({}, '');
-    expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
+    expect(
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
+    ).toBeNull();
   });
 
   it('asks for the date of birth once Standard is pressed and drops it on None', () => {
@@ -182,19 +174,21 @@ describe('Insurances – house.cancel_insurance is true', () => {
     });
     expect(pressed()).toEqual(['Standard']);
     expect(hidden().value).toBe('1');
-    const dateField = container.querySelector('[data-testid="date-field"]');
-    expect(dateField?.getAttribute('data-name')).toBe(
+    const dateField = container.querySelector(
+      '[id="bukazu_form_extra_fields.date_of_birth"]'
+    );
+    expect(dateField?.querySelector('input')?.name).toBe(
       'extra_fields.date_of_birth'
     );
-    expect(dateField?.getAttribute('data-label')).toBe(
-      'extra_fields.date_of_birth'
-    );
+    expect(dateField?.querySelector('input')?.required).toBe(true);
 
     act(() => {
       chips()[0].click();
     });
     expect(pressed()).toEqual(['None']);
-    expect(container.querySelector('[data-testid="date-field"]')).toBeNull();
+    expect(
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
+    ).toBeNull();
   });
 
   it('explains when the group insurance applies', () => {
@@ -212,7 +206,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
     expect(pressed()).toEqual(['Group']);
     expect(hidden().value).toBe('2');
     expect(
-      container.querySelector('[data-testid="date-field"]')
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
     ).not.toBeNull();
   });
 
@@ -231,7 +225,20 @@ describe('Insurances – house.cancel_insurance is true', () => {
   it('shows the date of birth for the group insurance option as well', () => {
     renderInsurances({}, '2');
     expect(
-      container.querySelector('[data-testid="date-field"]')
+      container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
     ).not.toBeNull();
+  });
+
+  it('keeps the chips and a half-entered date in place', () => {
+    renderInsurances({}, '1');
+    const [none, standard, group] = chips();
+    standard.focus();
+    const date = container.querySelector('input[type="date"]');
+    act(() => {
+      group.click();
+    });
+    expect(chips()).toEqual([none, standard, group]);
+    expect(document.activeElement).toBe(standard);
+    expect(container.querySelector('input[type="date"]')).toBe(date);
   });
 });

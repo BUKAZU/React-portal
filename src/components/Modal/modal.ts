@@ -11,8 +11,8 @@ interface ModalOptions {
 
 /**
  * Plain-DOM version of the React `Modal`: a trigger button and a native
- * `<dialog>` with the same markup and class names. The trigger is hidden
- * while the dialog is open, as the React version leaves it out.
+ * `<dialog>` with the same markup and class names. The trigger stays in place
+ * behind the dialog, so the browser can give it the focus back on closing.
  */
 export function createModal({
   trigger,
@@ -34,14 +34,10 @@ export function createModal({
 
   function close(): void {
     if (dialog.open) dialog.close();
-    button.hidden = false;
     onClose?.();
   }
 
-  button.addEventListener('click', () => {
-    button.hidden = true;
-    dialog.showModal();
-  });
+  button.addEventListener('click', () => dialog.showModal());
   closeButton.addEventListener('click', close);
   dialog.addEventListener('cancel', close);
   dialog.addEventListener('click', (event) => {
