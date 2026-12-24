@@ -4,7 +4,7 @@ import { mountPlainNode } from '../../../_lib/plain_mount';
 import { AppContext } from '../../AppContext';
 import { useCurrency } from '../../CurrencyContext';
 import BookingOrOption from '../formParts/BookingOrOption';
-import { PossibleValues } from '../formParts/form_types';
+import type { FormState } from '../formParts/formState';
 import { PricesType } from './cost_types';
 import { summaryPersons } from './cost_rows';
 import { createStayCard, mountCostSummary } from './summaryView';
@@ -14,7 +14,7 @@ import type {
 } from '../../../_lib/article_extras';
 
 interface Props {
-  values: PossibleValues;
+  form: FormState;
   house: HouseType;
   articles?: BookingArticleLine[];
   /** Reopens the calendar from the stay card. */
@@ -30,16 +30,17 @@ const SLOT_STYLE = { display: 'contents' } as const;
 
 /**
  * React host for the plain-TS summary views. The booking/option choice has a
- * host of its own, which passes the booking form state on.
+ * host of its own.
  */
 function Summary({
-  values,
+  form,
   house,
   articles,
   onChangeDates,
   onPrices,
   onRefused
 }: Props): React.JSX.Element {
+  const { values } = form;
   const stayRef = useRef<HTMLDivElement>(null);
   const costsRef = useRef<HTMLDivElement>(null);
   const onPricesRef = useRef(onPrices);
@@ -115,7 +116,7 @@ function Summary({
   return (
     <div className="bu-summary">
       <div ref={stayRef} style={SLOT_STYLE} />
-      <BookingOrOption house={house} />
+      <BookingOrOption house={house} form={form} />
       <div ref={costsRef} style={SLOT_STYLE} />
     </div>
   );

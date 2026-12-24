@@ -1,7 +1,7 @@
 import React, {
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -20,11 +20,6 @@ import Modal from '../Modal';
 import { AppContext } from '../AppContext';
 import { useCurrency } from '../CurrencyContext';
 import {
-  BookingFormContext,
-  BookingFormErrors,
-  BookingFormTouched
-} from './BookingFormContext';
-import {
   CalendarContext,
   CalendarContextDispatch
 } from './CalendarParts/CalendarContext';
@@ -40,18 +35,13 @@ import { Insurances } from './formParts/insurances';
 import Discount from './formParts/discount';
 import SuccessMessage from './formParts/SuccessMessage';
 import OptionalBookingFields from './formParts/OptionalBookingFields';
-import { isInt } from '../../_lib/utils';
-import {
-  calculatePersons,
-  initializeBookingFields,
-  matchCosts,
-  normalizeBookingField,
-  setByString
-} from './formParts/BookingHelpers';
+import { normalizeBookingField } from './formParts/BookingHelpers';
+import type { BookingFormErrors } from './formParts/formState';
+import { createFormStore } from './formParts/formStore';
+import { useFormStore } from './formParts/useFormStore';
 import OptionalCosts from './formParts/OptionalCosts';
 import Guests from './formParts/Guests';
-import { validateForm } from './formParts/Validations';
-import { PossibleValues, SingleBookingFieldType } from './formParts/form_types';
+import { SingleBookingFieldType } from './formParts/form_types';
 import { HouseType } from '../../types';
 import type { AppPortalSite } from '../loadPortalSite';
 import ArticleExtras, { type Refusal } from './formParts/ArticleExtras';
@@ -67,39 +57,6 @@ interface Props {
   booking?: BookingType;
 }
 
-function createTouchedState(
-  bookingFields: SingleBookingFieldType[],
-  values: PossibleValues
-): BookingFormTouched {
-  let touched: BookingFormTouched = {
-    adults: true,
-    children: true,
-    babies: true,
-    cancel_insurance: true
-  };
-
-  bookingFields.forEach((field) => {
-    touched = setByString(
-      touched,
-      isInt(field.id) ? `extra_fields.booking_field_${field.id}` : field.id,
-      true
-    );
-  });
-
-  if (Number(values.discount) > 0) {
-    touched.discount_reason = true;
-  }
-
-  if (values.cancel_insurance === '1' || values.cancel_insurance === '2') {
-    ['address', 'house_number', 'zipcode', 'city'].forEach((fieldName) => {
-      touched = setByString(touched, fieldName, true);
-    });
-    touched = setByString(touched, 'extra_fields.date_of_birth', true);
-  }
-
-  return touched;
-}
-
 function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const { persons, arrivalDate, departureDate } = useContext(CalendarContext);
   const { locale, portalCode, objectCode, apiUrl } = useContext(AppContext);
@@ -107,62 +64,33 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const dispatch = useContext(CalendarContextDispatch);
   const pitch = useContext(PitchContext);
   const { options, bookingFormConfiguration } = PortalSite;
-  const bookingFields = (options.bookingFields as SingleBookingFieldType[]).map(
-    normalizeBookingField
+  const bookingFields = useMemo(
+    () =>
+      (options.bookingFields as SingleBookingFieldType[]).map(
+        normalizeBookingField
+      ),
+    [options.bookingFields]
   );
   const bookingPrice = house.booking_price!;
   const optionalCosts = bookingPrice.optional_house_costs;
   const personsReduced = persons > house.persons;
 
-  const createInitialValues = useCallback((): PossibleValues => {
-    // The map offers more persons than a small pitch may hold; the form says
-    // so below the stay details (personsReduced).
-    const adults = Math.min(persons, house.persons);
-
-    const defaultValues = {
-      ...initializeBookingFields(bookingFields),
+  const [store] = useState(() =>
+    createFormStore({
+      house,
+      bookingFields,
       arrivalDate: arrivalDate!,
       departureDate: departureDate!,
-      is_option: 'false' as const,
-      costs: matchCosts({}, optionalCosts),
-      adults,
-      children: 0,
-      babies: 0,
-      persons: adults,
-      discount: 0,
-      country: 'nl',
-      cancel_insurance: '0' as const,
-      discount_code: '',
-      // Fixed at booking start; the selector is hidden once the form is open.
-      // An empty string is dropped from the payload on single-currency portals.
-      currency: selectedCurrency ?? '',
-      extra_fields: {}
-    };
-
-    return {
-      ...defaultValues,
-      persons: calculatePersons(house, defaultValues)
-    };
-  }, [
-    arrivalDate,
-    bookingFields,
-    departureDate,
-    house,
-    optionalCosts,
-    persons,
-    selectedCurrency
-  ]);
-
-  const [values, setValues] = useState<PossibleValues>(() =>
-    createInitialValues()
+      persons,
+      currency: selectedCurrency
+    })
   );
-  const [touched, setTouched] = useState<BookingFormTouched>({});
+  const form = useFormStore(store);
+  const { values, errors } = form;
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [error, setError] = useState<Error | null>(null);
   const [data, setData] = useState<CreateBookingResponse | null>(null);
-  // Validation errors returned by the API, keyed by booking field id.
-  const [serverErrors, setServerErrors] = useState<BookingFormErrors>({});
   // The calendar popover under the date strip and, on phones, the summary
   // sheet behind the pinned total.
   const [datesOpen, setDatesOpen] = useState(false);
@@ -171,12 +99,10 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const [articleLines, setArticleLines] = useState<BookingArticleLine[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const incompleteArticles = useRef<string[]>([]);
-  /** The guest entered something that leaving the form would lose. */
-  const edited = useRef(false);
   const changeArticles = useCallback(
     (lines: BookingArticleLine[], incomplete: string[]) => {
       incompleteArticles.current = incomplete;
-      if (lines.length + incomplete.length > 0) edited.current = true;
+      if (lines.length + incomplete.length > 0) store.markEdited();
       // Keep the identity when nothing changed, so the price is not refetched.
       // An equal line that is another object is another line of the guest.
       setArticleLines((current) =>
@@ -186,7 +112,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
           : lines
       );
     },
-    []
+    [store]
   );
   const refuseArticles = useCallback(
     (lines: RefusedLine[]) => setRefusal({ by: 'price', lines }),
@@ -197,76 +123,32 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   // dates are picked there too. That closes the form, so ask first.
   const openDates = useCallback(() => {
     if (!pitch) setDatesOpen(true);
-    else if (!edited.current || window.confirm(t('change_dates_loses_details')))
+    else if (
+      !store.isEdited() ||
+      window.confirm(t('change_dates_loses_details'))
+    )
       dispatch({ type: 'return' });
-  }, [dispatch, pitch]);
+  }, [dispatch, pitch, store]);
   const closeDates = useCallback(() => setDatesOpen(false), []);
 
   // Dates changed from the popover flow into the values the summary and the
   // payload are built from.
-  useEffect(() => {
-    if (!arrivalDate || !departureDate) return;
-    setValues((currentValues) =>
-      currentValues.arrivalDate === arrivalDate &&
-      currentValues.departureDate === departureDate
-        ? currentValues
-        : { ...currentValues, arrivalDate, departureDate }
-    );
-  }, [arrivalDate, departureDate]);
+  useLayoutEffect(() => {
+    if (arrivalDate && departureDate)
+      store.setDates(arrivalDate, departureDate);
+  }, [arrivalDate, departureDate, store]);
 
-  // Other dates can come with other extras. A choice that is no longer on
-  // offer would be booked without the guest seeing it.
-  useEffect(() => {
-    setValues((currentValues) => {
-      const costs = matchCosts(currentValues.costs, optionalCosts);
-      return costs === currentValues.costs
-        ? currentValues
-        : { ...currentValues, costs };
-    });
-  }, [optionalCosts]);
+  // Other dates come with another price and maybe other extras.
+  useLayoutEffect(() => {
+    store.setSubject({ house, bookingFields });
+  }, [house, bookingFields, store]);
 
   const reset = useCallback(() => {
     setError(null);
-    setServerErrors({});
-  }, []);
-
-  const setFieldValue = useCallback(
-    (name: string, value: unknown) => {
-      edited.current = true;
-      // A server-side error for this field is stale as soon as it is edited.
-      setServerErrors((currentErrors) =>
-        currentErrors[name] === undefined
-          ? currentErrors
-          : { ...currentErrors, [name]: undefined }
-      );
-
-      setValues((currentValues) => {
-        let nextValues = setByString(currentValues, name, value);
-
-        if (['adults', 'children', 'babies'].includes(name)) {
-          nextValues = {
-            ...nextValues,
-            persons: calculatePersons(house, nextValues)
-          };
-        }
-
-        return nextValues;
-      });
-    },
-    [house]
-  );
-
-  const setFieldTouched = useCallback((name: string, isTouched = true) => {
-    setTouched((currentTouched: BookingFormTouched) =>
-      setByString(currentTouched, name, isTouched)
-    );
-  }, []);
+    store.setServerErrors({});
+  }, [store]);
 
   const sessionIdentifier = getSessionIdentifier();
-  const errors: BookingFormErrors = useMemo(
-    () => ({ ...serverErrors, ...validateForm(values, house, bookingFields) }),
-    [bookingFields, house, serverErrors, values]
-  );
 
   const handleSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
@@ -285,12 +167,9 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         });
       };
 
-      const nextErrors = validateForm(values, house, bookingFields);
-
-      setTouched(createTouchedState(bookingFields, values));
-
-      if (Object.keys(nextErrors).length > 0) {
-        trackFormError(Object.keys(nextErrors));
+      const invalidFields = Object.keys(store.validate());
+      if (invalidFields.length > 0) {
+        trackFormError(invalidFields);
         return;
       }
 
@@ -302,14 +181,14 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
 
       setIsSubmitting(true);
       setError(null);
-      setServerErrors({});
+      store.setServerErrors({});
 
       try {
         const booking = await createBooking({
           apiUrl,
           locale,
           payload: buildBookingPayload({
-            values,
+            values: store.getState().values,
             objectCode,
             portalCode,
             locale,
@@ -381,7 +260,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
           )) {
             fieldErrors[field] = messages.join(' ');
           }
-          setServerErrors(fieldErrors);
+          store.setServerErrors(fieldErrors);
           trackFormError(Object.keys(submitError.fieldErrors));
         }
       } finally {
@@ -394,13 +273,12 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       bookingFields,
       bookingFormConfiguration,
       dispatch,
-      house,
       locale,
       objectCode,
       pitch,
       portalCode,
       sessionIdentifier,
-      values
+      store
     ]
   );
 
@@ -421,7 +299,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     <>
       <Summary
         house={house}
-        values={values}
+        form={form}
         articles={articleLines}
         onChangeDates={openDates}
         onPrices={setPrices}
@@ -465,158 +343,146 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   );
 
   return (
-    <BookingFormContext.Provider
-      value={{
-        values,
-        errors,
-        touched,
-        isSubmitting,
-        setFieldValue,
-        setFieldTouched
-      }}
-    >
-      <form className="form bu-booking" onSubmit={handleSubmit}>
-        {isSubmitting && (
-          <div className="return-message">Creating booking...</div>
-        )}
-        {error && (
-          <Modal show={true} onClose={reset}>
-            <ApiError errors={error} />
-          </Modal>
-        )}
-        {data && (
-          <Modal show={true}>
-            <SuccessMessage />
-          </Modal>
-        )}
+    <form className="form bu-booking" onSubmit={handleSubmit}>
+      {isSubmitting && (
+        <div className="return-message">Creating booking...</div>
+      )}
+      {error && (
+        <Modal show={true} onClose={reset}>
+          <ApiError errors={error} />
+        </Modal>
+      )}
+      {data && (
+        <Modal show={true}>
+          <SuccessMessage />
+        </Modal>
+      )}
 
-        <div className="bu-booking-head">
-          <button
-            type="button"
-            className="return-link bu-link-button"
-            onClick={() => {
-              dispatch({
-                type: 'return'
-              });
-            }}
-          >
-            {t(pitch ? 'return_to_map' : 'return_to_calendar')}
-          </button>
-          {pitch && <h2 className="bu-booking-pitch">{pitch.name}</h2>}
-          <DateStrip
+      <div className="bu-booking-head">
+        <button
+          type="button"
+          className="return-link bu-link-button"
+          onClick={() => {
+            dispatch({
+              type: 'return'
+            });
+          }}
+        >
+          {t(pitch ? 'return_to_map' : 'return_to_calendar')}
+        </button>
+        {pitch && <h2 className="bu-booking-pitch">{pitch.name}</h2>}
+        <DateStrip
+          house={house}
+          persons={values.persons}
+          onChange={openDates}
+        />
+        {datesOpen && (
+          <DatePopover
             house={house}
-            persons={values.persons}
-            onChange={openDates}
+            numberOfMonths={popoverMonths}
+            numberOfMonthsInARow={popoverMonths}
+            onClose={closeDates}
           />
-          {datesOpen && (
-            <DatePopover
+        )}
+      </div>
+
+      <div className="bu-booking-body">
+        <div className="form-content">
+          <div className="form-section bup-16">
+            <h2>{t('stay_details')}</h2>
+            {personsReduced && (
+              <p className="bu-notice persons-reduced" role="status">
+                {t('persons_reduced_to_max', { count: house.persons })}
+              </p>
+            )}
+            <Guests
+              bookingFormConfiguration={bookingFormConfiguration}
               house={house}
-              numberOfMonths={popoverMonths}
-              numberOfMonthsInARow={popoverMonths}
-              onClose={closeDates}
+              form={form}
+            />
+
+            {errors.max_persons && (
+              <div className="error-message bu-error-message persons">
+                {errors.max_persons}
+              </div>
+            )}
+          </div>
+          <Discount
+            house={house}
+            bookingFormConfiguration={bookingFormConfiguration}
+            form={form}
+          />
+
+          <Insurances house={house} form={form} />
+
+          <OptionalCosts
+            costs={optionalCosts}
+            currency={bookingPrice.currency}
+            form={form}
+          />
+
+          {articles.length > 0 && (
+            <ArticleExtras
+              articles={articles}
+              arrival={values.arrivalDate.date}
+              departure={values.departureDate.date}
+              currency={selectedCurrency}
+              onChange={changeArticles}
+              refusal={refusal}
             />
           )}
+
+          <OptionalBookingFields
+            bookingFields={bookingFields}
+            PortalSite={PortalSite}
+            form={form}
+          />
         </div>
 
-        <div className="bu-booking-body">
-          <div className="form-content">
-            <div className="form-section bup-16">
-              <h2>{t('stay_details')}</h2>
-              {personsReduced && (
-                <p className="bu-notice persons-reduced" role="status">
-                  {t('persons_reduced_to_max', { count: house.persons })}
-                </p>
-              )}
-              <Guests
-                bookingFormConfiguration={bookingFormConfiguration}
-                house={house}
-              />
-
-              {errors.max_persons && (
-                <div className="error-message bu-error-message persons">
-                  {errors.max_persons}
-                </div>
-              )}
-            </div>
-            <Discount
-              errors={errors}
-              house={house}
-              bookingFormConfiguration={bookingFormConfiguration}
-              values={values}
-            />
-
-            <Insurances house={house} values={values} />
-
-            <OptionalCosts
-              costs={optionalCosts}
-              currency={bookingPrice.currency}
-            />
-
-            {articles.length > 0 && (
-              <ArticleExtras
-                articles={articles}
-                arrival={values.arrivalDate.date}
-                departure={values.departureDate.date}
-                currency={selectedCurrency}
-                onChange={changeArticles}
-                refusal={refusal}
-              />
-            )}
-
-            <OptionalBookingFields
-              bookingFields={bookingFields}
-              errors={errors}
-              touched={touched}
-              PortalSite={PortalSite}
-              values={values}
-            />
-          </div>
-
-          <div className={`form-sum bup-16${summaryOpen ? ' bu-open' : ''}`}>
-            <div className="bu-sheet-head">
-              <span className="bu-sheet-title">{t('your_booking')}</span>
-              <button
-                type="button"
-                className="bu-sheet-close"
-                aria-label={t('close')}
-                onClick={() => setSummaryOpen(false)}
-              >
-                <Close size={18} />
-              </button>
-            </div>
-            {summary}
-          </div>
-          {summaryOpen && (
+        <div className={`form-sum bup-16${summaryOpen ? ' bu-open' : ''}`}>
+          <div className="bu-sheet-head">
+            <span className="bu-sheet-title">{t('your_booking')}</span>
             <button
               type="button"
-              className="bu-form-backdrop"
+              className="bu-sheet-close"
               aria-label={t('close')}
               onClick={() => setSummaryOpen(false)}
-            />
-          )}
+            >
+              <Close size={18} />
+            </button>
+          </div>
+          {summary}
         </div>
-
-        {/* phones: the total pinned at the bottom opens the summary sheet */}
-        <div className="bu-form-bar">
+        {summaryOpen && (
           <button
             type="button"
-            className="bu-form-bar-total"
-            aria-expanded={summaryOpen}
-            onClick={() => setSummaryOpen(true)}
-          >
-            <span className="bu-form-bar-amount">{total ?? '—'}</span>
-            <span className="bu-form-bar-hint">{t('view_breakdown')}</span>
-          </button>
-          <button
-            className="bu-form-bar-submit"
-            type="submit"
-            disabled={isSubmitting}
-          >
-            {submitLabel}
-          </button>
-        </div>
-      </form>
-    </BookingFormContext.Provider>
+            className="bu-form-backdrop"
+            aria-label={t('close')}
+            onClick={() => setSummaryOpen(false)}
+          />
+        )}
+      </div>
+
+      {/* phones: the total pinned at the bottom opens the summary sheet */}
+      <div className="bu-form-bar">
+        <button
+          type="button"
+          className="bu-form-bar-total"
+          aria-expanded={summaryOpen}
+          onClick={() => setSummaryOpen(true)}
+        >
+          <span className="bu-form-bar-amount">{total ?? '—'}</span>
+          <span className="bu-form-bar-hint">{t('view_breakdown')}</span>
+        </button>
+        <button
+          className="bu-form-bar-submit"
+          type="submit"
+          disabled={isSubmitting}
+        >
+          {submitLabel}
+        </button>
+      </div>
+    </form>
   );
 }
 

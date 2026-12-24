@@ -5,6 +5,7 @@ import Summary from '..';
 import { AppContext } from '../../../AppContext';
 import { CurrencyContext } from '../../../CurrencyContext';
 import type { HouseType } from '../../../../types';
+import type { FormState } from '../../formParts/formState';
 import type { PossibleValues } from '../../formParts/form_types';
 import type { PricesType } from '../cost_types';
 
@@ -40,6 +41,14 @@ const values = {
   discount_code: 'CODE10',
   cancel_insurance: '1'
 } as unknown as PossibleValues;
+
+const formWith = (changes: Partial<PossibleValues> = {}): FormState => ({
+  values: { ...values, ...changes },
+  errors: {},
+  touched: {},
+  setFieldValue: () => undefined
+});
+const form = formWith();
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -92,7 +101,7 @@ function render(
             multiCurrency: true
           }}
         >
-          <Summary house={house} values={values} {...props} />
+          <Summary house={house} form={form} {...props} />
         </CurrencyContext.Provider>
       </AppContext.Provider>
     );
@@ -217,7 +226,7 @@ describe('Summary', () => {
 
   it('refetches when the request changes and cleans up on unmount', () => {
     render();
-    render({ values: { ...values, discount: 20 } });
+    render({ form: formWith({ discount: 20 }) });
 
     expect(mockUnmountCosts).toHaveBeenCalledTimes(1);
     expect(mockMountCostSummary).toHaveBeenCalledTimes(2);

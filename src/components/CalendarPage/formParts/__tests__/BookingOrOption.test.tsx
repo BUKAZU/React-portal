@@ -2,6 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import BookingOrOption from '../BookingOrOption';
+import type { FormState } from '../formState';
 import { HouseType } from '../../../../types';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,10 +38,17 @@ afterEach(() => {
   container.remove();
 });
 
+const form: FormState = {
+  values: { is_option: 'false' } as unknown as FormState['values'],
+  errors: {},
+  touched: {},
+  setFieldValue: () => undefined
+};
+
 function renderBookingOrOption(housePatch: Partial<typeof baseHouse> = {}) {
   const house = { ...baseHouse, ...housePatch };
   act(() => {
-    root.render(<BookingOrOption house={house as unknown as HouseType} />);
+    root.render(<BookingOrOption house={house} form={form} />);
   });
 }
 

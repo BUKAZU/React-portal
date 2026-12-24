@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import OptionalBookingFields from '../OptionalBookingFields';
-import { BookingFormContext } from '../../BookingFormContext';
 import { setByString } from '../BookingHelpers';
 import { loadCountries } from '../../../../_lib/countries';
 
@@ -58,33 +57,20 @@ function OptionalFieldsHarness({
   portalSite: typeof mockPortalSite;
 }) {
   const [values, setValues] = useState(initialValues);
-  const [touched, setTouched] = useState(initialTouched);
 
   return (
-    <BookingFormContext.Provider
-      value={{
+    <OptionalBookingFields
+      bookingFields={bookingFields}
+      PortalSite={portalSite}
+      form={{
         values: values as any,
         errors,
-        touched,
-        isSubmitting: false,
+        touched: initialTouched,
         setFieldValue: (name, value) => {
           setValues((currentValues) => setByString(currentValues, name, value));
-        },
-        setFieldTouched: (name, value = true) => {
-          setTouched((currentTouched) =>
-            setByString(currentTouched, name, value)
-          );
         }
       }}
-    >
-      <OptionalBookingFields
-        bookingFields={bookingFields}
-        errors={errors}
-        touched={touched}
-        PortalSite={portalSite}
-        values={values as any}
-      />
-    </BookingFormContext.Provider>
+    />
   );
 }
 

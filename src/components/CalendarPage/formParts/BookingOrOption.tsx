@@ -1,13 +1,16 @@
 import React from 'react';
 import { HouseType } from '../../../types';
-import { useBookingFormContext } from '../BookingFormContext';
 import { mountBookingOrOption } from './bookingOrOptionView';
+import type { FormState } from './formState';
 import PlainViewHost from './PlainViewHost';
 
-/** React host for the plain-TS choice (`mountBookingOrOption`). */
-function BookingOrOption({ house }: { house: HouseType }): React.JSX.Element {
-  const form = useBookingFormContext();
+interface Props {
+  house: HouseType;
+  form: FormState;
+}
 
+/** React host for the plain-TS choice (`mountBookingOrOption`). */
+function BookingOrOption({ house, form }: Props): React.JSX.Element {
   return <PlainViewHost mount={mountBookingOrOption} props={{ house, form }} />;
 }
 
