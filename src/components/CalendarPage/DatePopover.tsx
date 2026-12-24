@@ -1,15 +1,15 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { t } from '../../intl';
-import { startOfMonth } from '../../_lib/date_helper';
-import { BuDate, HouseType } from '../../types';
+import React, { useContext, useEffect, useRef } from 'react';
+import { HouseType } from '../../types';
+import { AppContext } from '../AppContext';
 import {
   CalendarContext,
-  CalendarContextDispatch,
-  CalendarProvider
+  CalendarContextDispatch
 } from './CalendarParts/CalendarContext';
-import Legend from './CalendarParts/Legend';
-import Months from './CalendarParts/Months';
-import AssistanceMessage from './formParts/AssistanceMessage';
+import {
+  mountDatePopover,
+  type DatePopover as PopoverView,
+  type DatePopoverProps
+} from './datesView';
 
 interface Props {
   house: HouseType;
@@ -18,125 +18,63 @@ interface Props {
   onClose: () => void;
 }
 
-interface BodyProps {
-  house: HouseType;
-  numberOfMonths: number;
-  numberOfMonthsInARow: number;
-  onClose: () => void;
-  onApply: (arrivalDate: BuDate, departureDate: BuDate) => void;
-}
-
 /**
- * The calendar inside the popover works on its own copy of the dates, so the
- * form keeps its stay until "Done" applies the new one.
- */
-function PopoverBody({
-  house,
-  numberOfMonths,
-  numberOfMonthsInARow,
-  onClose,
-  onApply
-}: BodyProps): JSX.Element {
-  const { selectedDate, arrivalDate, departureDate } =
-    useContext(CalendarContext);
-  const [currentMonth, setCurrentMonth] = useState(() =>
-    startOfMonth(selectedDate ?? new Date())
-  );
-
-  return (
-    <>
-      <AssistanceMessage house={house} />
-      <Months
-        house={house}
-        numberOfMonths={numberOfMonths}
-        numberOfMonthsInARow={numberOfMonthsInARow}
-        currentMonth={currentMonth}
-        changeMonth={setCurrentMonth}
-      />
-      <div className="bu-popover-footer">
-        <Legend house={house} />
-        <div className="bu-popover-actions">
-          <button type="button" className="bu-button-ghost" onClick={onClose}>
-            {t('close')}
-          </button>
-          <button
-            type="button"
-            className="bu-button-primary"
-            disabled={!arrivalDate || !departureDate}
-            onClick={() => {
-              if (arrivalDate && departureDate) {
-                onApply(arrivalDate, departureDate);
-              }
-            }}
-          >
-            {t('done')}
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
-
-/**
- * Reopens the calendar under the date strip. Clicking outside or pressing
- * Escape closes it without changes; "Done" hands the new dates to the form.
+ * React host for the plain-TS date popover (`mountDatePopover`). The popover
+ * starts from the form's stay and hands the new dates to the calendar
+ * reducer when the visitor presses "Done".
  */
 function DatePopover({
   house,
   numberOfMonths,
   numberOfMonthsInARow,
   onClose
-}: Props): JSX.Element {
+}: Props): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null);
+  const view = useRef<PopoverView | null>(null);
   const booking = useContext(CalendarContext);
   const dispatch = useContext(CalendarContextDispatch);
+  const { portalCode, objectCode, locale, apiUrl } = useContext(AppContext);
+
+  const props: DatePopoverProps = {
+    house,
+    numberOfMonths,
+    numberOfMonthsInARow,
+    config: { apiUrl, locale, portalCode, objectCode },
+    booking,
+    onClose,
+    onApply: (arrivalDate, departureDate) =>
+      dispatch({ type: 'set_dates', arrivalDate, departureDate })
+  };
+  const latest = useRef(props);
+  latest.current = props;
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
+    const mounted = mountDatePopover(
+      ref.current as HTMLDivElement,
+      latest.current
+    );
+    view.current = mounted;
+    return () => {
+      mounted.destroy();
+      view.current = null;
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
 
-  return (
-    <>
-      <button
-        type="button"
-        className="bu-popover-backdrop"
-        aria-label={t('close')}
-        onClick={onClose}
-      />
-      <div
-        className="bu-popover"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('change_dates')}
-      >
-        <CalendarProvider
-          initialState={{
-            selectedDate: booking.selectedDate,
-            arrivalDate: booking.arrivalDate,
-            departureDate: booking.departureDate,
-            persons: booking.persons,
-            bookingStarted: true
-          }}
-        >
-          <PopoverBody
-            house={house}
-            numberOfMonths={numberOfMonths}
-            numberOfMonthsInARow={numberOfMonthsInARow}
-            onClose={onClose}
-            onApply={(arrivalDate, departureDate) => {
-              dispatch({ type: 'set_dates', arrivalDate, departureDate });
-              onClose();
-            }}
-          />
-        </CalendarProvider>
-      </div>
-    </>
-  );
+  useEffect(() => {
+    view.current?.update(latest.current);
+  }, [
+    house,
+    numberOfMonths,
+    numberOfMonthsInARow,
+    apiUrl,
+    locale,
+    portalCode,
+    objectCode,
+    onClose,
+    dispatch
+  ]);
+
+  return <div ref={ref} style={{ display: 'contents' }} />;
 }
 
 export default DatePopover;

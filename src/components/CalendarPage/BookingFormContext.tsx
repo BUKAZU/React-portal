@@ -48,8 +48,7 @@ export function useBookingFormContext(): BookingFormContextValue {
 }
 
 export function useBookingField(name: string) {
-  const { values, errors, touched, setFieldValue } =
-    useBookingFormContext();
+  const { values, errors, touched, setFieldValue } = useBookingFormContext();
 
   const directError = errors[name];
   const nestedError = byString(errors, name);

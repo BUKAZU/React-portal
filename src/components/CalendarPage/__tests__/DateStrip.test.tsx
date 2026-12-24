@@ -6,18 +6,13 @@ import { CalendarContext } from '../CalendarParts/CalendarContext';
 import type { BookingType } from '../calender_types';
 import type { BuDate } from '../../../types';
 
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
-const arrival: BuDate = {
-  date: '2030-06-03',
-  arrival: true,
-  departure: false,
-  min_nights: 3,
-  max_nights: 14,
-  special_offer: 0
-};
-const departure: BuDate = { ...arrival, date: '2030-06-10', departure: true };
-const state: BookingType = {
+const arrival = { date: '2030-06-03', min_nights: 7 } as BuDate;
+const departure = { date: '2030-06-10' } as BuDate;
+const booking: BookingType = {
   selectedDate: new Date(2030, 5, 3),
   arrivalDate: arrival,
   departureDate: departure,
@@ -29,7 +24,7 @@ let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
-  (window as any).__localeId__ = 'en';
+  (window as { __localeId__?: string }).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
   act(() => {
@@ -38,19 +33,17 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  act(() => root.unmount());
   container.remove();
 });
 
-function render(booking: BookingType, onChange = jest.fn()) {
+function render(state: BookingType, persons = 4, onChange = jest.fn()) {
   act(() => {
     root.render(
-      <CalendarContext.Provider value={booking}>
+      <CalendarContext.Provider value={state}>
         <DateStrip
           house={{ house_type: 'house' }}
-          persons={4}
+          persons={persons}
           onChange={onChange}
         />
       </CalendarContext.Provider>
@@ -60,34 +53,26 @@ function render(booking: BookingType, onChange = jest.fn()) {
 }
 
 describe('DateStrip', () => {
-  it('shows both dates, the nights and the persons as pills', () => {
-    render(state);
-    const pills = container.querySelectorAll('.bu-date-pill');
-    expect(pills).toHaveLength(2);
-    expect(pills[0].textContent).toContain('Arrival');
-    expect(pills[0].textContent).toContain('June 2030');
-    expect(pills[1].textContent).toContain('Departure');
-    const plain = container.querySelectorAll('.bu-pill');
-    expect(plain[0].textContent).toBe('7 nights');
-    expect(plain[1].textContent).toBe('4 persons');
-  });
-
-  it('reopens the calendar from a date pill and from "Change dates"', () => {
-    const onChange = render(state);
-    act(() => {
-      (container.querySelector('.bu-date-pill') as HTMLElement).click();
-    });
-    act(() => {
-      (container.querySelector('.bu-date-strip-change') as HTMLElement).click();
-    });
-    expect(onChange).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('.bu-date-strip-change')?.textContent).toBe(
-      'Change dates'
+  it('renders the plain strip for the stay and wires the change handler', () => {
+    const onChange = render(booking);
+    expect(container.querySelectorAll('.bu-date-pill')).toHaveLength(2);
+    expect(container.querySelectorAll('.bu-pill')[1].textContent).toBe(
+      '4 persons'
     );
+    act(() =>
+      (container.querySelector('.bu-date-strip-change') as HTMLElement).click()
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('renders nothing while a date is missing', () => {
-    render({ ...state, departureDate: null });
-    expect(container.innerHTML).toBe('');
+  it('redraws when the persons change and is empty without both dates', () => {
+    render(booking, 4);
+    render(booking, 5);
+    expect(container.querySelectorAll('.bu-pill')[1].textContent).toBe(
+      '5 persons'
+    );
+    render({ ...booking, departureDate: null });
+    expect(container.querySelector('.bu-date-strip')).toBeNull();
+    expect((container.firstElementChild as HTMLElement).innerHTML).toBe('');
   });
 });

@@ -115,8 +115,14 @@ jest.mock('../Summary', () => {
   };
 });
 // The popover's calendar grid has its own tests.
-jest.mock('../CalendarParts/Months', () => () => <div data-testid="months" />);
-jest.mock('../CalendarParts/Legend', () => () => <div data-testid="legend" />);
+// The popover mounts the plain months grid, covered by its own tests.
+jest.mock('../CalendarParts/calendarView', () => ({
+  ...jest.requireActual('../CalendarParts/calendarView'),
+  mountMonths: (node: HTMLElement) => {
+    node.innerHTML = '<div data-testid="months"></div>';
+    return { update: () => undefined, destroy: () => node.replaceChildren() };
+  }
+}));
 jest.mock('../formParts/SuccessMessage', () => () => (
   <div data-testid="success-message" />
 ));
