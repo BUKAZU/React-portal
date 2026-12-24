@@ -11,7 +11,8 @@ import type { Article } from '../../../_lib/articles';
 import {
   ArticleRefusedError,
   isWholeStay,
-  nightlyAmount
+  nightlyAmount,
+  type RefusedLine
 } from '../../../_lib/article_extras';
 import { periodLabel } from '../../ArticlesPage/shared';
 import { createModal } from '../../Modal/modal';
@@ -313,6 +314,8 @@ interface CostSummaryOptions {
   articles?: Article[];
   /** Reports the latest price calculation (null when it failed). */
   onPrices?: (prices: PricesType | null) => void;
+  /** Reports the article lines that stand in the way of a price. */
+  onRefused?: (lines: RefusedLine[]) => void;
 }
 
 /**
@@ -327,7 +330,7 @@ interface CostSummaryOptions {
 export function mountCostSummary(
   container: HTMLElement,
   request: PriceRequest,
-  { articles, onPrices }: CostSummaryOptions = {}
+  { articles, onPrices, onRefused }: CostSummaryOptions = {}
 ): () => void {
   let cancelled = false;
   if (container.querySelector('.costs-section')) {
@@ -350,6 +353,7 @@ export function mountCostSummary(
       )
     );
     onPrices?.(null);
+    if (error instanceof ArticleRefusedError) onRefused?.(error.lines);
   }
 
   fetchPrice(request).then(

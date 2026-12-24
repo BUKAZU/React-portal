@@ -5,7 +5,7 @@ import {
   isWholeStay,
   needsTime,
   nightlyAmount,
-  refusedCodes,
+  refusedLines,
   stayDays,
   stayNights
 } from '../article_extras';
@@ -67,12 +67,16 @@ describe('article extras rules', () => {
     ]);
   });
 
-  it('reads the refused codes', () => {
-    expect(refusedCodes({ refused_articles: [{ article: 'a' }, {}] })).toEqual([
-      'a'
+  it('reads the refused lines', () => {
+    expect(
+      refusedLines({
+        refused_articles: [{ article: 'a', index: 1, reason: 'full' }, {}]
+      })
+    ).toEqual([{ code: 'a', index: 1, reason: 'full' }]);
+    expect(refusedLines(null)).toEqual([]);
+    expect(refusedLines({})).toEqual([]);
+    expect(new ArticleRefusedError('no', [{ code: 'a' }]).lines).toEqual([
+      { code: 'a' }
     ]);
-    expect(refusedCodes(null)).toEqual([]);
-    expect(refusedCodes({})).toEqual([]);
-    expect(new ArticleRefusedError('no', ['a']).codes).toEqual(['a']);
   });
 });

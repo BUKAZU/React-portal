@@ -54,10 +54,11 @@ import { validateForm } from './formParts/Validations';
 import { PossibleValues, SingleBookingFieldType } from './formParts/form_types';
 import { HouseType } from '../../types';
 import type { AppPortalSite } from '../loadPortalSite';
-import ArticleExtras from './formParts/ArticleExtras';
+import ArticleExtras, { type Refusal } from './formParts/ArticleExtras';
 import {
   billableArticles,
-  type BookingArticleLine
+  type BookingArticleLine,
+  type RefusedLine
 } from '../../_lib/article_extras';
 
 interface Props {
@@ -168,7 +169,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [prices, setPrices] = useState<PricesType | null>(null);
   const [articleLines, setArticleLines] = useState<BookingArticleLine[]>([]);
-  const [refusal, setRefusal] = useState<{ codes: string[] } | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const incompleteArticles = useRef<string[]>([]);
   /** The guest entered something that leaving the form would lose. */
   const edited = useRef(false);
@@ -181,6 +182,10 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         JSON.stringify(current) === JSON.stringify(lines) ? current : lines
       );
     },
+    []
+  );
+  const refuseArticles = useCallback(
+    (lines: RefusedLine[]) => setRefusal({ lines }),
     []
   );
   const articles = billableArticles(house.articles);
@@ -287,7 +292,9 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
 
       // Booking without an article the guest added would be a surprise.
       if (incompleteArticles.current.length > 0) {
-        setRefusal({ codes: incompleteArticles.current });
+        setRefusal({
+          lines: incompleteArticles.current.map((code) => ({ code }))
+        });
         return;
       }
 
@@ -344,8 +351,17 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
           submitError instanceof CreateBookingError &&
           submitError.refusedArticles.length > 0
         ) {
-          setRefusal({ codes: submitError.refusedArticles });
+          setRefusal({ lines: submitError.refusedArticles });
           return;
+        }
+        // A clash found while confirming does not name the line.
+        if (
+          submitError instanceof CreateBookingError &&
+          submitError.status === 422 &&
+          !submitError.fieldErrors &&
+          articleLines.length > 0
+        ) {
+          setRefusal({ clash: true });
         }
         setError(
           submitError instanceof Error
@@ -407,6 +423,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
         articles={articleLines}
         onChangeDates={openDates}
         onPrices={setPrices}
+        onRefused={refuseArticles}
       />
       <div className="terms">
         {PortalSite.form_submit_text}{' '}

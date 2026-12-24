@@ -71,22 +71,39 @@ export function appendArticleParams(
   });
 }
 
-/** The article codes a 422 response refused, empty for other errors. */
-export function refusedCodes(body: unknown): string[] {
-  const refused = (body as { refused_articles?: { article?: string }[] } | null)
-    ?.refused_articles;
-  return (refused ?? [])
-    .map((line) => line.article)
-    .filter((code): code is string => !!code);
+/** One article line the API refused. */
+export interface RefusedLine {
+  code: string;
+  /** Position of the line in the request. */
+  index?: number;
+  reason?: string;
+}
+
+/** The article lines a 422 response refused, empty for other errors. */
+export function refusedLines(body: unknown): RefusedLine[] {
+  const refused = (
+    body as {
+      refused_articles?: {
+        article?: string;
+        index?: number;
+        reason?: string;
+      }[];
+    } | null
+  )?.refused_articles;
+  const lines: RefusedLine[] = [];
+  (refused ?? []).forEach(({ article, index, reason }) => {
+    if (article) lines.push({ code: article, index, reason });
+  });
+  return lines;
 }
 
 /** The API refused one of the articles, so there is no price for the whole. */
 export class ArticleRefusedError extends Error {
-  readonly codes: string[];
+  readonly lines: RefusedLine[];
 
-  constructor(message: string, codes: string[]) {
+  constructor(message: string, lines: RefusedLine[]) {
     super(message);
     this.name = 'ArticleRefusedError';
-    this.codes = codes;
+    this.lines = lines;
   }
 }

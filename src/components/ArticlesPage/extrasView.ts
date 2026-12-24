@@ -15,7 +15,8 @@ import {
   nightlyAmount,
   stayDays,
   stayNights,
-  type BookingArticleLine
+  type BookingArticleLine,
+  type RefusedLine
 } from '../../_lib/article_extras';
 import {
   durationOptions,
@@ -23,6 +24,12 @@ import {
   wallClock,
   type Slot
 } from '../../_lib/article_times';
+import {
+  isWithin,
+  overlappingQuantity,
+  quantityToCheck,
+  type BookedWindow
+} from '../../_lib/article_overlap';
 import { el } from '../../_lib/dom';
 import {
   chips,
@@ -31,6 +38,7 @@ import {
   errorMessage,
   field,
   money,
+  periodLabel,
   select
 } from './shared';
 
@@ -46,13 +54,17 @@ interface ExtrasOptions {
 export interface ExtrasView {
   element: HTMLElement;
   setStay: (arrival: string, departure: string) => void;
-  /** Points the guest at articles that stand in the way of booking. */
-  refuse: (codes: string[]) => void;
+  /** Points the guest at the lines that stand in the way of booking. */
+  refuse: (refused: RefusedLine[]) => void;
+  /** Something was taken, but the API does not say what: check every line. */
+  recheck: () => void;
   /** Call before dropping the view: late answers are ignored from then on. */
   dispose: () => void;
 }
 
+/** One line of an article; a rental can have several. */
 interface Pick {
+  id: number;
   date: string;
   minutes: number;
   time: string | null;
@@ -63,6 +75,15 @@ interface Pick {
   loading: boolean;
   problem: string;
   run: number;
+  /** Refused by the API: kept out until the guest changes the article. */
+  refused: boolean;
+}
+
+/** How a line stands next to the other lines of its article. */
+interface Standing {
+  bookable: boolean;
+  /** Units the earlier lines take at the same time. */
+  earlier: number;
 }
 
 /** With this few articles, search controls would only be in the way. */
@@ -77,9 +98,15 @@ export function createExtrasView({
   currency,
   onChange
 }: ExtrasOptions): ExtrasView {
-  const picks = new Map<string, Pick>();
-  /** Free windows per `code|date`, for the day filter. */
-  const dayWindows = new Map<string, TimeWindow[]>();
+  const picks = new Map<string, Pick[]>();
+  /** The line of each article that is open for editing. */
+  const opened = new Map<string, number>();
+  /** Free windows per `code|date|quantity`. */
+  const freeWindows = new Map<string, TimeWindow[]>();
+  const fetching = new Map<string, Promise<void>>();
+  /** The line ids of the lines last reported, in the same order. */
+  let sent: number[] = [];
+  let lastId = 0;
   const searchable = articles.length >= SEARCH_FROM;
   let days: string[] = [];
   let stay: StayDates = { arrival_date: '', departure_date: '' };
@@ -223,31 +250,85 @@ export function createExtrasView({
     });
   }
 
-  const isBookable = (article: Article, pick: Pick): boolean =>
-    !pick.loading &&
-    !!pick.quote &&
-    pick.quote.available &&
-    pick.quote.priced &&
-    (!isTimed(article) || !!pick.start);
+  const linesOf = (code: string): Pick[] => picks.get(code) ?? [];
+
+  function windowOf(start: string, minutes: number): TimeWindow {
+    return {
+      starts_at: start,
+      ends_at: new Date(Date.parse(start) + minutes * 60_000).toISOString()
+    };
+  }
+
+  const booked = (pick: Pick): BookedWindow => ({
+    ...windowOf(pick.start!, pick.minutes),
+    quantity: pick.quantity
+  });
+
+  /** Units the guest's other lines take while `pick` would start at `at`. */
+  function ownAt(article: Article, pick: Pick, at: string): number {
+    const others = linesOf(article.code).filter(
+      (other) => other !== pick && !other.refused && other.start
+    );
+    return overlappingQuantity(
+      windowOf(at, pick.minutes),
+      others.map(booked),
+      article
+    );
+  }
+
+  /**
+   * Like the API: a line counts what the lines before it take, so only the
+   * later of two clashing lines is held back.
+   */
+  function standings(article: Article): Map<Pick, Standing> {
+    const accepted: BookedWindow[] = [];
+    return new Map(
+      linesOf(article.code).map((pick) => {
+        const timed = isTimed(article);
+        const earlier =
+          timed && pick.start
+            ? overlappingQuantity(
+                windowOf(pick.start, pick.minutes),
+                accepted,
+                article
+              )
+            : 0;
+        const remaining = pick.quote?.remaining;
+        const bookable =
+          !pick.refused &&
+          !pick.loading &&
+          !!pick.quote &&
+          pick.quote.available &&
+          pick.quote.priced &&
+          (!timed ||
+            (!!pick.start &&
+              (remaining == null || pick.quantity + earlier <= remaining)));
+        if (bookable && timed) accepted.push(booked(pick));
+        return [pick, { bookable, earlier }];
+      })
+    );
+  }
 
   function emit(): void {
     if (disposed) return;
     const lines: BookingArticleLine[] = [];
     const incomplete: string[] = [];
+    sent = [];
     articles.forEach((article) => {
-      const pick = picks.get(article.code);
-      if (!pick) return;
-      if (!isBookable(article, pick)) {
-        incomplete.push(article.code);
-        return;
-      }
-      lines.push({
-        code: article.code,
-        quantity: pick.quantity,
-        ...(isTimed(article) && {
-          starts_at: pick.start!,
-          duration_minutes: pick.minutes
-        })
+      standings(article).forEach(({ bookable }, pick) => {
+        if (!bookable) {
+          incomplete.push(article.code);
+          return;
+        }
+        sent.push(pick.id);
+        lines.push({
+          code: article.code,
+          quantity: pick.quantity,
+          ...(isTimed(article) && {
+            starts_at: pick.start!,
+            duration_minutes: pick.minutes
+          })
+        });
       });
     });
     onChange(lines, incomplete);
@@ -258,10 +339,67 @@ export function createExtrasView({
     render();
   }
 
+  const windowsKey = (code: string, date: string, quantity: number): string =>
+    `${code}|${date}|${quantity}`;
+
+  /** Fetches the free windows once; an unknown answer may be asked again. */
+  function loadWindows(
+    article: Article,
+    date: string,
+    quantity: number
+  ): Promise<void> {
+    const key = windowsKey(article.code, date, quantity);
+    let request = fetching.get(key);
+    if (!request) {
+      request = fetchFreeWindows(
+        config,
+        article.code,
+        date,
+        quantity,
+        objectCode
+      ).then(
+        (windows) => {
+          freeWindows.set(key, windows);
+          render();
+        },
+        () => {
+          fetching.delete(key);
+        }
+      );
+      fetching.set(key, request);
+    }
+    return request;
+  }
+
+  function forgetWindows(): void {
+    freeWindows.clear();
+    fetching.clear();
+  }
+
+  const sharedQuantity = (article: Article, pick: Pick, at: string): number =>
+    quantityToCheck(
+      pick.quantity,
+      ownAt(article, pick, at),
+      article.max_quantity_per_order
+    );
+
+  /** Whether a start time fits next to the guest's own lines. */
+  function fits(article: Article, pick: Pick, at: string): boolean {
+    const total = sharedQuantity(article, pick, at);
+    if (!total) return true;
+    const windows = freeWindows.get(windowsKey(article.code, pick.date, total));
+    if (!windows) {
+      // Offered until known; the quote still has the last word.
+      void loadWindows(article, pick.date, total);
+      return true;
+    }
+    return isWithin(windowOf(at, pick.minutes), windows);
+  }
+
   async function reload(article: Article, pick: Pick): Promise<void> {
     const mine = ++pick.run;
     const stale = (): boolean =>
-      mine !== pick.run || picks.get(article.code) !== pick;
+      mine !== pick.run || !linesOf(article.code).includes(pick);
     Object.assign(pick, { loading: true, quote: null, problem: '' });
     update();
     try {
@@ -279,20 +417,29 @@ export function createExtrasView({
         const slots = slotsFor(article, windows, pick.minutes);
         // A time that was already chosen is never swapped for another one:
         // when it is gone the guest has to pick again.
-        const slot = pick.start
-          ? slots.find((option) => option.at === pick.start)
-          : (slots.find((option) => option.time === pick.time) ?? slots[0]);
+        let slot = slots.find((option) => option.at === pick.start);
+        if (!pick.start) {
+          await Promise.all(
+            slots
+              .map((option) => sharedQuantity(article, pick, option.at))
+              .filter(Boolean)
+              .map((total) => loadWindows(article, pick.date, total))
+          );
+          if (stale()) return;
+          const open = slots.filter((option) => fits(article, pick, option.at));
+          slot =
+            open.find((option) => option.time === pick.time) ??
+            open.find((option) => !ownAt(article, pick, option.at)) ??
+            open[0];
+        }
         pick.start = slot?.at ?? pick.start;
         pick.time = slot?.time ?? pick.time;
         if (slot) {
-          window = {
-            starts_at: slot.at,
-            ends_at: new Date(
-              Date.parse(slot.at) + pick.minutes * 60_000
-            ).toISOString()
-          };
+          window = windowOf(slot.at, pick.minutes);
         } else {
-          pick.problem = t(slots.length ? 'time_taken' : 'no_times_available');
+          pick.problem = t(
+            pick.start && slots.length ? 'time_taken' : 'no_times_available'
+          );
         }
       }
       if (!isTimed(article) || window) {
@@ -323,60 +470,71 @@ export function createExtrasView({
     update();
   }
 
+  /** The guest changed the article: what was refused may fit now. */
+  function touched(code: string): void {
+    linesOf(code).forEach((pick) => (pick.refused = false));
+    notice.replaceChildren();
+  }
+
   function add(article: Article): void {
-    const durations = durationOptions(article);
+    const lines = linesOf(article.code);
+    const last = lines[lines.length - 1];
+    const taken = lines.map((line) => line.date);
     const pick: Pick = {
-      date: day || days[0],
-      minutes: durations[0],
-      time: time || null,
+      id: ++lastId,
+      date: day || (days.find((value) => !taken.includes(value)) ?? days[0]),
+      minutes: last?.minutes ?? durationOptions(article)[0],
+      time: time || (last?.time ?? null),
       start: null,
       quantity: 1,
       windows: [],
       quote: null,
       loading: true,
       problem: '',
-      run: 0
+      run: 0,
+      refused: false
     };
-    picks.set(article.code, pick);
-    notice.replaceChildren();
+    touched(article.code);
+    picks.set(article.code, [...lines, pick]);
+    opened.set(article.code, pick.id);
     void reload(article, pick);
   }
 
-  function remove(code: string): void {
-    picks.delete(code);
-    notice.replaceChildren();
+  /** Takes out one line, or without one the whole article. */
+  function remove(code: string, pick?: Pick): void {
+    const rest = pick ? linesOf(code).filter((line) => line !== pick) : [];
+    if (rest.length) picks.set(code, rest);
+    else picks.delete(code);
+    touched(code);
     update();
   }
 
   /** Whether the article has room on the filtered day; undefined while unknown. */
   function freeOnDay(article: Article): boolean | undefined {
     if (!day || !isTimed(article)) return undefined;
-    const key = `${article.code}|${day}`;
-    const windows = dayWindows.get(key);
+    const windows = freeWindows.get(windowsKey(article.code, day, 1));
     if (!windows) return undefined;
     const slots = slotsFor(article, windows, durationOptions(article)[0]);
     return time ? slots.some((slot) => slot.time === time) : slots.length > 0;
   }
 
   function loadDay(): void {
-    const chosen = day;
-    articles.filter(isTimed).forEach((article) => {
-      const key = `${article.code}|${chosen}`;
-      if (!chosen || dayWindows.has(key)) return;
-      void fetchFreeWindows(config, article.code, chosen, 1, objectCode)
-        .then((windows) => {
-          dayWindows.set(key, windows);
-          render();
-        })
-        // Unknown availability simply shows no badge.
-        .catch(() => undefined);
-    });
+    if (!day) return;
+    // Unknown availability simply shows no badge.
+    articles
+      .filter(isTimed)
+      .forEach((article) => void loadWindows(article, day, 1));
   }
 
-  function configurator(article: Article, pick: Pick): HTMLElement {
+  function configurator(
+    article: Article,
+    pick: Pick,
+    { bookable, earlier }: Standing
+  ): HTMLElement {
     const service = article.article_type === 'service';
     const durations = durationOptions(article);
     const change = (values: Partial<Pick>): void => {
+      touched(article.code);
       Object.assign(pick, values);
       void reload(article, pick);
     };
@@ -388,7 +546,7 @@ export function createExtrasView({
       nodes.forEach((node) =>
         node.setAttribute(
           'data-focus',
-          `${article.code}|${name}|${node.dataset.value}`
+          `${pick.id}|${name}|${node.dataset.value}`
         )
       );
       return [
@@ -398,15 +556,31 @@ export function createExtrasView({
     };
     const step = (delta: number, label: string, symbol: string) => {
       const node = button(symbol, 'bu-chip', () => {
-        const max = article.max_quantity_per_order ?? 10;
+        let max = article.max_quantity_per_order ?? 10;
+        const own =
+          isTimed(article) && pick.start ? ownAt(article, pick, pick.start) : 0;
+        const remaining = pick.quote?.remaining;
+        if (delta > 0 && own && remaining != null) {
+          max = Math.max(pick.quantity, Math.min(max, remaining - own));
+        }
         const quantity = Math.min(max, Math.max(1, pick.quantity + delta));
         if (quantity !== pick.quantity) change({ quantity });
       });
       node.setAttribute('aria-label', label);
-      node.setAttribute('data-focus', `${article.code}|step|${delta}`);
+      node.setAttribute('data-focus', `${pick.id}|step|${delta}`);
       return node;
     };
     const slots = slotsFor(article, pick.windows, pick.minutes);
+    const open = slots.filter(
+      (slot) => slot.at === pick.start || fits(article, pick, slot.at)
+    );
+    const own = pick.start ? ownAt(article, pick, pick.start) : 0;
+    let ownNote = '';
+    if (isTimed(article) && open.length < slots.length) {
+      ownNote = t('extra_times_hidden');
+    } else if (isTimed(article) && own) {
+      ownNote = t('extra_already_booked', { count: own });
+    }
     let ends = '';
     if (slots.some((slot) => slot.at === pick.start)) {
       const end = Date.parse(pick.start!) + pick.minutes * 60_000;
@@ -415,7 +589,7 @@ export function createExtrasView({
         time: `${dateLabel(date)}, ${at}`
       });
     }
-    if (isWholeStay(article) && isBookable(article, pick)) {
+    if (isWholeStay(article) && bookable) {
       const nights = stayNights(stay.arrival_date, stay.departure_date);
       ends =
         article.stay_price_basis === 'per_night'
@@ -434,6 +608,7 @@ export function createExtrasView({
           : t('for_whole_stay');
     }
     const deposit = Number(article.deposit_amount) * pick.quantity;
+    const problem = problemOf(pick, { bookable, earlier });
 
     return el(
       'div',
@@ -460,7 +635,7 @@ export function createExtrasView({
               t('start_time'),
               'time',
               chips(
-                slots.map((slot) => slot.at),
+                open.map((slot) => slot.at),
                 pick.start,
                 (at) => slots.find((slot) => slot.at === at)!.time,
                 (start) =>
@@ -472,6 +647,7 @@ export function createExtrasView({
             )
           ]
         : []),
+      ownNote ? el('span', { class: 'bu-extra-note' }, ownNote) : null,
       el(
         'div',
         { class: 'bu-article-quantity' },
@@ -486,9 +662,9 @@ export function createExtrasView({
         el(
           'span',
           { role: 'status' },
-          pick.loading ? t('loading') : pick.problem || ends
+          pick.loading ? t('loading') : problem || ends
         ),
-        isBookable(article, pick)
+        bookable
           ? el(
               'strong',
               {},
@@ -508,26 +684,110 @@ export function createExtrasView({
     );
   }
 
+  /** What keeps a line out of the booking, in words. */
+  function problemOf(pick: Pick, { bookable, earlier }: Standing): string {
+    if (pick.refused) return t('article_unavailable');
+    if (pick.problem) return pick.problem;
+    return !bookable && !pick.loading && earlier
+      ? t('extra_already_booked', { count: earlier })
+      : '';
+  }
+
+  /** `Sun 27 Dec, 09:00 – 11:00 · 2 h`, or only the day while unknown. */
+  function lineTitle(article: Article, pick: Pick): string {
+    if (!pick.start) return dateLabel(pick.date);
+    const { starts_at, ends_at } = windowOf(pick.start, pick.minutes);
+    return periodLabel(starts_at, ends_at, article.time_zone);
+  }
+
+  /** A line of an article that has several, opened one at a time. */
+  function lineRow(
+    article: Article,
+    pick: Pick,
+    standing: Standing
+  ): HTMLElement {
+    const open = opened.get(article.code) === pick.id;
+    const title = lineTitle(article, pick);
+    const problem = problemOf(pick, standing);
+    const toggle = button(
+      t(open ? 'close' : 'change'),
+      'bu-link-button',
+      () => {
+        if (open) opened.delete(article.code);
+        else opened.set(article.code, pick.id);
+        render();
+      }
+    );
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('data-focus', `${pick.id}|open`);
+    const drop = button(t('remove'), 'bu-link-button', () =>
+      remove(article.code, pick)
+    );
+    drop.setAttribute('aria-label', `${t('remove')} ${title}`);
+
+    return el(
+      'div',
+      { class: 'bu-extra-line', 'data-line': String(pick.id) },
+      el(
+        'div',
+        { class: 'bu-extra-line-head' },
+        el(
+          'div',
+          {},
+          el('strong', {}, title),
+          el(
+            'span',
+            { class: problem ? 'bu-extra-full' : 'bu-article-muted' },
+            [`${pick.quantity} ×`, problem].filter(Boolean).join(' · ')
+          )
+        ),
+        standing.bookable
+          ? el(
+              'strong',
+              {},
+              money(pick.quote!.sub_total!, pick.quote!.currency)
+            )
+          : null,
+        el('span', { class: 'bu-extra-line-actions' }, toggle, drop)
+      ),
+      open ? configurator(article, pick, standing) : null
+    );
+  }
+
   function row(article: Article): HTMLElement {
-    const pick = picks.get(article.code);
+    const lines = linesOf(article.code);
+    const several = lines.length > 1;
+    const [first] = lines;
+    const standing = standings(article);
     const free = freeOnDay(article);
     const stock =
       !isTimed(article) &&
-      pick?.quote?.remaining != null &&
-      pick.quote.remaining > 0 &&
-      pick.quote.remaining <= LOW_STOCK
-        ? t('only_left', { count: pick.quote.remaining })
+      first?.quote?.remaining != null &&
+      first.quote.remaining > 0 &&
+      first.quote.remaining <= LOW_STOCK
+        ? t('only_left', { count: first.quote.remaining })
         : '';
     const basis = article.stay_price_basis;
-    const toggle = pick
-      ? button(t('remove'), 'bu-link-button', () => remove(article.code))
-      : button(t('add'), 'bu-extra-secondary', () => add(article));
+    const toggle = several
+      ? el('strong', {}, t('extra_times_added', { count: lines.length }))
+      : first
+        ? button(t('remove'), 'bu-link-button', () => remove(article.code))
+        : button(t('add'), 'bu-extra-secondary', () => add(article));
     toggle.setAttribute('data-focus', `${article.code}|toggle`);
+    let another: HTMLElement | null = null;
+    if (first && isTimed(article)) {
+      another = button(
+        `+ ${t('extra_add_time')}`,
+        'bu-extra-secondary bu-extra-another',
+        () => add(article)
+      );
+      another.setAttribute('data-focus', `${article.code}|another`);
+    }
 
     return el(
       'div',
       {
-        class: `bu-extra-item${pick ? ' bu-added' : ''}`,
+        class: `bu-extra-item${first ? ' bu-added' : ''}`,
         'data-code': article.code
       },
       el(
@@ -556,9 +816,14 @@ export function createExtrasView({
               ),
           stock ? el('span', { class: 'bu-extra-full' }, stock) : null
         ),
-        free === false && !pick ? null : toggle
+        free === false && !first ? null : toggle
       ),
-      pick ? configurator(article, pick) : null
+      ...(several
+        ? lines.map((pick) => lineRow(article, pick, standing.get(pick)!))
+        : first
+          ? [configurator(article, first, standing.get(first)!)]
+          : []),
+      another
     );
   }
 
@@ -659,12 +924,21 @@ export function createExtrasView({
     if (event.key === 'Escape') setOpen(false);
   });
 
+  /** Whether the line still starts and ends between arrival and departure. */
+  function withinStay(article: Article, pick: Pick): boolean {
+    if (!days.includes(pick.date)) return false;
+    if (!pick.start) return true;
+    const { ends_at } = windowOf(pick.start, pick.minutes);
+    const end = wallClock(ends_at, article.time_zone).slice(0, 10);
+    return end <= days[days.length - 1];
+  }
+
   return {
     element,
     setStay(arrival, departure) {
       days = stayDays(arrival, departure);
       stay = { arrival_date: arrival, departure_date: departure };
-      dayWindows.clear();
+      forgetWindows();
       if (!days.includes(day)) day = '';
       daySelect.replaceChildren(
         el('option', { value: '' }, t('any_day')),
@@ -675,40 +949,72 @@ export function createExtrasView({
 
       const dropped: string[] = [];
       articles.forEach((article) => {
-        const pick = picks.get(article.code);
-        if (!pick) return;
-        if (isTimed(article) && !days.includes(pick.date)) {
-          picks.delete(article.code);
-          dropped.push(article.name);
-        } else {
-          void reload(article, pick);
-        }
+        if (!picks.has(article.code)) return;
+        const kept = linesOf(article.code).filter((pick) => {
+          if (!isTimed(article) || withinStay(article, pick)) return true;
+          dropped.push(
+            pick.start
+              ? `${article.name} (${lineTitle(article, pick)})`
+              : article.name
+          );
+          return false;
+        });
+        if (kept.length) picks.set(article.code, kept);
+        else picks.delete(article.code);
+        touched(article.code);
+        kept.forEach((pick) => void reload(article, pick));
       });
       notice.replaceChildren(
         ...dropped.map((name) => el('p', {}, t('extra_outside_stay', { name })))
       );
       update();
     },
-    refuse(codes) {
-      const refused = articles.filter((a) => codes.includes(a.code));
+    refuse(refused) {
+      const named: { article: Article; pick?: Pick }[] = [];
+      refused.forEach(({ code, index }) => {
+        const article = articles.find((item) => item.code === code);
+        if (!article) return;
+        const pick = linesOf(code).find(
+          (line) => index !== undefined && line.id === sent[index]
+        );
+        named.push({ article, pick });
+      });
       notice.replaceChildren(
         el('strong', {}, t('booking_not_made')),
-        ...refused.map((article) =>
-          el(
+        ...named.map(({ article, pick }) => {
+          const name =
+            pick && isTimed(article)
+              ? `${article.name} (${lineTitle(article, pick)})`
+              : article.name;
+          return el(
             'p',
             {},
-            t('extra_refused', { name: article.name }),
+            t('extra_refused', { name }),
             ' ',
-            button(t('remove'), 'bu-link-button', () => remove(article.code))
-          )
-        )
+            button(t('remove'), 'bu-link-button', () =>
+              remove(article.code, pick)
+            )
+          );
+        })
       );
       // Availability changed: fetch what is still free.
-      refused.forEach((article) => {
-        const pick = picks.get(article.code);
-        if (pick) void reload(article, pick);
+      forgetWindows();
+      named.forEach(({ article, pick }) => {
+        if (pick) {
+          pick.refused = true;
+          opened.set(article.code, pick.id);
+        }
+        const again = pick ? [pick] : linesOf(article.code);
+        again.forEach((line) => void reload(article, line));
       });
       element.scrollIntoView?.({ block: 'center' });
+    },
+    recheck() {
+      notice.replaceChildren(el('p', {}, t('extras_clash_hint')));
+      forgetWindows();
+      articles.forEach((article) =>
+        linesOf(article.code).forEach((pick) => void reload(article, pick))
+      );
     },
     dispose() {
       setOpen(false);

@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import ArticleExtras from '../ArticleExtras';
+import ArticleExtras, { type Refusal } from '../ArticleExtras';
 import { AppContext } from '../../../AppContext';
 import { createExtrasView } from '../../../ArticlesPage/extrasView';
 import { article } from '../../../../__mocks__/articleFixtures';
@@ -19,6 +19,7 @@ describe('ArticleExtras', () => {
       element: document.createElement('section'),
       setStay: jest.fn(),
       refuse: jest.fn(),
+      recheck: jest.fn(),
       dispose: jest.fn()
     };
     (createExtrasView as jest.Mock).mockReturnValue(view);
@@ -26,7 +27,7 @@ describe('ArticleExtras', () => {
     const root = createRoot(container);
     const onChange = jest.fn();
     const articles = [article()];
-    const render = (departure: string, refusal: { codes: string[] } | null) =>
+    const render = (departure: string, refusal: Refusal | null) =>
       act(() =>
         root.render(
           <AppContext.Provider
@@ -49,10 +50,12 @@ describe('ArticleExtras', () => {
       );
 
     render('2026-07-12', null);
-    render('2026-07-13', { codes: ['boat'] });
+    render('2026-07-13', { lines: [{ code: 'boat' }] });
     expect(createExtrasView).toHaveBeenCalledTimes(1);
     expect(view.setStay).toHaveBeenLastCalledWith('2026-07-10', '2026-07-13');
-    expect(view.refuse).toHaveBeenCalledWith(['boat']);
+    expect(view.refuse).toHaveBeenCalledWith([{ code: 'boat' }]);
+    render('2026-07-13', { clash: true });
+    expect(view.recheck).toHaveBeenCalledTimes(1);
     expect(container.querySelector('section')).not.toBeNull();
     act(() => root.unmount());
     expect(view.dispose).toHaveBeenCalled();

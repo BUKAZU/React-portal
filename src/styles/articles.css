@@ -379,6 +379,50 @@
       flex-direction: column;
     }
   }
+  /* One line of an article that has several. */
+  .bu-extra-line {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius);
+    > .bu-extra-config {
+      padding: 12px;
+      border-top: 1px solid var(--bu-line);
+    }
+  }
+  .bu-extra-line-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 12px;
+    background: #fafbfc;
+    > div {
+      display: flex;
+      flex: 1 1 180px;
+      min-width: 0;
+      flex-direction: column;
+    }
+    .bu-link-button {
+      min-height: 44px;
+    }
+  }
+  /* Change and Remove stay together when the row wraps. */
+  .bu-extra-line-actions {
+    display: flex;
+    gap: 12px;
+    margin-left: auto;
+  }
+  .bu-extra-another {
+    align-self: flex-start;
+  }
+  .bu-extra-note {
+    padding: 8px 12px;
+    border-left: 3px solid #b54708;
+    background: #fffaeb;
+    color: #7a2e0e;
+    font-size: 13px;
+  }
   .bu-extra-basis {
     font-size: 13px;
     font-weight: bold;

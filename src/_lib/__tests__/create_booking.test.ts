@@ -218,7 +218,7 @@ describe('refused articles', () => {
         locale: 'en',
         payload: {} as CreateBookingPayload
       })
-    ).rejects.toMatchObject({ refusedArticles: ['boat'] });
+    ).rejects.toMatchObject({ refusedArticles: [{ code: 'boat' }] });
   });
 });
 

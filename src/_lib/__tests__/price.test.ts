@@ -270,7 +270,7 @@ describe('articles on a price request', () => {
     refuse({ error: 'Full', refused_articles });
     await expect(fetchPrice(params)).rejects.toMatchObject({
       message: 'Full',
-      codes: ['boat']
+      lines: [{ code: 'boat' }]
     });
     refuse({ refused_articles });
     await expect(fetchPrice(params)).rejects.toMatchObject({ message: '' });
