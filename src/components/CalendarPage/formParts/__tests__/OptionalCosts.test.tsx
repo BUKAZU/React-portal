@@ -4,19 +4,9 @@ import { createRoot } from 'react-dom/client';
 import OptionalCosts from '../OptionalCosts';
 import { BookingFormContext } from '../../BookingFormContext';
 import { setByString } from '../BookingHelpers';
+import type { PossibleValues } from '../form_types';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-
-jest.mock('../../../Modal', () => ({ children, buttonText }: any) => (
-  <button type="button" data-testid="modal-button">
-    {buttonText}
-    {children}
-  </button>
-));
-
-jest.mock('../../../icons/info.svg', () => () => (
-  <span data-testid="info-icon" />
-));
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -135,6 +125,10 @@ describe('OptionalCosts – costs with max_available = 1', () => {
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
     expect(hidden().value).toBe('1');
+    // Updated in place, so the pressed button keeps the focus.
+    expect(container.querySelectorAll('.bu-segmented button')[1]).toBe(
+      buttons[1]
+    );
   });
 
   it('renders the cost label', () => {
@@ -171,22 +165,50 @@ describe('OptionalCosts – costs with max_available > 1', () => {
   });
 });
 
+describe('OptionalCosts – choosing a quantity', () => {
+  it('reports the quantity under the path of the cost', () => {
+    const setFieldValue = jest.fn();
+    act(() => {
+      root.render(
+        <BookingFormContext.Provider
+          value={{
+            values: {
+              costs: { towels: '1' }
+            } as unknown as PossibleValues,
+            errors: {},
+            touched: {},
+            isSubmitting: false,
+            setFieldValue,
+            setFieldTouched: () => undefined
+          }}
+        >
+          <OptionalCosts costs={[baseCost]} currency="GBP" />
+        </BookingFormContext.Provider>
+      );
+    });
+    const select = container.querySelector('select')!;
+    expect(select.value).toBe('1');
+    expect(container.textContent).toContain('£5.50 per person');
+    select.value = '2';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(setFieldValue).toHaveBeenCalledWith('costs[towels]', '2');
+  });
+});
+
 describe('OptionalCosts – description modal', () => {
   it('renders a modal button when a description is provided', () => {
     renderOptionalCosts([
       { ...baseCost, max_available: 1, description: 'Includes 2 towels' }
     ]);
-    expect(
-      container.querySelector('[data-testid="modal-button"]')
-    ).not.toBeNull();
+    expect(container.querySelector('.info-button')).not.toBeNull();
   });
 
   it('does not render a modal button when description is empty', () => {
     renderOptionalCosts([{ ...baseCost, max_available: 1, description: '' }]);
-    expect(container.querySelector('[data-testid="modal-button"]')).toBeNull();
+    expect(container.querySelector('.info-button')).toBeNull();
   });
 
-  it('shows the description text inside the modal', () => {
+  it('shows the description in a dialog', () => {
     renderOptionalCosts([
       {
         ...baseCost,
@@ -194,7 +216,11 @@ describe('OptionalCosts – description modal', () => {
         description: 'Includes 2 fresh towels per person'
       }
     ]);
-    expect(container.textContent).toContain(
+    act(() => {
+      container.querySelector<HTMLButtonElement>('.info-button')?.click();
+    });
+    expect(container.querySelector('dialog')?.open).toBe(true);
+    expect(container.querySelector('dialog p')?.textContent).toBe(
       'Includes 2 fresh towels per person'
     );
   });
