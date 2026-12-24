@@ -463,7 +463,7 @@ describe('mountCostSummary', () => {
     expect(onPrices).toHaveBeenCalledWith(null);
   });
 
-  it('drops a late response once cancelled and empties the container', async () => {
+  it('drops a late response once cancelled', async () => {
     const success = deferred<PricesType>();
     const failure = deferred<PricesType>();
     const onPrices = jest.fn();
@@ -471,7 +471,6 @@ describe('mountCostSummary', () => {
 
     mockFetchPrice.mockReturnValueOnce(success.promise);
     mountCostSummary(container, request, { onPrices })();
-    expect(container.childNodes).toHaveLength(0);
     success.resolve(prices());
 
     mockFetchPrice.mockReturnValueOnce(failure.promise);
@@ -479,7 +478,63 @@ describe('mountCostSummary', () => {
     failure.reject(new Error('late'));
 
     await settle();
-    expect(container.childNodes).toHaveLength(0);
+    expect(container.textContent).toBe('Loading...');
     expect(onPrices).not.toHaveBeenCalled();
+  });
+
+  describe('when the booking changes', () => {
+    async function shown(): Promise<HTMLElement> {
+      mockFetchPrice.mockResolvedValueOnce(prices());
+      const container = document.createElement('div');
+      mountCostSummary(container, request);
+      await settle();
+      return container;
+    }
+
+    it('keeps the current costs on screen, busy, until the new ones are in', async () => {
+      const container = await shown();
+      const old = container.firstElementChild;
+      const pending = deferred<PricesType>();
+      mockFetchPrice.mockReturnValueOnce(pending.promise);
+
+      mountCostSummary(container, request);
+      expect(container.firstElementChild).toBe(old);
+      expect(container.textContent).not.toContain('Loading...');
+      expect(container.getAttribute('aria-busy')).toBe('true');
+
+      pending.resolve(prices({ rent_price: 200 }));
+      await settle();
+      expect(container.firstElementChild).not.toBe(old);
+      expect(container.hasAttribute('aria-busy')).toBe(false);
+      expect(container.querySelector('td.price')?.textContent).toBe('€200.00');
+    });
+
+    it('replaces the busy costs with an error when repricing fails', async () => {
+      const container = await shown();
+      mockFetchPrice.mockRejectedValueOnce(new Error('down'));
+      mountCostSummary(container, request);
+      await settle();
+      expect(container.textContent).toBe('Error: down');
+      expect(container.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('is no longer busy once cancelled', async () => {
+      const container = await shown();
+      mockFetchPrice.mockReturnValueOnce(new Promise(() => undefined));
+      mountCostSummary(container, request)();
+      expect(container.hasAttribute('aria-busy')).toBe(false);
+      expect(container.querySelector('.costs-section')).not.toBeNull();
+    });
+
+    it('shows the loading text again after an error', async () => {
+      const container = document.createElement('div');
+      mockFetchPrice.mockRejectedValueOnce(new Error('down'));
+      mountCostSummary(container, request);
+      await settle();
+      mockFetchPrice.mockReturnValueOnce(new Promise(() => undefined));
+      mountCostSummary(container, request);
+      expect(container.textContent).toBe('Loading...');
+      expect(container.hasAttribute('aria-busy')).toBe(false);
+    });
   });
 });

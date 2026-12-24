@@ -311,9 +311,13 @@ interface CostSummaryOptions {
 }
 
 /**
- * Fetches the price and renders the cost breakdown into `container`, with a
- * loading text until it arrives. The returned function cancels it: a late
- * response is then dropped and the container emptied.
+ * Fetches the price and renders the cost breakdown into `container`. The
+ * first time it shows a loading text; when the container already shows a
+ * breakdown, that stays on screen, marked busy, until the new one is in, so
+ * the summary keeps its size while the guest changes the booking.
+ *
+ * The returned function cancels it: a late response is then dropped. The
+ * content is left in place for the next call to keep on screen.
  */
 export function mountCostSummary(
   container: HTMLElement,
@@ -321,10 +325,19 @@ export function mountCostSummary(
   { articles, onPrices }: CostSummaryOptions = {}
 ): () => void {
   let cancelled = false;
-  container.replaceChildren(el('span', {}, 'Loading...'));
+  if (container.querySelector('.costs-section')) {
+    container.setAttribute('aria-busy', 'true');
+  } else {
+    container.replaceChildren(el('span', {}, 'Loading...'));
+  }
+
+  function show(content: Node): void {
+    container.removeAttribute('aria-busy');
+    container.replaceChildren(content);
+  }
 
   function showError(error: unknown): void {
-    container.replaceChildren(
+    show(
       el(
         'div',
         {},
@@ -346,7 +359,7 @@ export function mountCostSummary(
         showError(error);
         return;
       }
-      container.replaceChildren(breakdown);
+      show(breakdown);
       onPrices?.(prices);
     },
     (error: unknown) => {
@@ -356,6 +369,6 @@ export function mountCostSummary(
 
   return () => {
     cancelled = true;
-    container.replaceChildren();
+    container.removeAttribute('aria-busy');
   };
 }
