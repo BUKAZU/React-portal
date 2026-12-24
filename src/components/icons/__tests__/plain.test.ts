@@ -3,6 +3,7 @@ import {
   calendarIcon,
   chevronLeftIcon,
   chevronRightIcon,
+  editIcon,
   imageIcon,
   infoIcon,
   loadingIcon
@@ -61,6 +62,14 @@ describe('plain icons', () => {
     expect(chevronRightIcon(20).getAttribute('width')).toBe('20');
     expect(chevronRightIcon().querySelector('path')?.getAttribute('d')).toBe(
       'M8 5l5 5-5 5'
+    );
+  });
+
+  it('draws the edit pencil, 14px by default', () => {
+    expect(editIcon().getAttribute('width')).toBe('14');
+    expect(editIcon(20).getAttribute('height')).toBe('20');
+    expect(editIcon().querySelector('path')?.getAttribute('d')).toBe(
+      'M4 16h3l9-9-3-3-9 9z'
     );
   });
 });

@@ -95,3 +95,8 @@ export function chevronLeftIcon(size = 16): SVGSVGElement {
 export function chevronRightIcon(size = 16): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M8 5l5 5-5 5' }));
 }
+
+/** Plain-DOM version of `Edit.svg.tsx`: a pencil, 14px by default. */
+export function editIcon(size = 14): SVGSVGElement {
+  return svg('svg', outline(size), svg('path', { d: 'M4 16h3l9-9-3-3-9 9z' }));
+}

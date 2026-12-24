@@ -40,9 +40,7 @@ afterEach(() => {
 function renderBookingOrOption(housePatch: Partial<typeof baseHouse> = {}) {
   const house = { ...baseHouse, ...housePatch };
   act(() => {
-    root.render(
-      <BookingOrOption house={house as unknown as HouseType} />
-    );
+    root.render(<BookingOrOption house={house as unknown as HouseType} />);
   });
 }
 

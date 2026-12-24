@@ -44,7 +44,9 @@ describe('CancelInsuranceText – content sections', () => {
     renderCancelInsuranceText();
     const headings = container.querySelectorAll('h2');
     expect(headings.length).toBeGreaterThan(0);
-    expect(headings[0].textContent?.trim()).toBe('Short-term Cancellation Insurance');
+    expect(headings[0].textContent?.trim()).toBe(
+      'Short-term Cancellation Insurance'
+    );
   });
 
   it('renders the "More are insured than you think." sub-heading', () => {
