@@ -19,6 +19,7 @@
   "price_after_discount": "Huurprijs incl. korting",
   "booking_from_til": "Boekingsdata:",
   "total": "Totaal",
+  "total_including_deposit": "Totaal inclusief borg",
   "stay_details": "Reisgezelschap",
   "babies": "Baby's",
   "babies_from": "(t/m {babies} jaar)",

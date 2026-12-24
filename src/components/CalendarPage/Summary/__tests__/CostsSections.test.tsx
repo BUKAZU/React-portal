@@ -433,30 +433,75 @@ describe('Booking summary cost sections', () => {
     container.remove();
   });
 
-  it.each([
-    [{ amount_due: 160 }, 'formatted_160'],
-    [{}, 'formatted_60']
-  ])('shows the final total for %j', (extra, expected) => {
-    const prices: import('../cost_types').PricesType = {
-      ...extra,
-      currency: 'EUR',
-      rent_price: 50,
-      discount: 0,
-      discounted_price: 50,
-      total_costs: {
-        sub_total: 50,
-        total_price: 60,
-        insurances: { cancel_insurance: 0, insurance_costs: 0 },
-        required_costs: { on_site: [], not_on_site: [] },
-        optional_costs: { on_site: [], not_on_site: [] }
-      },
-      required_house_costs: [],
-      optional_house_costs: []
-    };
+  it('shows a single total when there is no deposit', () => {
+    const prices = buildPrices({});
+    prices.total_costs.sub_total = 60;
+    prices.total_costs.total_price = 60;
 
     const { root, container } = render(<Totals prices={prices} />);
 
+    expect(container.querySelectorAll('.price')).toHaveLength(1);
+    expect(container.querySelector('th.price')?.textContent).toBe(
+      'formatted_60'
+    );
+    expect(container.textContent).not.toContain('t_total_including_deposit');
+    expect(mockCostRow).not.toHaveBeenCalled();
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it('shows the final total without a deposit when it differs from the sub total', () => {
+    const prices = buildPrices({});
+    prices.total_costs.sub_total = 120;
+    prices.total_costs.total_price = 130;
+
+    const { root, container } = render(<Totals prices={prices} />);
+
+    const labels = Array.from(container.querySelectorAll('th:not(.price)'));
+    expect(labels.map((th) => th.textContent)).toEqual(['t_total', 't_total']);
+    expect(container.querySelector('td.price')?.textContent).toBe(
+      'formatted_130'
+    );
+    expect(mockCostRow).not.toHaveBeenCalled();
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it.each([
+    [{ amount_due: 160 }, 'formatted_160', 't_total_including_deposit'],
+    [{}, 'formatted_60', 't_total']
+  ])('shows the deposit and final total for %j', (extra, expected, label) => {
+    const prices: PricesType = {
+      ...buildPrices({
+        required_house_costs: [
+          cost({ id: 1, gl: '0120', method: 'none', name: 'deposit' })
+        ]
+      }),
+      ...extra
+    };
+    prices.total_costs.sub_total = 50;
+    prices.total_costs.total_price = 60;
+    prices.total_costs.required_costs.not_on_site = [
+      cost({ id: 1, amount: 100 })
+    ];
+
+    const { root, container } = render(<Totals prices={prices} />);
+
+    const labels = Array.from(container.querySelectorAll('th:not(.price)'));
+    expect(labels.map((th) => th.textContent)).toEqual(['t_total', label]);
+    expect(container.querySelector('th.price')?.textContent).toBe(
+      'formatted_50'
+    );
     expect(container.querySelector('td.price')?.textContent).toBe(expected);
+    expect(mockCostRow).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, amount: 100 })
+    );
 
     act(() => {
       root.unmount();

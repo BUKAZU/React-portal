@@ -20,6 +20,7 @@
   "price_after_discount": "Mietpreis inkl. Rabatt",
   "booking_from_til": "Buchungsdaten",
   "total": "Gesamt",
+  "total_including_deposit": "Gesamt inklusive Kaution",
   "stay_details": "Reisegruppe",
   "babies": "Babys",
   "babies_from": "(bis einschl. {babies} Jahre)",
