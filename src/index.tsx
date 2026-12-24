@@ -59,6 +59,7 @@ function Portal({
   // below is safe because all hooks have already been registered above.
   const errors = IntegrationError({
     portalCode,
+    objectCode,
     pageType,
     locale: resolvedLocale,
     filters

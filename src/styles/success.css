@@ -1,4 +1,6 @@
-:is(#bukazu-app, .bu-portal) {
+/* :where() keeps these at class specificity, so a site's own CSS for the
+   success message still overrides them. */
+:where(#bukazu-app, .bu-portal) {
   .success-message,
   .bu-success {
     display: flex;

@@ -374,6 +374,28 @@ describe('createStayCard', () => {
     expect(card.querySelectorAll('.bu-stay-card-meta')).toHaveLength(1);
   });
 
+  it('takes the times from the price when the dates carry none', () => {
+    const card = createStayCard(
+      {
+        ...house,
+        booking_price: {
+          total_price: 1,
+          arrival_time: '16:00',
+          departure_time: '11:00',
+          optional_house_costs: []
+        }
+      },
+      {
+        ...values,
+        arrivalDate: { date: '2030-06-03' },
+        departureDate: { date: '2030-06-10' }
+      } as unknown as PossibleValues
+    );
+    expect(card.querySelectorAll('.bu-stay-card-meta')[1].textContent).toBe(
+      'Arrival 16:00Departure 11:00'
+    );
+  });
+
   it('offers to change the dates when a handler is given', () => {
     const onChangeDates = jest.fn();
     const card = createStayCard(house, values, onChangeDates);

@@ -39,6 +39,31 @@ const baseValues = {
   cancel_insurance: '0'
 };
 
+describe('validateForm - group insurance', () => {
+  const house = { ...baseHouse, persons: 12 };
+  const validate = (values: object) =>
+    validateForm({ ...baseValues, ...values } as any, house, []);
+
+  it('refuses it for a party that can never qualify', () => {
+    expect(validate({ cancel_insurance: '2', adults: 3, children: 1 })).toEqual(
+      {
+        cancel_insurance:
+          'Group insurance is for more than 4 families or more than 9 travel companions.'
+      }
+    );
+  });
+
+  it('accepts it from 5 people, counting children and babies', () => {
+    expect(
+      validate({ cancel_insurance: '2', adults: 3, children: 1, babies: 1 })
+    ).toEqual({});
+  });
+
+  it('leaves the standard insurance alone', () => {
+    expect(validate({ cancel_insurance: '1' })).toEqual({});
+  });
+});
+
 describe('validateForm - required fields', () => {
   it('returns no errors when all required fields are filled', () => {
     const bookingFields = [{ id: 'first_name', required: true }];

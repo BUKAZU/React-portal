@@ -5,6 +5,7 @@ import { reportMessage } from '../../_lib/sentry';
 
 interface Props {
   portalCode: string;
+  objectCode?: string;
   pageType?: string;
   locale?: string;
   filters?: FiltersType;
@@ -12,6 +13,7 @@ interface Props {
 
 export default function IntegrationError({
   portalCode,
+  objectCode,
   pageType,
   locale,
   filters
@@ -24,8 +26,14 @@ export default function IntegrationError({
     errors.push(message);
   }
 
-  if (pageType && pageType !== 'reviews' && pageType !== 'articles') {
+  if (pageType && !['reviews', 'articles', 'map'].includes(pageType)) {
     let message = `'${pageType}' is not a valid page`;
+    console.error(message);
+    errors.push(message);
+  }
+
+  if (pageType === 'map' && !objectCode) {
+    let message = 'The map page needs an object code';
     console.error(message);
     errors.push(message);
   }

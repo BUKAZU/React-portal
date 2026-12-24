@@ -148,6 +148,10 @@
       background: var(--bu-primary);
       color: #fff;
     }
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
     &.bu-disabled {
       display: none;
     }

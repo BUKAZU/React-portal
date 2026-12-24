@@ -32,6 +32,7 @@ import Summary from './Summary';
 import { PricesType } from './Summary/cost_types';
 import DateStrip from './DateStrip';
 import DatePopover from './DatePopover';
+import { PitchContext } from './PitchContext';
 import Close from '../icons/Close.svg';
 import { formatNumber } from '../../intl';
 import { BookingType } from './calender_types';
@@ -101,12 +102,14 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const { locale, portalCode, objectCode, apiUrl } = useContext(AppContext);
   const { currency: selectedCurrency } = useCurrency();
   const dispatch = useContext(CalendarContextDispatch);
+  const pitch = useContext(PitchContext);
   const { options, bookingFormConfiguration } = PortalSite;
   const bookingFields = (options.bookingFields as SingleBookingFieldType[]).map(
     (field) =>
       field.id === 'telephone' ? { ...field, id: 'phonenumber' } : field
   );
   const bookingPrice = house.booking_price!;
+  const personsReduced = persons > house.persons;
 
   const createInitialValues = useCallback((): PossibleValues => {
     const initialCosts: Record<string, string> = {};
@@ -115,16 +118,20 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       initialCosts[cost.id] = '0';
     }
 
+    // The map offers more persons than a small pitch may hold; the form says
+    // so below the stay details (personsReduced).
+    const adults = Math.min(persons, house.persons);
+
     const defaultValues = {
       ...initializeBookingFields(bookingFields),
       arrivalDate: arrivalDate!,
       departureDate: departureDate!,
       is_option: 'false' as const,
       costs: initialCosts,
-      adults: persons,
+      adults,
       children: 0,
       babies: 0,
-      persons,
+      persons: adults,
       discount: 0,
       country: 'nl',
       cancel_insurance: '0' as const,
@@ -167,9 +174,12 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
   const [articleLines, setArticleLines] = useState<BookingArticleLine[]>([]);
   const [refusal, setRefusal] = useState<{ codes: string[] } | null>(null);
   const incompleteArticles = useRef<string[]>([]);
+  /** The guest entered something that leaving the form would lose. */
+  const edited = useRef(false);
   const changeArticles = useCallback(
     (lines: BookingArticleLine[], incomplete: string[]) => {
       incompleteArticles.current = incomplete;
+      if (lines.length + incomplete.length > 0) edited.current = true;
       // Keep the identity when nothing changed, so the price is not refetched.
       setArticleLines((current) =>
         JSON.stringify(current) === JSON.stringify(lines) ? current : lines
@@ -178,7 +188,13 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
     []
   );
   const articles = billableArticles(house.articles);
-  const openDates = useCallback(() => setDatesOpen(true), []);
+  // A pitch is only known to be free for the dates picked on the map, so other
+  // dates are picked there too. That closes the form, so ask first.
+  const openDates = useCallback(() => {
+    if (!pitch) setDatesOpen(true);
+    else if (!edited.current || window.confirm(t('change_dates_loses_details')))
+      dispatch({ type: 'return' });
+  }, [dispatch, pitch]);
   const closeDates = useCallback(() => setDatesOpen(false), []);
 
   // Dates changed from the popover flow into the values the summary and the
@@ -200,6 +216,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
 
   const setFieldValue = useCallback(
     (name: string, value: unknown) => {
+      edited.current = true;
       // A server-side error for this field is stale as soon as it is edited.
       setServerErrors((currentErrors) =>
         currentErrors[name] === undefined
@@ -281,7 +298,8 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
             portalCode,
             locale,
             sessionIdentifier,
-            articles: articleLines
+            articles: articleLines,
+            instanceId: pitch?.instanceId
           })
         });
 
@@ -353,6 +371,7 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
       house,
       locale,
       objectCode,
+      pitch,
       portalCode,
       sessionIdentifier,
       values
@@ -454,8 +473,9 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
               });
             }}
           >
-            {t('return_to_calendar')}
+            {t(pitch ? 'return_to_map' : 'return_to_calendar')}
           </button>
+          {pitch && <h2 className="bu-booking-pitch">{pitch.name}</h2>}
           <DateStrip
             house={house}
             persons={values.persons}
@@ -475,6 +495,11 @@ function FormCreator({ house, PortalSite }: Props): JSX.Element {
           <div className="form-content">
             <div className="form-section bup-16">
               <h2>{t('stay_details')}</h2>
+              {personsReduced && (
+                <p className="bu-notice persons-reduced" role="status">
+                  {t('persons_reduced_to_max', { count: house.persons })}
+                </p>
+              )}
               <Guests
                 bookingFormConfiguration={bookingFormConfiguration}
                 house={house}

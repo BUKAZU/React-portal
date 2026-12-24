@@ -1,4 +1,6 @@
-:is(#bukazu-app, .bu-portal) .bukazu-result {
+/* :where() keeps these at class specificity, so a site's own CSS for the
+   result cards still overrides them. */
+:where(#bukazu-app, .bu-portal) .bukazu-result {
   width: 300px;
   margin: 8px;
   overflow: hidden;
@@ -121,7 +123,7 @@
     }
   }
 }
-:is(#bukazu-app, .bu-portal) .list .bukazu-result {
+:where(#bukazu-app, .bu-portal) .list .bukazu-result {
   @container (min-width: 992px) {
     width: 100%;
     .bukazu-result-inner {

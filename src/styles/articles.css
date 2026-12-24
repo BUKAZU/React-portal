@@ -35,7 +35,18 @@
     gap: 10px;
     min-height: 44px;
   }
-  /* .bu-article-order is the shared call to action (components.css) */
+  /* The shared call to action (components.css), but its label can be a whole
+     sentence: let it wrap, and keep it readable when disabled, because then it
+     says why the article cannot be ordered. */
+  .bu-article-order {
+    height: auto;
+    min-height: 48px;
+    padding: 8px 24px;
+    &:disabled {
+      background: #f2f3f5;
+      color: #5c6068;
+    }
+  }
 
   .bu-article-search {
     display: flex;

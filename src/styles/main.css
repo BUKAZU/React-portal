@@ -13,6 +13,7 @@
 @import 'reviews.css';
 @import 'safe-booking.css';
 @import 'articles.css';
+@import 'map.css';
 
 .bu-portal {
   container-type: inline-size;

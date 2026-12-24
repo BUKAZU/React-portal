@@ -231,12 +231,17 @@ export function createStayCard(
   const arrival = Parse_EN_US(arrivalDate.date);
   const departure = Parse_EN_US(departureDate.date);
   const nights = differenceInCalendarDays(departure, arrival);
-  const times = [
+  // Dates picked on the campground map carry no times; the price has them too.
+  const arrivalTime =
     arrivalDate.arrival_time_from && arrivalDate.arrival_time_to
-      ? `${t(`${house.house_type}.arrival`)} ${arrivalDate.arrival_time_from} - ${arrivalDate.arrival_time_to}`
-      : null,
-    departureDate.departure_time
-      ? `${t(`${house.house_type}.departure`)} ${departureDate.departure_time}`
+      ? `${arrivalDate.arrival_time_from} - ${arrivalDate.arrival_time_to}`
+      : house.booking_price?.arrival_time;
+  const departureTime =
+    departureDate.departure_time || house.booking_price?.departure_time;
+  const times = [
+    arrivalTime ? `${t(`${house.house_type}.arrival`)} ${arrivalTime}` : null,
+    departureTime
+      ? `${t(`${house.house_type}.departure`)} ${departureTime}`
       : null
   ].filter((time): time is string => time !== null);
 

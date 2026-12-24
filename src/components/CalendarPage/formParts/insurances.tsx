@@ -5,6 +5,7 @@ import Icon from '../../icons/info.svg';
 import { DateField } from '../FormItems';
 import { useBookingField, useBookingFormContext } from '../BookingFormContext';
 import CancelInsuranceText from './CancelInsuranceText';
+import { canTakeGroupInsurance } from './BookingHelpers';
 import { PossibleValues } from './form_types';
 import { HouseType } from '../../../types';
 
@@ -17,16 +18,17 @@ type Props = {
  * None / Standard / Group as chips; the value travels as cancel_insurance
  * (0, 1 or 2, matching the backend's Insured constants).
  */
-function CancelInsurance() {
+function CancelInsurance({ values }: Pick<Props, 'values'>) {
   const field = useBookingField('cancel_insurance');
-  const { setFieldValue } = useBookingFormContext();
+  const { errors, setFieldValue } = useBookingFormContext();
 
   const value = String(field.value);
-  const option = (optionValue: string, label: string) => (
+  const option = (optionValue: string, label: string, disabled = false) => (
     <button
       type="button"
       className="bu-chip"
       aria-pressed={value === optionValue}
+      disabled={disabled}
       onClick={() => setFieldValue('cancel_insurance', optionValue)}
     >
       {t(label)}
@@ -48,9 +50,15 @@ function CancelInsurance() {
       >
         {option('0', 'none')}
         {option('1', 'cancel_insurance_normal')}
-        {option('2', 'cancel_insurance_group')}
+        {option('2', 'cancel_insurance_group', !canTakeGroupInsurance(values))}
       </div>
-      <span className="bu-input-description">
+      <span
+        className={
+          errors.cancel_insurance
+            ? 'error-message bu-error-message'
+            : 'bu-input-description'
+        }
+      >
         {t('cancel_insurance_group_hint')}
       </span>
       <input type="hidden" name="cancel_insurance" value={value} />
@@ -63,7 +71,7 @@ export const Insurances = ({ house, values }: Props) => {
     return (
       <div className="form-section bup-16" id="insurances">
         <h2>{t('insurances')}</h2>
-        <CancelInsurance />
+        <CancelInsurance values={values} />
         {values.cancel_insurance && values.cancel_insurance !== '0' && (
           <DateField
             label="extra_fields.date_of_birth"

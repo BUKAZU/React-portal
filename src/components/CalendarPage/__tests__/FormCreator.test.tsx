@@ -2,6 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import FormCreator from '../FormCreator';
+import { PitchContext } from '../PitchContext';
 import {
   CalendarContext,
   CalendarContextDispatch
@@ -74,7 +75,17 @@ jest.mock('../formParts/ArticleExtras', () => (props: typeof extras) => {
 });
 
 // Mock child components that carry heavy dependencies
-jest.mock('../formParts/Guests', () => () => <div data-testid="guests" />);
+jest.mock('../formParts/Guests', () => () => {
+  const { useBookingFormContext } = jest.requireActual('../BookingFormContext');
+  const { setFieldValue } = useBookingFormContext();
+  return (
+    <button
+      type="button"
+      data-testid="guests"
+      onClick={() => setFieldValue('adults', 1)}
+    />
+  );
+});
 jest.mock('../formParts/discount', () => () => <div data-testid="discount" />);
 jest.mock('../formParts/insurances', () => ({
   Insurances: () => <div data-testid="insurances" />
@@ -757,5 +768,121 @@ describe('FormCreator with article extras', () => {
     expect(mockCreateBooking.mock.calls[0][0].payload.articles).toEqual(lines);
     expect(extras.refusal).toEqual({ codes: ['boat'] });
     expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
+  });
+});
+
+describe('FormCreator for a pitch from the campground map', () => {
+  it('books that pitch and sends date changes back to the map', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    const host = document.body.appendChild(document.createElement('div'));
+    const pitchRoot = createRoot(host);
+    act(() =>
+      pitchRoot.render(
+        <PitchContext.Provider value={{ instanceId: 12, name: 'Pitch 12' }}>
+          <AppContext.Provider
+            value={{
+              locale: 'en',
+              portalCode: 'TEST',
+              objectCode: 'HOUSE1',
+              apiUrl: 'https://api.bukazu.com/graphql'
+            }}
+          >
+            <CalendarContext.Provider value={mockCalendarState as never}>
+              <CalendarContextDispatch.Provider value={mockDispatch}>
+                <FormCreator
+                  house={mockHouse}
+                  PortalSite={mockPortalSite as never}
+                />
+              </CalendarContextDispatch.Provider>
+            </CalendarContext.Provider>
+          </AppContext.Provider>
+        </PitchContext.Provider>
+      )
+    );
+
+    expect(host.querySelector('.bu-booking-pitch')!.textContent).toBe(
+      'Pitch 12'
+    );
+    expect(host.querySelector('.return-link')!.textContent).toBe(
+      'Back to the map'
+    );
+
+    mockDispatch.mockClear();
+    act(() =>
+      (host.querySelector('[data-testid="summary"]') as HTMLElement).click()
+    );
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
+    expect(host.querySelector('.bu-popover')).toBeNull();
+
+    // Once the guest filled something in, leaving the form asks first.
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    const click = (id: string) =>
+      act(() =>
+        (host.querySelector(`[data-testid="${id}"]`) as HTMLElement).click()
+      );
+    mockDispatch.mockClear();
+    click('guests');
+    click('summary');
+    expect(confirm).toHaveBeenCalledWith(
+      'You choose other dates on the map. The details you filled in here will be lost. Continue?'
+    );
+    expect(mockDispatch).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    click('summary');
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
+    confirm.mockRestore();
+
+    await act(async () =>
+      (host.querySelector('button[type="submit"]') as HTMLButtonElement).click()
+    );
+    expect(mockCreateBooking.mock.calls.at(-1)![0].payload.instance_id).toBe(
+      12
+    );
+    act(() => pitchRoot.unmount());
+    host.remove();
+  });
+});
+
+describe('FormCreator with more persons than the house holds', () => {
+  it('says nothing when the persons fit', () => {
+    expect(document.querySelector('.persons-reduced')).toBeNull();
+  });
+
+  it('starts with as many as fit', async () => {
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    const host = document.body.appendChild(document.createElement('div'));
+    const smallRoot = createRoot(host);
+    act(() =>
+      smallRoot.render(
+        <AppContext.Provider
+          value={{
+            locale: 'en',
+            portalCode: 'TEST',
+            objectCode: 'HOUSE1',
+            apiUrl: 'https://api.bukazu.com/graphql'
+          }}
+        >
+          <CalendarContext.Provider value={mockCalendarState as never}>
+            <CalendarContextDispatch.Provider value={mockDispatch}>
+              <FormCreator
+                house={{ ...mockHouse, persons: 1 }}
+                PortalSite={mockPortalSite as never}
+              />
+            </CalendarContextDispatch.Provider>
+          </CalendarContext.Provider>
+        </AppContext.Provider>
+      )
+    );
+
+    await act(async () =>
+      (host.querySelector('button[type="submit"]') as HTMLButtonElement).click()
+    );
+    expect(mockCreateBooking.mock.calls.at(-1)![0].payload.adults).toBe(1);
+    // The guest is told, not left to notice the lower count.
+    expect(host.querySelector('.persons-reduced')?.textContent).toBe(
+      'This accommodation has room for at most 1 persons, so we lowered the number of guests. Please check the guests below.'
+    );
+    act(() => smallRoot.unmount());
+    host.remove();
   });
 });

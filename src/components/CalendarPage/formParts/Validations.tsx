@@ -1,6 +1,11 @@
 import { HouseType } from '../../../types';
 import { t } from '../../../intl';
-import { byString, calculatePersons, validateAge } from './BookingHelpers';
+import {
+  byString,
+  calculatePersons,
+  canTakeGroupInsurance,
+  validateAge
+} from './BookingHelpers';
 import { isInt } from '../../../_lib/utils';
 import { PossibleValues, SingleBookingFieldType } from './form_types';
 
@@ -48,6 +53,11 @@ export function validateForm(
 
   if (totalPersons > persons) {
     errors.max_persons = t('max_persons_reached');
+  }
+
+  // The party can shrink after the group insurance was chosen.
+  if (values.cancel_insurance === '2' && !canTakeGroupInsurance(values)) {
+    errors.cancel_insurance = t('cancel_insurance_group_hint');
   }
 
   const dateOfBirth = values.extra_fields?.date_of_birth;

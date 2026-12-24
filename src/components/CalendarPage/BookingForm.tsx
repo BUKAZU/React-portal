@@ -5,7 +5,11 @@ import { fetchPrice, PriceUnavailableError } from '../../_lib/price';
 import { t } from '../../intl';
 import { AppContext } from '../AppContext';
 import { useCurrency } from '../CurrencyContext';
-import { CalendarContext } from './CalendarParts/CalendarContext';
+import {
+  CalendarContext,
+  CalendarContextDispatch
+} from './CalendarParts/CalendarContext';
+import { PitchContext } from './PitchContext';
 import { TrackEvent } from '../../_lib/Tracking';
 import { firstPriceUnavailable } from '../../_lib/track_once';
 import type { AppPortalSite } from '../loadPortalSite';
@@ -19,6 +23,8 @@ function BookingForm({ portalSite }: Props): JSX.Element {
   const { portalCode, objectCode, locale, apiUrl } = useContext(AppContext);
   const { currency } = useCurrency();
   const { arrivalDate, departureDate, persons } = useContext(CalendarContext);
+  const dispatch = useContext(CalendarContextDispatch);
+  const pitch = useContext(PitchContext);
 
   const [house, setHouse] = useState<HouseType | null>(null);
   const [priceError, setPriceError] = useState<Error | null>(null);
@@ -48,6 +54,10 @@ function BookingForm({ portalSite }: Props): JSX.Element {
       objectCode,
       startsAt: arrivalDate!.date,
       endsAt: departureDate!.date,
+      // The map quotes the price for its persons; quote the same here. The
+      // calendar offers 0, which is no party to quote for: the form asks for
+      // at least one adult.
+      persons: persons || undefined,
       currency,
       includeAccommodation: true
     })
@@ -69,6 +79,8 @@ function BookingForm({ portalSite }: Props): JSX.Element {
           booking_price: {
             total_price: price.total_price,
             currency: price.currency,
+            arrival_time: price.arrival_time,
+            departure_time: price.departure_time,
             optional_house_costs: price.optional_house_costs.map((cost) => ({
               id: String(cost.id),
               name: cost.name,
@@ -119,9 +131,19 @@ function BookingForm({ portalSite }: Props): JSX.Element {
   if (priceError || !house) {
     return (
       <div>
-        {priceError instanceof PriceUnavailableError
-          ? t('no_prices_available_for_period')
-          : t('something_went_wrong_please_try_again')}
+        <p>
+          {priceError instanceof PriceUnavailableError
+            ? t('no_prices_available_for_period')
+            : t('something_went_wrong_please_try_again')}
+        </p>
+        {/* Without the form there is no other way back to the map or calendar. */}
+        <button
+          type="button"
+          className="return-link bu-link-button"
+          onClick={() => dispatch({ type: 'return' })}
+        >
+          {t(pitch ? 'return_to_map' : 'return_to_calendar')}
+        </button>
       </div>
     );
   }

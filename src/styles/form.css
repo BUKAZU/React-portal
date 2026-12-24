@@ -38,6 +38,15 @@
     font-size: 13px;
     padding: 0;
   }
+  /* Something the form changed for the guest, e.g. fewer persons. */
+  .bu-notice {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-left: 3px solid #b54708;
+    background: #fffaeb;
+    color: #7a2e0e;
+    font-size: 13px;
+  }
 
   /* ---- head: back link, date strip, popover ---- */
   .bu-booking-head {

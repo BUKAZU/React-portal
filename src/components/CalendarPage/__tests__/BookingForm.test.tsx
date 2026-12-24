@@ -4,7 +4,11 @@ import { createRoot } from 'react-dom/client';
 import BookingForm from '../BookingForm';
 import { mountStayPrice } from '../PriceField/priceView';
 import { AppContext } from '../../AppContext';
-import { CalendarContext } from '../CalendarParts/CalendarContext';
+import {
+  CalendarContext,
+  CalendarContextDispatch
+} from '../CalendarParts/CalendarContext';
+import { PitchContext, type Pitch } from '../PitchContext';
 import { TrackEvent } from '../../../_lib/Tracking';
 import { fetchPrice, PriceUnavailableError } from '../../../_lib/price';
 import { resetTrackOnce } from '../../../_lib/track_once';
@@ -29,7 +33,10 @@ jest.mock('../../CurrencyContext', () => ({
 }));
 
 jest.mock('../FormCreator', () => ({ house }: { house: any }) => (
-  <div data-testid="form-creator">
+  <div
+    data-testid="form-creator"
+    data-times={`${house.booking_price.arrival_time}/${house.booking_price.departure_time}`}
+  >
     {house.name}:{house.booking_price.optional_house_costs.length}:
     {house.booking_price.optional_house_costs[0]?.id}
   </div>
@@ -153,7 +160,12 @@ afterEach(() => {
   container.remove();
 });
 
-async function render(state: BookingType = booking) {
+const mockDispatch = jest.fn();
+
+async function render(
+  state: BookingType = booking,
+  pitch: Pitch | null = null
+) {
   await act(async () => {
     root.render(
       <AppContext.Provider
@@ -164,9 +176,13 @@ async function render(state: BookingType = booking) {
           apiUrl: 'https://api.example.com'
         }}
       >
-        <CalendarContext.Provider value={state}>
-          <BookingForm portalSite={{} as any} />
-        </CalendarContext.Provider>
+        <CalendarContextDispatch.Provider value={mockDispatch}>
+          <PitchContext.Provider value={pitch}>
+            <CalendarContext.Provider value={state}>
+              <BookingForm portalSite={{} as any} />
+            </CalendarContext.Provider>
+          </PitchContext.Provider>
+        </CalendarContextDispatch.Provider>
       </AppContext.Provider>
     );
     await Promise.resolve();
@@ -187,6 +203,7 @@ describe('BookingForm', () => {
       expect.objectContaining({
         startsAt: '2030-06-03',
         endsAt: '2030-06-10',
+        persons: 2,
         includeAccommodation: true
       })
     );
@@ -215,6 +232,94 @@ describe('BookingForm', () => {
     mockedFetchPrice.mockRejectedValue(new PriceUnavailableError());
     await render();
     expect(container.textContent).toContain('No prices');
+  });
+
+  it('quotes the price for the persons of the stay', async () => {
+    await render({ ...booking, persons: 8 });
+    expect(mockedFetchPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ persons: 8 })
+    );
+  });
+
+  it('asks for a price without persons when none were chosen', async () => {
+    await render({ ...booking, persons: 0 });
+    expect(mockedFetchPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ persons: undefined })
+    );
+  });
+
+  it('hands the arrival and departure times to the form', async () => {
+    mockedFetchPrice.mockResolvedValue({
+      ...priceResponse(),
+      arrival_time: '16:00',
+      departure_time: '11:00'
+    } as any);
+    await render();
+    expect(
+      container
+        .querySelector('[data-testid="form-creator"]')
+        ?.getAttribute('data-times')
+    ).toBe('16:00/11:00');
+  });
+
+  it('offers a way back to the calendar when the price fails', async () => {
+    mockedFetchPrice.mockRejectedValue(new PriceUnavailableError());
+    await render();
+    const back = container.querySelector<HTMLButtonElement>('.return-link');
+    expect(back?.textContent).toBe('Back to calendar');
+    act(() => {
+      back!.click();
+    });
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
+  });
+
+  it('shows the generic message when the request rejects with a non-error', async () => {
+    mockedFetchPrice.mockRejectedValue('down');
+    await render();
+    expect(container.textContent).toContain('something went wrong');
+  });
+
+  it('ignores an answer, or a failure, for dates that were changed since', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined;
+    let rejectSecond: (error: Error) => void = () => undefined;
+    mockedFetchPrice
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }) as never
+      )
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          rejectSecond = reject;
+        }) as never
+      )
+      .mockReturnValueOnce(new Promise(() => undefined) as never);
+
+    await render();
+    await render({
+      ...booking,
+      arrivalDate: { ...arrival, date: '2030-07-01' }
+    });
+    await render({
+      ...booking,
+      arrivalDate: { ...arrival, date: '2030-08-01' }
+    });
+    await act(async () => {
+      resolveFirst(priceResponse());
+      rejectSecond(new Error('down'));
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('something went wrong');
+  });
+
+  it('offers a way back to the map when the price of a pitch fails', async () => {
+    mockedFetchPrice.mockRejectedValue(new Error('down'));
+    await render(booking, { instanceId: 3, name: 'Pitch 3' });
+    expect(container.querySelector('.return-link')?.textContent).toBe(
+      'Back to the map'
+    );
   });
 
   it('shows the generic message on other failures and on a response without accommodation', async () => {

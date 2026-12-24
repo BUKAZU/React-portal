@@ -68,6 +68,25 @@ Render the calendar for a specific property by supplying both `portalCode` and `
 />
 ```
 
+### Campground map
+
+Guests pick their own pitch on the map of a camping or holiday park, see which
+pitches are free for their dates and what they cost, and book that pitch. Pass
+`pageType="map"` with the object code of any accommodation on that site:
+
+```tsx
+<Portal
+  portalCode="YOUR_PORTAL_CODE"
+  objectCode="YOUR_OBJECT_CODE"
+  pageType="map"
+  locale="en"
+/>
+```
+
+With the website bundle, set `page="map"` and `object-code` on the host element.
+The map itself is uploaded, and the pitches placed on it, on the location in
+Bukazu.
+
 ### Articles together with an accommodation
 
 When a house has add-on articles, the booking form shows an "Extras for your
@@ -137,7 +156,7 @@ Place a `<div class="bukazu-app">` with the following HTML attributes wherever y
 |-----------|----------|-------------|
 | `portal-code` | ✅ | Your Bukazu portal identifier |
 | `object-code` | — | Property code (omit for the Search module) |
-| `page` | — | Set to `"reviews"` for the Reviews module |
+| `page` | — | `"reviews"`, `"map"` (campground map) or `"articles"` |
 | `language` | — | Locale: `en` \| `nl` \| `de` \| `fr` \| `es` \| `it`, or a full BCP-47 tag such as `nl-NL` (default: `en`) |
 | `filters` | — | JSON-encoded filters object (see filter keys in the props table below) |
 | `sentry-dsn` | — | Sentry DSN for error reporting. Defaults to the DSN baked into the bundle; pass `off` to disable reporting |
@@ -207,8 +226,8 @@ Credentials and bucket names are not in the repository. They live in the GitHub 
 | Prop | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `portalCode` | `string` | ✅ | — | Your Bukazu portal identifier. Find it in your Bukazu back-office. |
-| `objectCode` | `string` | — | — | The property code. Required for the Calendar and Reviews modules. |
-| `pageType` | `string` | — | — | Set to `"reviews"` to render the Reviews module. |
+| `objectCode` | `string` | — | — | The property code. Required for the Calendar, Reviews and Map modules. |
+| `pageType` | `string` | — | — | `"reviews"`, `"map"` (campground map) or `"articles"`. `"reviews"` and `"map"` also need an `objectCode`. Omit it for the calendar and search modules. |
 | `locale` | `string` | — | `"en"` | Display language. Supported values: `en`, `nl`, `de`, `fr`, `es`, `it`. |
 | `filters` | `FiltersType` | — | `{}` | Pre-set filter values for the Search module (see below). |
 | `api_url` | `string` | — | `https://api.bukazu.com` | Override the API origin (useful for staging environments). Only the origin is used, so an old `.../graphql` URL keeps working. |
@@ -277,7 +296,7 @@ The component performs basic validation on startup and will display an error mes
 |---------|-------|----------|
 | *"No portal code is specified"* | `portalCode` prop is missing or empty | Supply the portal code from your Bukazu back-office |
 | *"Invalid locale"* | An unsupported locale string was passed | Use one of: `en`, `nl`, `de`, `fr`, `es`, `it` |
-| *"is not a valid page"* | `pageType` has an unrecognised value | Only `"reviews"` is a valid `pageType`; omit the prop for the default modules |
+| *"is not a valid page"* | `pageType` has an unrecognised value | Use `"reviews"`, `"map"` or `"articles"`, or omit the prop for the calendar and search modules. `"map"` also needs an `objectCode` |
 | Blank / nothing rendered | CSS stylesheet not imported | Add `import 'bukazu-portal-react/index.css'` to your entry point |
 | API errors in the console | Invalid portal or object code | Double-check the codes in your Bukazu back-office |
 

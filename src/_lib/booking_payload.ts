@@ -43,6 +43,8 @@ export interface CreateBookingPayload {
   discount_code?: string;
   discount_reason?: string;
   currency?: string;
+  /** The pitch picked on the campground map. */
+  instance_id?: number;
   /** Booked and paid together with the stay; all or nothing. */
   articles?: BookingArticleLine[];
 }
@@ -54,6 +56,7 @@ interface BuildBookingPayloadParams {
   locale: string;
   sessionIdentifier: string | null;
   articles?: BookingArticleLine[];
+  instanceId?: number | null;
 }
 
 /**
@@ -133,7 +136,8 @@ export function buildBookingPayload({
   portalCode,
   locale,
   sessionIdentifier,
-  articles
+  articles,
+  instanceId
 }: BuildBookingPayloadParams): CreateBookingPayload {
   const payload: CreateBookingPayload = {
     portal_code: portalCode,
@@ -165,6 +169,10 @@ export function buildBookingPayload({
     if (value !== undefined) {
       payload[field] = value;
     }
+  }
+
+  if (instanceId) {
+    payload.instance_id = instanceId;
   }
 
   if (articles?.length) {
