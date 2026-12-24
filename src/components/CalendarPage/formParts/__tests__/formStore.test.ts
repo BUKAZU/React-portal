@@ -179,6 +179,26 @@ describe('createFormStore', () => {
     expect(store.getState().errors.email).toBe('invalid');
   });
 
+  it('clears an API error on a field of the portal itself', () => {
+    const store = create();
+    store.setServerErrors({ '42': 'invalid', '43': 'invalid' });
+    store.getState().setFieldValue('extra_fields.booking_field_42', 'better');
+
+    expect(store.getState().errors).toEqual({ '43': 'invalid' });
+  });
+
+  it('counts the party again for another house', () => {
+    const store = create();
+    store.getState().setFieldValue('babies', '1');
+    expect(store.getState().values.persons).toBe(2);
+
+    store.setSubject({
+      house: houseWith([], { babies_extra: 0 }),
+      bookingFields: []
+    });
+    expect(store.getState().values.persons).toBe(3);
+  });
+
   it('lets the guest send the form again after an API error', () => {
     const store = create();
     store.setServerErrors({ email: 'invalid' });

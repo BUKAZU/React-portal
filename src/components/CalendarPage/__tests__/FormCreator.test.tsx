@@ -104,21 +104,29 @@ jest.mock('../formParts/OptionalBookingFields', () => ({
     return <div data-testid="optional-booking-fields" />;
   }
 }));
+/** Keeps the price of the summary on its way. */
+let mockPriceLoading = false;
+let reportPrices: (prices: unknown) => void;
 jest.mock('../Summary', () => {
   const ReactMock = require('react');
   return function MockSummary({
+    form: { values },
     onPrices,
     onChangeDates
   }: {
+    form: FormState;
     onPrices?: (p: unknown) => void;
     onChangeDates?: () => void;
   }) {
+    const { arrivalDate, departureDate } = values;
     ReactMock.useEffect(() => {
+      reportPrices = onPrices!;
+      if (mockPriceLoading) return;
       onPrices?.({
         total_costs: { sub_total: 1234.5 },
         currency: 'EUR'
       });
-    }, [onPrices]);
+    }, [onPrices, arrivalDate.date, departureDate.date]);
     return (
       <button data-testid="summary" type="button" onClick={onChangeDates} />
     );
@@ -271,7 +279,8 @@ let root: ReturnType<typeof createRoot>;
 function renderFormCreator(
   house: HouseType = mockHouse,
   portalSite: PortalSiteType = mockPortalSite,
-  calendarState = mockCalendarState
+  calendarState = mockCalendarState,
+  outdated?: boolean
 ) {
   act(() => {
     root.render(
@@ -287,6 +296,7 @@ function renderFormCreator(
           <CalendarContextDispatch.Provider value={mockDispatch}>
             <FormCreator
               house={house}
+              outdated={outdated}
               PortalSite={portalSite}
               booking={null as any}
             />
@@ -305,6 +315,7 @@ beforeEach(() => {
     root = createRoot(container);
   });
   jest.clearAllMocks();
+  mockPriceLoading = false;
 });
 
 afterEach(() => {
@@ -448,6 +459,61 @@ describe('FormCreator', () => {
     });
 
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
+  });
+
+  describe('while the price of other dates is on its way', () => {
+    const otherDates = {
+      ...mockCalendarState,
+      arrivalDate: { ...mockArrivalDate, date: '2025-08-01' },
+      departureDate: { ...mockDepartureDate, date: '2025-08-08' }
+    };
+    const submitButtons = () =>
+      Array.from(
+        container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')
+      );
+    const amount = () =>
+      container.querySelector('.bu-form-bar-amount')!.textContent;
+    const expectHeldBack = async () => {
+      expect(submitButtons().map(({ disabled }) => disabled)).toEqual([
+        true,
+        true
+      ]);
+      expect(amount()).toBe('—');
+      // Also when the form is sent without its button.
+      await act(async () => {
+        container
+          .querySelector('form')!
+          .dispatchEvent(
+            new Event('submit', { bubbles: true, cancelable: true })
+          );
+      });
+      expect(mockCreateBooking).not.toHaveBeenCalled();
+    };
+
+    it('does not book with the house of the previous dates', async () => {
+      mockCreateBooking.mockResolvedValue(bookingResponse);
+      renderFormCreator();
+      renderFormCreator(mockHouse, mockPortalSite, otherDates, true);
+      await expectHeldBack();
+
+      renderFormCreator(mockHouse, mockPortalSite, otherDates);
+      expect(amount()).toContain('1,234.50');
+      await submitForm();
+      expect(mockCreateBooking).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not book before the summary has the new price', async () => {
+      mockCreateBooking.mockResolvedValue(bookingResponse);
+      renderFormCreator();
+      mockPriceLoading = true;
+      renderFormCreator(mockHouse, mockPortalSite, otherDates);
+      await expectHeldBack();
+
+      // An error is an answer as well: the guest sees it in the summary.
+      act(() => reportPrices(null));
+      await submitForm();
+      expect(mockCreateBooking).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('should disable the submit button while submitting', () => {
@@ -1062,6 +1128,26 @@ describe('FormCreator form state', () => {
     );
 
     expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
+  });
+
+  it('keeps the errors at the fields when the dialog is closed', async () => {
+    mockCreateBooking.mockRejectedValueOnce(
+      new CreateBookingError(422, ['invalid'], { email: ['invalid'] })
+    );
+    renderFormCreator();
+    await submitForm();
+    act(() =>
+      container
+        .querySelector<HTMLElement>('[data-testid="modal-close"]')!
+        .click()
+    );
+    expect(form.errors.email).toBe('invalid');
+
+    // They do not keep the guest from trying again.
+    mockCreateBooking.mockResolvedValue(bookingResponse);
+    await submitForm();
+    expect(mockCreateBooking).toHaveBeenCalledTimes(2);
+    expect(form.errors.email).toBeUndefined();
   });
 
   it('returns to the calendar 15 seconds after booking', async () => {

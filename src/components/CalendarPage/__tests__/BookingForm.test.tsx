@@ -32,9 +32,10 @@ jest.mock('../../CurrencyContext', () => ({
   useCurrency: () => ({ currency: 'EUR' })
 }));
 
-jest.mock('../FormCreator', () => ({ house }: { house: any }) => (
+jest.mock('../FormCreator', () => ({ house, outdated }: any) => (
   <div
     data-testid="form-creator"
+    data-outdated={String(outdated)}
     data-times={`${house.booking_price.arrival_time}/${house.booking_price.departure_time}`}
   >
     {house.name}:{house.booking_price.optional_house_costs.length}:
@@ -226,6 +227,34 @@ describe('BookingForm', () => {
     expect(
       container.querySelector('[data-testid="form-creator"]')
     ).not.toBeNull();
+  });
+
+  it('tells the form that the house is not for the new dates yet', async () => {
+    const outdated = () =>
+      container
+        .querySelector('[data-testid="form-creator"]')!
+        .getAttribute('data-outdated');
+    mockedFetchPrice.mockResolvedValue(priceResponse() as any);
+    await render();
+    expect(outdated()).toBe('false');
+
+    let answer: (price: unknown) => void = () => undefined;
+    mockedFetchPrice.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never
+    );
+    await render({
+      ...booking,
+      departureDate: { ...departure, date: '2030-06-12' }
+    });
+    expect(outdated()).toBe('true');
+
+    await act(async () => {
+      answer(priceResponse());
+      await Promise.resolve();
+    });
+    expect(outdated()).toBe('false');
   });
 
   it('explains when the period has no price', async () => {

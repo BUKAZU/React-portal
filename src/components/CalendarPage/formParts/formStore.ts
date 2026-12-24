@@ -131,9 +131,11 @@ export function createFormStore(start: FormStart): FormStore {
 
   const setFieldValue = (name: string, value: unknown): void => {
     edited = true;
-    // An API error for this field is stale as soon as it is edited.
-    if (serverErrors[name] !== undefined) {
-      serverErrors = { ...serverErrors, [name]: undefined };
+    // An API error for this field is stale as soon as it is edited. The API
+    // knows the portal's own fields by their id only.
+    const errorKey = name.replace(/^extra_fields\.booking_field_/, '');
+    if (serverErrors[errorKey] !== undefined) {
+      serverErrors = { ...serverErrors, [errorKey]: undefined };
     }
     values = setByString(values, name, value);
     if (PARTY_FIELDS.includes(name)) {
@@ -186,7 +188,11 @@ export function createFormStore(start: FormStart): FormStore {
         values.costs,
         house.booking_price!.optional_house_costs
       );
-      if (costs !== values.costs) values = { ...values, costs };
+      // How many babies count is up to the house.
+      const persons = calculatePersons(house, values);
+      if (costs !== values.costs || persons !== values.persons) {
+        values = { ...values, costs, persons };
+      }
       publish();
     },
     setServerErrors(errors) {
