@@ -135,6 +135,8 @@ export interface StayBarProps {
   house: Pick<HouseType, 'house_type' | 'persons'>;
   arrivalDate: BuDate | null;
   departureDate: BuDate | null;
+  /** The number to start with, such as the one a booking was started for. */
+  persons?: number;
   /** Where the price comes from. */
   config: Pick<
     FetchPriceParams,
@@ -182,7 +184,10 @@ export function mountStayBar(
   initial: StayBarProps
 ): StayBar {
   let props = initial;
-  let persons = defaultPersons(initial.house.persons);
+  let persons = Math.min(
+    initial.persons || defaultPersons(initial.house.persons),
+    initial.house.persons
+  );
   let priceKey: string | null = null;
   let stopPrice: (() => void) | null = null;
   let capacity: number | null = null;

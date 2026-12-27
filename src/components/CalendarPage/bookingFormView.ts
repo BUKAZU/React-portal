@@ -248,8 +248,9 @@ function buildForm(
     }
   }
 
+  // Once the stay is booked nobody can choose it again, so it is cleared.
   function goBack(): void {
-    props.dispatch({ type: 'return' });
+    props.dispatch({ type: booked ? 'reset' : 'return' });
   }
 
   // --- Booking ---

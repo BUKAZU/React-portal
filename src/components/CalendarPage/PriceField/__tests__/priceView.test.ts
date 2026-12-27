@@ -441,6 +441,15 @@ describe('mountStayBar', () => {
     expect(persons().value).toBe('1');
   });
 
+  it.each([
+    ['the persons chosen before', 5, '5'],
+    ['no more persons than fit', 9, '6'],
+    ['two persons when none were chosen', 0, '2']
+  ])('starts with %s', (_what, given, shown) => {
+    mountStayBar(container, props({ persons: given }));
+    expect(persons().value).toBe(shown);
+  });
+
   it('cancels the price and empties the container when destroyed', async () => {
     mockFetchPrice.mockResolvedValue({ total_price: 1, currency: 'EUR' });
     const bar = mountStayBar(

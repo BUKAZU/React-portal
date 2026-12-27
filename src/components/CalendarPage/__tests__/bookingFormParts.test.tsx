@@ -1206,7 +1206,7 @@ describe('booking form form state', () => {
       act(() => jest.advanceTimersByTime(14999));
       expect(mockDispatch).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(1));
-      expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'reset' });
     } finally {
       jest.useRealTimers();
     }

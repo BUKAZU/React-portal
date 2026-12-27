@@ -596,6 +596,10 @@ test.describe('Calendar page – choosing a stay', () => {
     await chooseStay(page);
     const assistance = page.locator('.bu-assistance');
     const chosen = (await assistance.textContent()) ?? '';
+    const month =
+      (await page.locator('.bu-month-title').nth(1).textContent()) ?? '';
+    const persons = page.locator('.calendar--picker--persons');
+    await persons.selectOption('5');
 
     await page.locator('.bu-stay-next').click();
     await expect(page.locator('form.form')).toBeVisible();
@@ -604,8 +608,15 @@ test.describe('Calendar page – choosing a stay', () => {
     await page.locator('.return-link').click();
     await expect(page.locator('form.form')).toHaveCount(0);
     await expect(assistance).toHaveText(chosen);
-    await expect(dayOfNextMonth(page, 5)).toHaveClass(/bu-stay-start/);
-    await expect(dayOfNextMonth(page, 10)).toHaveClass(/bu-stay-end/);
+    await expect(persons).toHaveValue('5');
+    // The calendar opens on the month of the stay.
+    await expect(page.locator('.bu-month-title').first()).toHaveText(month);
+    const days = page
+      .locator('.bu-calendar')
+      .first()
+      .locator('div[role="button"]');
+    await expect(days.nth(4)).toHaveClass(/bu-stay-start/);
+    await expect(days.nth(9)).toHaveClass(/bu-stay-end/);
 
     await page.locator('.bu-stay-clear').click();
     await expect(page.locator('.bu-stay-next')).toBeDisabled();

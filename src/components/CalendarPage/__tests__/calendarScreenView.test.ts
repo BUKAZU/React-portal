@@ -132,6 +132,19 @@ describe('mountCalendarScreen', () => {
     expect(monthsProps().currentMonth).toEqual(new Date(2031, 4, 1));
   });
 
+  it('opens on the month and the persons of the stay chosen before', async () => {
+    const booking = {
+      ...initialBooking,
+      selectedDate: new Date(2030, 5, 3),
+      arrivalDate: arrival,
+      persons: 3
+    };
+    screen = mountCalendarScreen(container, { ...start, booking });
+    await flush();
+    expect(monthsProps().currentMonth).toEqual(new Date(2030, 5, 1));
+    expect(barProps().persons).toBe(3);
+  });
+
   it('hands on what the visitor does', async () => {
     await mount();
     const date = new Date(2030, 5, 5);
