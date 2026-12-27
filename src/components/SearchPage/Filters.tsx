@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Field from './Field';
-import ActiveFilters from './ActiveFilters';
+import { mountActiveFilters } from './activeFiltersView';
+import PlainViewHost from '../PlainViewHost';
 import Close from '../icons/Close.svg';
 import Sliders from '../icons/Sliders.svg';
 import { t } from '../../intl';
@@ -117,10 +118,13 @@ function Filters({
             <Close size={18} />
           </button>
         </div>
-        <ActiveFilters
-          items={active}
-          onRemove={(key) => saveFilters(key, null)}
-          onClear={() => onFilterChange({})}
+        <PlainViewHost
+          mount={mountActiveFilters}
+          props={{
+            items: active,
+            onRemove: (key) => saveFilters(key, null),
+            onClear: () => onFilterChange({})
+          }}
         />
         {openFields.map((field) => (
           <div key={field.id} className="bu-field" id={`field-${field.id}`}>

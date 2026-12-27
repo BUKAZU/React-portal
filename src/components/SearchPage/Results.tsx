@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../intl';
 import Loading from '../icons/loading.svg';
 import SingleResult from './SingleResult';
-import Paginator from './Paginator';
-import ViewToggle from './ViewToggle';
+import { mountPaginator } from './paginatorView';
+import { mountViewToggle } from './viewToggleView';
 
 import { ApiError } from '../Error';
 import { FiltersType } from './filters/filter_types';
 import CurrencySelector from '../CurrencySelector';
+import PlainViewHost from '../PlainViewHost';
 import type { PortalConfig, PortalSiteType } from '../../types';
 import {
   fetchAccommodations,
@@ -28,7 +29,7 @@ interface Props {
   currency: CurrencyChoice;
   limit: number;
   skip: number;
-  onPageChange: Function;
+  onPageChange: (page: number) => void;
   activePage: number;
   /** Results layout; falls back to the portal's configured mode. */
   viewMode?: ViewMode;
@@ -160,7 +161,10 @@ function Results({
     <div className="bu-results-toolbar">
       <CurrencySelector {...choice} />
       {onViewModeChange && (
-        <ViewToggle mode={mode} onChange={onViewModeChange} />
+        <PlainViewHost
+          mount={mountViewToggle}
+          props={{ mode, onChange: onViewModeChange }}
+        />
       )}
     </div>
   );
@@ -183,11 +187,14 @@ function Results({
   const { items, meta } = state.response;
 
   const Pagination = (
-    <Paginator
-      totalCount={meta.total_count}
-      activePage={activePage}
-      limit={limit}
-      onPageChange={onPageChange}
+    <PlainViewHost
+      mount={mountPaginator}
+      props={{
+        totalCount: meta.total_count,
+        activePage,
+        limit,
+        onPageChange
+      }}
     />
   );
 

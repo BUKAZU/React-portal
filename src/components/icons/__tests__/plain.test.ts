@@ -6,9 +6,11 @@ import {
   chevronRightIcon,
   closeIcon,
   editIcon,
+  gridIcon,
   imageIcon,
   infoIcon,
-  loadingIcon
+  loadingIcon,
+  viewListIcon
 } from '../plain';
 
 describe('plain icons', () => {
@@ -85,6 +87,27 @@ describe('plain icons', () => {
     expect(checkIcon(28).getAttribute('height')).toBe('28');
     expect(checkIcon().querySelector('path')?.getAttribute('d')).toBe(
       'M4 10l4 4 8-8'
+    );
+  });
+
+  it('draws the grid and list icons, 18px by default', () => {
+    expect(gridIcon().getAttribute('width')).toBe('18');
+    expect(gridIcon(24).getAttribute('height')).toBe('24');
+    expect(
+      Array.from(gridIcon().querySelectorAll('rect'), (square) => [
+        square.getAttribute('x'),
+        square.getAttribute('y')
+      ])
+    ).toEqual([
+      ['3', '3'],
+      ['11', '3'],
+      ['3', '11'],
+      ['11', '11']
+    ]);
+    expect(viewListIcon().getAttribute('width')).toBe('18');
+    expect(viewListIcon(24).getAttribute('height')).toBe('24');
+    expect(viewListIcon().querySelector('path')?.getAttribute('d')).toBe(
+      'M3 5h14M3 10h14M3 15h14'
     );
   });
 });
