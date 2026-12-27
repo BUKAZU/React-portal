@@ -38,7 +38,11 @@ afterEach(() => {
   console.error = originalConsoleError;
 });
 
-function ThrowingChild({ shouldThrow }: { shouldThrow: boolean }): JSX.Element {
+function ThrowingChild({
+  shouldThrow
+}: {
+  shouldThrow: boolean;
+}): React.JSX.Element {
   if (shouldThrow) {
     throw new Error('test render error');
   }
@@ -50,7 +54,7 @@ describe('ErrorBoundary', () => {
     act(() => {
       root.render(
         <ErrorBoundary>
-          {[<ThrowingChild key="c" shouldThrow={false} />]}
+          <ThrowingChild shouldThrow={false} />
         </ErrorBoundary>
       );
     });
@@ -63,7 +67,7 @@ describe('ErrorBoundary', () => {
     act(() => {
       root.render(
         <ErrorBoundary>
-          {[<ThrowingChild key="c" shouldThrow={true} />]}
+          <ThrowingChild shouldThrow={true} />
         </ErrorBoundary>
       );
     });

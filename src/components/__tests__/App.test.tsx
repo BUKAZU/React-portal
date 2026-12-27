@@ -14,9 +14,11 @@ jest.mock('../loadPortalSite', () => ({
 }));
 
 // Mock heavy child components
-jest.mock('../SearchPage/SearchPage', () => () => (
-  <div data-testid="search-page" />
-));
+const mockSearchPage = jest.fn();
+jest.mock('../SearchPage/SearchPage', () => (props: unknown) => {
+  mockSearchPage(props);
+  return <div data-testid="search-page" />;
+});
 const mockCalendarPage = jest.fn();
 jest.mock('../CalendarPage/calendarPageView', () => ({
   mountCalendarPage: (node: HTMLElement, props: unknown) => {
@@ -31,9 +33,11 @@ jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
 jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
-jest.mock('../MapPage/MapPage', () => (props: { currency: CurrencyChoice }) => (
-  <div data-testid="map-page">{props.currency.currency}</div>
-));
+const mockMapPage = jest.fn();
+jest.mock('../MapPage/MapPage', () => (props: { currency: CurrencyChoice }) => {
+  mockMapPage(props);
+  return <div data-testid="map-page">{props.currency.currency}</div>;
+});
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../Error', () => ({
   ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
@@ -355,6 +359,23 @@ describe('App page routing', () => {
     ).not.toBeNull();
     expect(container.querySelector('[data-testid="calendar-page"]')).toBeNull();
   });
+
+  it.each([
+    ['search page', '', undefined, mockSearchPage],
+    ['map', 'OBJ1', 'map', mockMapPage]
+  ])(
+    'passes the config and the currency on to the %s',
+    async (_name, objectCode, pageType, page) => {
+      await renderApp(objectCode, pageType);
+
+      expect(page).toHaveBeenCalledWith(
+        expect.objectContaining({
+          config: { ...config, objectCode },
+          currency: expect.objectContaining({ multiCurrency: false })
+        })
+      );
+    }
+  );
 
   it('calls loadPortalSite with search mode', async () => {
     await renderApp('');

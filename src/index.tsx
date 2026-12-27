@@ -32,7 +32,7 @@ function Portal({
   filters,
   api_url = 'https://api.bukazu.com',
   sentryDsn
-}: Props): JSX.Element {
+}: Props): React.JSX.Element {
   const resolvedLocale: LocaleType = normalizeLocale(locale);
 
   // All hooks must be called unconditionally before any conditional return

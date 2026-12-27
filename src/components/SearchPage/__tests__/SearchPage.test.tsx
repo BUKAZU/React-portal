@@ -25,21 +25,25 @@ jest.mock(
     </div>
   )
 );
+const mockResults = jest.fn();
 jest.mock(
   '../Results',
   () =>
     (props: {
       viewMode: string;
       onViewModeChange: (mode: 'grid' | 'list') => void;
-    }) => (
-      <div data-testid="results" data-view-mode={props.viewMode}>
-        <button
-          type="button"
-          data-testid="to-list"
-          onClick={() => props.onViewModeChange('list')}
-        />
-      </div>
-    )
+    }) => {
+      mockResults(props);
+      return (
+        <div data-testid="results" data-view-mode={props.viewMode}>
+          <button
+            type="button"
+            data-testid="to-list"
+            onClick={() => props.onViewModeChange('list')}
+          />
+        </div>
+      );
+    }
 );
 jest.mock('../../../_lib/Tracking', () => ({
   TrackEvent: jest.fn()
@@ -496,6 +500,23 @@ describe('SearchPage', () => {
     });
 
     expect(container.querySelector('#search-page')).not.toBeNull();
+  });
+
+  it('passes the config and the currency on to the results', () => {
+    act(() => {
+      root.render(
+        <SearchPage
+          options={mockOptions}
+          PortalSite={mockPortalSite}
+          config={config}
+          currency={currency}
+        />
+      );
+    });
+
+    expect(mockResults).toHaveBeenLastCalledWith(
+      expect.objectContaining({ config, currency })
+    );
   });
 
   it('tracks search_view once per mount, not per render', () => {

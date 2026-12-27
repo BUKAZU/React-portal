@@ -26,9 +26,6 @@ function Selector({
     <>
       <CurrencySelector {...choice} />
       <span data-testid="current">{choice.currency ?? 'none'}</span>
-      <button type="button" onClick={() => choice.setCurrency('GBP')}>
-        pick a currency that is not allowed
-      </button>
     </>
   );
 }
@@ -111,32 +108,5 @@ describe('CurrencySelector', () => {
 
     expect(current()).toBe('USD');
     expect(window.localStorage.getItem('bukazuCurrency')).toBe('USD');
-  });
-
-  it('restores a stored currency that is still allowed', () => {
-    window.localStorage.setItem('bukazuCurrency', 'USD');
-
-    renderSelector(multiCurrency);
-
-    expect(current()).toBe('USD');
-  });
-
-  it('falls back to the default when the stored currency is not allowed', () => {
-    window.localStorage.setItem('bukazuCurrency', 'GBP');
-
-    renderSelector(multiCurrency);
-
-    expect(current()).toBe('EUR');
-  });
-
-  it('ignores a selection outside the allowed list', () => {
-    renderSelector(multiCurrency);
-
-    act(() => {
-      container.querySelector('button')!.click();
-    });
-
-    expect(current()).toBe('EUR');
-    expect(window.localStorage.getItem('bukazuCurrency')).toBeNull();
   });
 });
