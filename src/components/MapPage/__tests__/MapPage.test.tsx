@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client';
 import MapPage from '../MapPage';
 import { mountMapView } from '../mapView';
 import type { BookingPageProps } from '../../CalendarPage/bookingPageView';
-import { AppContext } from '../../AppContext';
-import { CurrencyProvider } from '../../CurrencyContext';
 
 jest.mock('../mapView', () => ({ mountMapView: jest.fn() }));
 
@@ -44,17 +42,16 @@ describe('MapPage', () => {
 
     act(() =>
       root.render(
-        <AppContext.Provider value={app}>
-          <CurrencyProvider
-            currencies={{
-              multi_currency: true,
-              default: 'EUR',
-              allowed: ['EUR', 'GBP']
-            }}
-          >
-            <MapPage portalSite={{} as never} />
-          </CurrencyProvider>
-        </AppContext.Provider>
+        <MapPage
+          portalSite={{} as never}
+          config={app}
+          currency={{
+            currency: 'EUR',
+            setCurrency: jest.fn(),
+            allowed: ['EUR', 'GBP'],
+            multiCurrency: true
+          }}
+        />
       )
     );
 

@@ -2,7 +2,13 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import SearchPage from '../SearchPage';
-import { PortalOptions, PortalSiteType } from '../../../types';
+import {
+  LocaleType,
+  PortalConfig,
+  PortalOptions,
+  PortalSiteType
+} from '../../../types';
+import type { CurrencyChoice } from '../../../_lib/currencies';
 import { TrackEvent } from '../../../_lib/Tracking';
 
 // Mock child components so we don't need Apollo and other heavy deps
@@ -19,21 +25,25 @@ jest.mock(
     </div>
   )
 );
+const mockResults = jest.fn();
 jest.mock(
   '../Results',
   () =>
     (props: {
       viewMode: string;
       onViewModeChange: (mode: 'grid' | 'list') => void;
-    }) => (
-      <div data-testid="results" data-view-mode={props.viewMode}>
-        <button
-          type="button"
-          data-testid="to-list"
-          onClick={() => props.onViewModeChange('list')}
-        />
-      </div>
-    )
+    }) => {
+      mockResults(props);
+      return (
+        <div data-testid="results" data-view-mode={props.viewMode}>
+          <button
+            type="button"
+            data-testid="to-list"
+            onClick={() => props.onViewModeChange('list')}
+          />
+        </div>
+      );
+    }
 );
 jest.mock('../../../_lib/Tracking', () => ({
   TrackEvent: jest.fn()
@@ -105,6 +115,19 @@ const mockPortalSite: PortalSiteType = {
 
 const mockOptions: PortalOptions = mockPortalSite.options as any;
 
+const config: PortalConfig = {
+  locale: 'en',
+  portalCode: 'TEST',
+  objectCode: '',
+  apiUrl: 'https://api.example.com'
+};
+const currency: CurrencyChoice = {
+  currency: undefined,
+  setCurrency: jest.fn(),
+  allowed: ['EUR'],
+  multiCurrency: false
+};
+
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
@@ -139,7 +162,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -154,7 +178,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -174,7 +199,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={optionsRight}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -194,7 +220,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={optionsTop}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -212,7 +239,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -233,7 +261,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -256,7 +285,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -281,7 +311,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={optionsWithoutPrefill}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -298,7 +329,8 @@ describe('SearchPage', () => {
           options={mockOptions}
           PortalSite={mockPortalSite}
           filters={{ countries: '12', persons_min: '2' }}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -314,13 +346,31 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
 
     expect(localStorage.getItem('bukazuActivePage')).toBe('2');
     expect(container.querySelector('#search-page')).not.toBeNull();
+  });
+
+  it('should start at the first page when the stored page is not a number', () => {
+    localStorage.setItem('bukazuActivePage', 'nonsense');
+
+    act(() => {
+      root.render(
+        <SearchPage
+          options={mockOptions}
+          PortalSite={mockPortalSite}
+          config={config}
+          currency={currency}
+        />
+      );
+    });
+
+    expect(localStorage.getItem('bukazuActivePage')).toBe('0');
   });
 
   it('should store changed filters and reset to the first page', () => {
@@ -331,7 +381,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={mockOptions}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -362,7 +413,8 @@ describe('SearchPage', () => {
           <SearchPage
             options={mockOptions}
             PortalSite={mockPortalSite}
-            locale="en"
+            config={config}
+            currency={currency}
           />
         );
       });
@@ -378,7 +430,8 @@ describe('SearchPage', () => {
           <SearchPage
             options={mockOptions}
             PortalSite={mockPortalSite}
-            locale="en"
+            config={config}
+            currency={currency}
           />
         );
       });
@@ -397,7 +450,8 @@ describe('SearchPage', () => {
           <SearchPage
             options={optionsWithoutMode}
             PortalSite={mockPortalSite}
-            locale="en"
+            config={config}
+            currency={currency}
           />
         );
       });
@@ -411,7 +465,8 @@ describe('SearchPage', () => {
           <SearchPage
             options={mockOptions}
             PortalSite={mockPortalSite}
-            locale="en"
+            config={config}
+            currency={currency}
           />
         );
       });
@@ -438,7 +493,8 @@ describe('SearchPage', () => {
         <SearchPage
           options={optionsWithLimit}
           PortalSite={mockPortalSite}
-          locale="en"
+          config={config}
+          currency={currency}
         />
       );
     });
@@ -446,15 +502,33 @@ describe('SearchPage', () => {
     expect(container.querySelector('#search-page')).not.toBeNull();
   });
 
+  it('passes the config and the currency on to the results', () => {
+    act(() => {
+      root.render(
+        <SearchPage
+          options={mockOptions}
+          PortalSite={mockPortalSite}
+          config={config}
+          currency={currency}
+        />
+      );
+    });
+
+    expect(mockResults).toHaveBeenLastCalledWith(
+      expect.objectContaining({ config, currency })
+    );
+  });
+
   it('tracks search_view once per mount, not per render', () => {
     (TrackEvent as jest.Mock).mockClear();
-    const renderPage = (locale: string) =>
+    const renderPage = (locale: LocaleType) =>
       act(() => {
         root.render(
           <SearchPage
             options={mockOptions}
             PortalSite={mockPortalSite}
-            locale={locale}
+            config={{ ...config, locale }}
+            currency={currency}
           />
         );
       });

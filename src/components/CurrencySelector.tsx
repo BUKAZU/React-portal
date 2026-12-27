@@ -1,14 +1,17 @@
 import React from 'react';
 import { t } from '../intl';
-import { useCurrency } from './CurrencyContext';
+import type { CurrencyChoice } from '../_lib/currencies';
 
 /**
  * Dropdown for the visitor's display/booking currency. Renders nothing on a
  * single-currency portal, so it can be mounted unconditionally.
  */
-function CurrencySelector(): JSX.Element | null {
-  const { currency, setCurrency, allowed, multiCurrency } = useCurrency();
-
+function CurrencySelector({
+  currency,
+  setCurrency,
+  allowed,
+  multiCurrency
+}: CurrencyChoice): React.JSX.Element | null {
   if (!multiCurrency || allowed.length <= 1) {
     return null;
   }

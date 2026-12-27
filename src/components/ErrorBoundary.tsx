@@ -2,7 +2,7 @@ import React, { ErrorInfo } from 'react';
 import { reportError } from '../_lib/sentry';
 
 interface Props {
-  children: JSX.Element[];
+  children: React.ReactNode;
 }
 
 type State = {

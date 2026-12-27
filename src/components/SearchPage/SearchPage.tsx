@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import Filters from './Filters';
 import Results from './Results';
-import { PortalOptions } from '../../types';
+import type { PortalConfig, PortalOptions } from '../../types';
 import { FiltersType } from './filters/filter_types';
 import { parseFiltersFromUrl } from '../../_lib/url_filters';
 import { TrackEvent } from '../../_lib/Tracking';
@@ -10,13 +10,15 @@ import {
   storeViewMode,
   type ViewMode
 } from '../../_lib/view_mode';
+import type { CurrencyChoice } from '../../_lib/currencies';
 import type { AppPortalSite } from '../loadPortalSite';
 
 type MyProps = {
   options: PortalOptions;
   filters?: FiltersType;
   PortalSite: AppPortalSite;
-  locale: string;
+  config: PortalConfig;
+  currency: CurrencyChoice;
 };
 
 type MyState = {
@@ -58,7 +60,7 @@ class SearchPage extends Component<MyProps, MyState> {
     TrackEvent({
       portal_code: this.props.PortalSite.portal_code,
       interaction_type: 'search_view',
-      locale: this.props.locale,
+      locale: this.props.config.locale,
       interaction_info: {}
     });
 
@@ -109,7 +111,7 @@ class SearchPage extends Component<MyProps, MyState> {
 
   render() {
     const { filters, activePage, limit, skip, viewMode } = this.state;
-    const { options, PortalSite } = this.props;
+    const { options, PortalSite, config, currency } = this.props;
 
     return (
       <div
@@ -130,6 +132,8 @@ class SearchPage extends Component<MyProps, MyState> {
         />
         <Results
           PortalSite={PortalSite}
+          config={config}
+          currency={currency}
           filters={filters}
           activePage={activePage}
           onPageChange={this.pageChange}
