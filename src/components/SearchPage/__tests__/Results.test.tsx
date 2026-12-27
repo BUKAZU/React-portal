@@ -362,6 +362,26 @@ describe('Results', () => {
       expect(container.querySelector('.bu-currency-selector')).not.toBeNull();
     });
 
+    it('keeps the same currency selector while loading and after a failure', async () => {
+      await renderWithCurrencies();
+      const select = container.querySelector('select')!;
+      let fail: (reason: Error) => void = () => {};
+      mockFetch.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+
+      act(() => {
+        select.value = 'USD';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+      expect(container.querySelector('select')).toBe(select);
+
+      await act(async () => fail(new Error('no prices in USD')));
+      expect(
+        container.querySelector('[data-testid="api-error"]')
+      ).not.toBeNull();
+      expect(container.querySelector('select')).toBe(select);
+    });
+
     it('requests the search with the selected currency and refetches on change', async () => {
       await renderWithCurrencies();
 

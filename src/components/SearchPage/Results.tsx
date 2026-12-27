@@ -140,24 +140,35 @@ function Results({
     };
   }, [apiUrl, locale, portalCode, params]);
 
-  if (state.status === 'loading') {
-    return (
-      <div>
-        <Loading />
-      </div>
-    );
-  }
+  const mode = viewMode ?? PortalSite.options.filtersForm.mode;
 
-  if (state.status === 'error') {
+  // Always there: a visitor whose search fails in one currency has to be able
+  // to choose another, and the select keeps the focus while results load.
+  const toolbar = (
+    <div className="bu-results-toolbar">
+      <CurrencySelector {...choice} />
+      {onViewModeChange && (
+        <ViewToggle mode={mode} onChange={onViewModeChange} />
+      )}
+    </div>
+  );
+
+  if (state.status !== 'ready') {
     return (
-      <div>
-        <ApiError errors={state.error}></ApiError>
+      <div id="results" className={mode}>
+        {toolbar}
+        <div className="bu-results-status">
+          {state.status === 'loading' ? (
+            <Loading />
+          ) : (
+            <ApiError errors={state.error} />
+          )}
+        </div>
       </div>
     );
   }
 
   const { items, meta } = state.response;
-  const mode = viewMode ?? PortalSite.options.filtersForm.mode;
 
   const Pagination = (
     <Paginator
@@ -170,12 +181,7 @@ function Results({
 
   return (
     <div id="results" className={mode}>
-      <div className="bu-results-toolbar">
-        <CurrencySelector {...choice} />
-        {onViewModeChange && (
-          <ViewToggle mode={mode} onChange={onViewModeChange} />
-        )}
-      </div>
+      {toolbar}
       {Pagination}
       {items.length === 0 ? (
         <div className="bu-noresults">{t('no_results')}</div>

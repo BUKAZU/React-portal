@@ -14,7 +14,7 @@ import {
 import { TrackEvent } from '../../../_lib/Tracking';
 import { firstPriceUnavailable, firstQuote } from '../../../_lib/track_once';
 import { createPersonsArray } from '../formParts/BookingHelpers';
-import { createCurrencySelector } from '../../currencySelector';
+import { createCurrencySelector } from '../../currencySelectorView';
 import { arrowIcon, loadingIcon } from '../../icons/plain';
 import type { CurrencyChoice } from '../../../_lib/currencies';
 import type { BuDate, HouseType } from '../../../types';

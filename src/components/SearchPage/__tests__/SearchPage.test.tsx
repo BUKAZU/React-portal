@@ -138,6 +138,7 @@ beforeEach(() => {
     root = createRoot(container);
   });
   localStorage.clear();
+  mockResults.mockClear();
 });
 
 afterEach(() => {
@@ -354,6 +355,28 @@ describe('SearchPage', () => {
 
     expect(localStorage.getItem('bukazuActivePage')).toBe('2');
     expect(container.querySelector('#search-page')).not.toBeNull();
+  });
+
+  it('should start at the first page on a first visit', () => {
+    act(() => {
+      root.render(
+        <SearchPage
+          options={mockOptions}
+          PortalSite={mockPortalSite}
+          config={config}
+          currency={currency}
+        />
+      );
+    });
+
+    expect(mockResults.mock.calls[0][0]).toMatchObject({
+      activePage: 0,
+      skip: 0
+    });
+    expect(mockResults.mock.lastCall![0]).toMatchObject({
+      activePage: 0,
+      skip: 0
+    });
   });
 
   it('should start at the first page when the stored page is not a number', () => {

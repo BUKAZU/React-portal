@@ -24,10 +24,13 @@ interface Props {
 
 type AppState =
   | { status: 'loading' }
-  | { status: 'error'; error: Error }
-  | { status: 'ready'; portalSite: AppPortalSite };
+  | { status: 'error'; request: string; error: Error }
+  | { status: 'ready'; request: string; portalSite: AppPortalSite };
 
-/** The page that was asked for, once the portal settings are in. */
+/**
+ * The page that was asked for, once the portal settings are in. Each boundary
+ * has a key, so a page that crashed does not take the next one down with it.
+ */
 function PortalPage({
   pageType,
   filters,
@@ -40,7 +43,7 @@ function PortalPage({
 
   if (pageType === 'articles') {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary key="articles">
         <ArticlesPageMount
           portalCode={portalCode}
           apiUrl={apiUrl}
@@ -53,7 +56,7 @@ function PortalPage({
 
   if (pageType === 'map') {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary key="map">
         <MapPage portalSite={portalSite} config={config} currency={currency} />
         <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
       </ErrorBoundary>
@@ -62,13 +65,15 @@ function PortalPage({
 
   if (!objectCode) {
     return (
-      <SearchPage
-        PortalSite={portalSite}
-        config={config}
-        currency={currency}
-        options={portalSite.options}
-        filters={filters}
-      />
+      <ErrorBoundary key="search">
+        <SearchPage
+          PortalSite={portalSite}
+          config={config}
+          currency={currency}
+          options={portalSite.options}
+          filters={filters}
+        />
+      </ErrorBoundary>
     );
   }
 
@@ -83,7 +88,7 @@ function PortalPage({
   }
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary key="calendar">
       <PlainViewHost
         mount={mountCalendarPage}
         props={{ portalSite, config, currency }}
@@ -101,6 +106,17 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
   const isSearchPage = !objectCode && !isArticlesPage;
   const isBookingPage =
     !!objectCode && pageType !== 'reviews' && !isArticlesPage;
+
+  // Says which settings were loaded: those of an earlier request must not show
+  // the page that is asked for now, not even for the one render before the
+  // effect below runs.
+  const request = JSON.stringify([
+    portalCode,
+    isSearchPage,
+    isBookingPage,
+    apiUrl,
+    locale
+  ]);
 
   useEffect(() => {
     let isMounted = true;
@@ -120,7 +136,7 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
         if (!isMounted) {
           return;
         }
-        setState({ status: 'ready', portalSite });
+        setState({ status: 'ready', request, portalSite });
       })
       .catch(async (error: unknown) => {
         await translationsPromise;
@@ -131,15 +147,15 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
           error instanceof Error
             ? error
             : new Error('A portal settings request failed');
-        setState({ status: 'error', error: wrappedError });
+        setState({ status: 'error', request, error: wrappedError });
       });
 
     return () => {
       isMounted = false;
     };
-  }, [portalCode, isSearchPage, isBookingPage, apiUrl, locale]);
+  }, [request]);
 
-  if (state.status === 'loading') {
+  if (state.status === 'loading' || state.request !== request) {
     return <Loading />;
   }
 

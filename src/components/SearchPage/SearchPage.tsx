@@ -10,6 +10,12 @@ import {
   storeViewMode,
   type ViewMode
 } from '../../_lib/view_mode';
+import {
+  readStoredFilters,
+  readStoredPage,
+  storeFilters,
+  storePage
+} from '../../_lib/search_storage';
 import type { CurrencyChoice } from '../../_lib/currencies';
 import type { AppPortalSite } from '../loadPortalSite';
 
@@ -23,6 +29,7 @@ type MyProps = {
 
 type MyState = {
   filters: FiltersType;
+  /** Counted from 0. */
   activePage: number;
   limit: number;
   skip: number;
@@ -44,7 +51,7 @@ class SearchPage extends Component<MyProps, MyState> {
     this.hasUrlFilters = Object.keys(urlFilters).length > 0;
     this.state = {
       filters: { ...(this.props.filters || {}), ...urlFilters },
-      activePage: 1,
+      activePage: 0,
       limit,
       skip: 0,
       // The visitor's remembered layout beats the portal's configured default.
@@ -70,17 +77,11 @@ class SearchPage extends Component<MyProps, MyState> {
       return;
     }
 
-    let filters = localStorage.getItem('bukazuFilters');
-    let activePage = localStorage.getItem('bukazuActivePage');
-
+    const filters = readStoredFilters();
     if (filters) {
-      this.setState({
-        filters: JSON.parse(filters)
-      });
+      this.setState({ filters });
     }
-    if (activePage) {
-      this.pageChange(parseInt(activePage) || 0);
-    }
+    this.pageChange(readStoredPage());
   }
 
   onFilterChange(data: FiltersType) {
@@ -89,7 +90,7 @@ class SearchPage extends Component<MyProps, MyState> {
       filters
     });
 
-    localStorage.setItem('bukazuFilters', JSON.stringify(filters));
+    storeFilters(filters);
     this.pageChange(0);
   }
 
@@ -102,7 +103,7 @@ class SearchPage extends Component<MyProps, MyState> {
     const { limit } = this.state;
     let newSkip = pageNumber * limit;
 
-    localStorage.setItem('bukazuActivePage', pageNumber.toString());
+    storePage(pageNumber);
     this.setState({
       activePage: pageNumber,
       skip: newSkip

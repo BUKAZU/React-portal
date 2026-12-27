@@ -1,5 +1,7 @@
 :is(#bukazu-app, .bu-portal) #results {
   display: inline-flex;
+  /* Keeps the toolbar in place while the results load */
+  flex-grow: 1;
   flex-direction: row;
   flex-wrap: wrap;
   padding: 16px;
@@ -28,6 +30,11 @@
     &:empty {
       display: none;
     }
+  }
+
+  /* The spinner or the error, below the toolbar */
+  .bu-results-status {
+    width: 100%;
   }
 
   /* Segmented look comes from components.css */

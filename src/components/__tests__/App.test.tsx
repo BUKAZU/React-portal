@@ -44,13 +44,7 @@ jest.mock('../Error', () => ({
     <div data-testid="api-error">{errors?.[0]?.message}</div>
   )
 }));
-jest.mock(
-  '../ErrorBoundary',
-  () =>
-    ({ children }: { children: React.ReactNode }) => (
-      <div data-testid="error-boundary">{children}</div>
-    )
-);
+jest.mock('../../_lib/sentry', () => ({ reportError: jest.fn() }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -358,6 +352,33 @@ describe('App page routing', () => {
       container.querySelector('[data-testid="search-page"]')
     ).not.toBeNull();
     expect(container.querySelector('[data-testid="calendar-page"]')).toBeNull();
+  });
+
+  it('shows the map after the calendar crashed', async () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    mockCalendarPage.mockImplementationOnce(() => {
+      throw new Error('broken calendar');
+    });
+    await renderApp('OBJ1');
+    expect(container.textContent).toContain('Something went wrong');
+
+    await renderApp('OBJ1', 'map');
+    expect(container.querySelector('[data-testid="map-page"]')).not.toBeNull();
+    consoleError.mockRestore();
+  });
+
+  it('waits for the settings of the search before showing it', async () => {
+    await renderApp('OBJ1');
+    mockedLoadPortalSite.mockImplementation(() => new Promise(() => undefined));
+
+    await act(async () => {
+      root.render(<App config={config} />);
+    });
+
+    expect(mockSearchPage).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
   });
 
   it.each([
