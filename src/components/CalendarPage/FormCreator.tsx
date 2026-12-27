@@ -1,9 +1,9 @@
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { AppContext } from '../AppContext';
 import { useCurrency } from '../CurrencyContext';
 import type { AppPortalSite } from '../loadPortalSite';
 import type { HouseType } from '../../types';
-import { mountBookingForm } from './bookingFormView';
+import { createBookingStore, mountBookingForm } from './bookingFormView';
 import {
   CalendarContext,
   CalendarContextDispatch,
@@ -27,17 +27,23 @@ function FormCreator({
 }: Props): JSX.Element {
   const { apiUrl, locale, portalCode, objectCode } = useContext(AppContext);
   const { currency } = useCurrency();
+  const booking = useContext(CalendarContext);
+  // Kept here, as another locale mounts the form anew.
+  const [store] = useState(() =>
+    createBookingStore({ house, portalSite: PortalSite, booking, currency })
+  );
 
   return (
     <PlainViewHost
       mount={mountBookingForm}
       props={{
+        store,
         house,
         outdated,
         portalSite: PortalSite,
         config: { apiUrl, locale, portalCode, objectCode },
         currency,
-        booking: useContext(CalendarContext),
+        booking,
         dispatch: useContext(CalendarContextDispatch) as (
           action: CalendarAction
         ) => void,

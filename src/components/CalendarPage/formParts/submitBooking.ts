@@ -44,17 +44,18 @@ export function trackFormError(
   });
 }
 
+/** Anything that went wrong other than an answer of the API. */
+export const unexpectedFailure = (error: unknown): BookingFailure => ({
+  error:
+    error instanceof Error
+      ? error
+      : new Error('The booking could not be created'),
+  fieldErrors: null,
+  refusal: null
+});
+
 function toFailure(error: unknown, request: BookingRequest): BookingFailure {
-  if (!(error instanceof CreateBookingError)) {
-    return {
-      error:
-        error instanceof Error
-          ? error
-          : new Error('The booking could not be created'),
-      fieldErrors: null,
-      refusal: null
-    };
-  }
+  if (!(error instanceof CreateBookingError)) return unexpectedFailure(error);
   // Refused articles are explained in their own section, not in a dialog.
   if (error.refusedArticles.length > 0) {
     return {

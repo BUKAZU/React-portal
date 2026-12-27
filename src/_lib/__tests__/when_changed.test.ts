@@ -12,4 +12,12 @@ describe('whenChanged', () => {
     watch([{}, 1], run);
     expect(run).toHaveBeenCalledTimes(2);
   });
+
+  it('takes NaN for the same value', () => {
+    const run = jest.fn();
+    const watch = whenChanged();
+    watch([NaN], run);
+    watch([NaN], run);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });

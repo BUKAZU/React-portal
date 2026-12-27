@@ -7,7 +7,8 @@ export function whenChanged(): (values: unknown[], run: () => void) => void {
 
   return (values, run) => {
     const same =
-      last !== null && values.every((value, index) => value === last![index]);
+      last !== null &&
+      values.every((value, index) => Object.is(value, last![index]));
     last = values;
     if (!same) run();
   };

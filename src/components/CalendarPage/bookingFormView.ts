@@ -6,6 +6,7 @@ import {
 } from '../../_lib/article_extras';
 import { buildBookingPayload } from '../../_lib/booking_payload';
 import { el } from '../../_lib/dom';
+import type { CreateBookingResponse } from '../../_lib/create_booking';
 import { redirectTo } from '../../_lib/navigation';
 import { getSessionIdentifier } from '../../_lib/Tracking';
 import { whenChanged } from '../../_lib/when_changed';
@@ -29,7 +30,7 @@ import { normalizeBookingField } from './formParts/BookingHelpers';
 import { mountArticleExtras } from './formParts/articleExtrasView';
 import { mountBookingFields } from './formParts/bookingFieldsView';
 import { mountDiscount } from './formParts/discountView';
-import { createFormStore } from './formParts/formStore';
+import { createFormStore, type FormStore } from './formParts/formStore';
 import type {
   PossibleValues,
   SingleBookingFieldType
@@ -42,10 +43,14 @@ import { mountOptionalCosts } from './formParts/optionalCostsView';
 import {
   pageAfterBooking,
   submitBooking,
-  trackFormError
+  trackFormError,
+  unexpectedFailure,
+  type BookingFailure
 } from './formParts/submitBooking';
 
 export interface BookingFormProps {
+  /** What the guest entered; from `createBookingStore`. */
+  store: FormStore;
   /** The accommodation with the price of the stay. */
   house: HouseType;
   /** The house was fetched for other dates; the right one is on its way. */
@@ -74,6 +79,25 @@ const stayKey = ({ arrivalDate, departureDate }: PossibleValues): string =>
 
 const configuredFields = ({ options }: AppPortalSite) =>
   options.bookingFields as SingleBookingFieldType[];
+
+/** The state of the form, which outlives the view. */
+export const createBookingStore = ({
+  house,
+  portalSite,
+  booking,
+  currency
+}: Pick<
+  BookingFormProps,
+  'house' | 'portalSite' | 'booking' | 'currency'
+>): FormStore =>
+  createFormStore({
+    house,
+    bookingFields: configuredFields(portalSite).map(normalizeBookingField),
+    arrivalDate: booking.arrivalDate!,
+    departureDate: booking.departureDate!,
+    persons: booking.persons,
+    currency
+  });
 
 /** Lets the content lay out as if the slot was not there. */
 const slot = (): HTMLElement => el('div', { style: 'display: contents;' });
@@ -109,16 +133,11 @@ export function mountBookingForm(
   let bookingFields = configuredFields(initial.portalSite).map(
     normalizeBookingField
   );
-  const store = createFormStore({
-    house: initial.house,
-    bookingFields,
-    arrivalDate: initial.booking.arrivalDate!,
-    departureDate: initial.booking.departureDate!,
-    persons: initial.booking.persons,
-    currency: initial.currency
-  });
+  const { store } = initial;
 
   let submitting = false;
+  /** Once booked, the form cannot be sent again. */
+  let booked = false;
   /** On phones the summary is a sheet behind the pinned total. */
   let summaryOpen = false;
   let popover: DatePopover | null = null;
@@ -210,7 +229,8 @@ export function mountBookingForm(
   ): HTMLDialogElement {
     const dialog = createDialog({ content, onClose });
     dialogSlot.append(dialog);
-    dialog.showModal();
+    // The site may have taken the portal off the page meanwhile.
+    if (dialog.isConnected) dialog.showModal();
     return dialog;
   }
 
@@ -221,7 +241,9 @@ export function mountBookingForm(
   }
 
   async function submit(): Promise<void> {
-    if (submitting || awaitingPrice()) return;
+    if (submitting || booked || awaitingPrice()) return;
+    // The summary sheet would cover whatever the guest has to solve.
+    closeSummary();
     const { config, pitch, portalSite } = props;
     const { apiUrl, locale, portalCode, objectCode } = config;
 
@@ -231,6 +253,9 @@ export function mountBookingForm(
         { house_code: objectCode, portal_code: portalCode, locale },
         invalidFields
       );
+      formElement
+        .querySelector('.form-content .error-message')
+        ?.scrollIntoView?.({ block: 'center' });
       return;
     }
     // Booking without an article the guest added would be a surprise.
@@ -244,22 +269,28 @@ export function mountBookingForm(
       submitting = true;
       store.setServerErrors({});
     });
-    const result = await submitBooking({
-      apiUrl,
-      locale,
-      payload: buildBookingPayload({
-        values: store.getState().values,
-        objectCode,
-        portalCode,
+    let result: CreateBookingResponse | BookingFailure;
+    try {
+      result = await submitBooking({
+        apiUrl,
         locale,
-        sessionIdentifier: getSessionIdentifier(),
-        articles: articleLines,
-        instanceId: pitch?.instanceId,
-        bookingFields
-      })
-    });
+        payload: buildBookingPayload({
+          values: store.getState().values,
+          objectCode,
+          portalCode,
+          locale,
+          sessionIdentifier: getSessionIdentifier(),
+          articles: articleLines,
+          instanceId: pitch?.instanceId,
+          bookingFields
+        })
+      });
+    } catch (error) {
+      result = unexpectedFailure(error);
+    }
     apply(() => {
       submitting = false;
+      booked = !('refusal' in result);
     });
 
     if ('refusal' in result) {
@@ -272,7 +303,6 @@ export function mountBookingForm(
       return;
     }
 
-    if (!destroyed) openDialog(createSuccessMessage(!!pitch));
     const page = pageAfterBooking(
       result,
       portalSite.bookingFormConfiguration,
@@ -280,7 +310,9 @@ export function mountBookingForm(
     );
     // Also when the guest left the form: the booking is there to be paid.
     if (page) redirectTo(page);
-    else if (!destroyed) returnTimer = setTimeout(goBack, RETURN_AFTER);
+    if (destroyed) return;
+    openDialog(createSuccessMessage(!!pitch));
+    if (!page) returnTimer = setTimeout(goBack, RETURN_AFTER);
   }
 
   // --- The elements ---
@@ -335,9 +367,10 @@ export function mountBookingForm(
     apply(() => {
       summaryOpen = open;
     });
+  const closeSummary = setSummaryOpen(false);
   const closeSheet = actionButton(
     'bu-sheet-close',
-    setSummaryOpen(false),
+    closeSummary,
     closeIcon(18)
   );
   closeSheet.setAttribute('aria-label', t('close'));
@@ -366,7 +399,7 @@ export function mountBookingForm(
     submitButton
   );
   const backdropSlot = slot();
-  const backdrop = actionButton('bu-form-backdrop', setSummaryOpen(false));
+  const backdrop = actionButton('bu-form-backdrop', closeSummary);
   backdrop.setAttribute('aria-label', t('close'));
 
   const amount = el('span', { class: 'bu-form-bar-amount' });
@@ -420,6 +453,8 @@ export function mountBookingForm(
     event.preventDefault();
     void submit();
   });
+  // The browser points at a field it rejects, which the sheet would cover.
+  formElement.addEventListener('invalid', closeSummary, true);
   container.replaceChildren(formElement);
 
   // --- The parts of the form ---
@@ -563,7 +598,7 @@ export function mountBookingForm(
     submitButtons.forEach((button) => {
       // A portal without its own button text still gets a readable CTA.
       setText(button, portalSite.form_submit_button_text || t('book'));
-      button.disabled = submitting || waiting;
+      button.disabled = submitting || booked || waiting;
     });
     setText(
       amount,

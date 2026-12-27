@@ -17,4 +17,11 @@ describe('svg', () => {
   it('works without attributes', () => {
     expect(svg('g').attributes).toHaveLength(0);
   });
+
+  it('sets styles without a style attribute, which a page may forbid', () => {
+    const setAttribute = jest.spyOn(Element.prototype, 'setAttribute');
+    expect(svg('svg', { style: 'height: 16px;' }).style.height).toBe('16px');
+    expect(setAttribute).not.toHaveBeenCalled();
+    setAttribute.mockRestore();
+  });
 });

@@ -160,6 +160,14 @@ describe('with consent', () => {
     window.bukazuConsent = true;
   });
 
+  it('reads its cookie next to one that is not valid encoding', () => {
+    window.bukazuConsent = true;
+    jest
+      .spyOn(document, 'cookie', 'get')
+      .mockReturnValue('promo=100%; bu_portal_session=from-cookie');
+    expect(getSessionIdentifier()).toBe('from-cookie');
+  });
+
   it('stores the session in a lax, secure cookie and sends consented true', async () => {
     respondWith('session-1');
 

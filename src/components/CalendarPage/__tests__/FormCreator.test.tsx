@@ -296,13 +296,14 @@ function renderFormCreator(
   house: HouseType = mockHouse,
   portalSite: PortalSiteType = mockPortalSite,
   calendarState = mockCalendarState,
-  outdated?: boolean
+  outdated?: boolean,
+  locale: 'en' | 'nl' = 'en'
 ) {
   act(() => {
     root.render(
       <AppContext.Provider
         value={{
-          locale: 'en',
+          locale,
           portalCode: 'TEST',
           objectCode: 'HOUSE1',
           apiUrl: 'https://api.bukazu.com/graphql'
@@ -1199,6 +1200,19 @@ describe('FormCreator form state', () => {
     await submitForm();
     expect(mockCreateBooking).toHaveBeenCalledTimes(2);
     expect(form.errors.email).toBeUndefined();
+  });
+
+  it('keeps what the guest entered when the locale changes', () => {
+    renderFormCreator();
+    act(() => form.setFieldValue('first_name', 'Jane'));
+    renderFormCreator(
+      mockHouse,
+      mockPortalSite,
+      mockCalendarState,
+      false,
+      'nl'
+    );
+    expect(form.values.first_name).toBe('Jane');
   });
 
   it('returns to the calendar 15 seconds after booking', async () => {

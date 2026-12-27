@@ -3,8 +3,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountDiscount } from '../discountView';
 import PlainViewHost from '../PlainViewHost';
-import { AppContext } from '../../../AppContext';
-import { CurrencyContext } from '../../../CurrencyContext';
 import { fetchDiscountCode } from '../../../../_lib/discount_code';
 import { setByString } from '../BookingHelpers';
 import { BookingFormConfigurationType } from '../../../../types';
@@ -306,4 +304,33 @@ describe('Discount – editing', () => {
   });
 });
 
-describe('Discount – looking a code up', () => {});
+describe('Discount – looking a code up', () => {
+  it('passes the portal, the house and the currency on', () => {
+    act(() => {
+      root.render(
+        <DiscountHarness
+          house={baseHouse}
+          bookingFormConfiguration={{
+            ...baseConfig,
+            show_discount_code: true
+          }}
+          errors={{}}
+          initialValues={{ ...baseValues, discount_code: 'SUMMER' }}
+        />
+      );
+    });
+    act(() => {
+      container
+        .querySelector('#discount_code')!
+        .dispatchEvent(new FocusEvent('blur'));
+    });
+    expect(fetchDiscountCode).toHaveBeenCalledWith({
+      apiUrl: 'https://api.bukazu.com/graphql',
+      locale: 'nl',
+      portalCode: 'PORTAL1',
+      objectCode: 'TEST',
+      currency: 'GBP',
+      code: 'SUMMER'
+    });
+  });
+});
