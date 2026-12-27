@@ -296,6 +296,7 @@
   "extra_already_booked": "Je hebt er al {count} op dit moment.",
   "extra_times_hidden": "Sommige tijden worden niet getoond: dan heb je al een reservering.",
   "extras_clash_hint": "Een van je extra's is misschien net geboekt. Controleer de tijden hieronder en probeer het opnieuw.",
+  "extras_ready": "Je extra's zijn klaar. Je kunt nu boeken.",
   "add_and_choose_more": "Toevoegen en verder kiezen",
   "checkout": "Afrekenen",
   "in_your_order": "{count} in je bestelling",

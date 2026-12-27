@@ -76,6 +76,8 @@ export interface RefusedLine {
   code: string;
   /** The line as it was sent; absent when the API does not tell which one. */
   line?: BookingArticleLine;
+  /** Without `line`: every line of the article in that request. */
+  sent?: BookingArticleLine[];
   reason?: string;
 }
 
@@ -102,7 +104,9 @@ export function refusedLines(
     const line = index === undefined ? undefined : sent[index];
     lines.push({
       code: article,
-      line: line?.code === article ? line : undefined,
+      ...(line?.code === article
+        ? { line }
+        : { sent: sent.filter(({ code }) => code === article) }),
       reason
     });
   });

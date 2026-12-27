@@ -85,6 +85,12 @@ interface Pick {
   refused: boolean;
   /** The line as last reported; null once the guest changed it. */
   sent: BookingArticleLine | null;
+  /** The notice names it, for as long as it cannot be booked. */
+  named: boolean;
+  /** Its name when it was refused, if the guest changed it since. */
+  refusedAs: string | null;
+  /** It is moving: once it has its time, waiting lines can look for one. */
+  makesRoom: boolean;
 }
 
 /** How a line stands next to the other lines of its article. */
@@ -126,17 +132,18 @@ export function createExtrasView({
   /** Elements made inert while the full screen panel is open. */
   let covered: Element[] = [];
 
-  /** Which line each reported line was, also after it changed. */
-  const sentBy = new WeakMap<BookingArticleLine, Pick>();
-  /** The lines the notice names. */
-  const held = new Map<Pick, Article>();
-  /** What was refused as it was sent, but has been changed since. */
-  const changed = new Map<Article, string>();
+  /** Which line each line reported for this stay was, also after it changed. */
+  let sentBy = new WeakMap<BookingArticleLine, Pick>();
   /** The guest tried to book. */
   let notMade = false;
+  /** What the notice says that is not about a line in the way. */
+  let messages: string[] = [];
+  /** What was in the way of the booking is solved. */
+  let ready = false;
   /** What the notice says now, so it is only replaced by something else. */
   let noticeShown = '';
 
+  const heading = el('h2', { tabindex: '-1' }, t('extras_title'));
   const notice = el('div', { class: 'bu-extras-notice', role: 'alert' });
   const list = el('div', { class: 'bu-extras-list' });
   const typeChips = el('div', { class: 'bu-chips' });
@@ -223,7 +230,7 @@ export function createExtrasView({
     class: `form-section bup-16 bu-articles bu-extras-section${searchable ? ' bu-searchable' : ''}`
   });
   element.append(
-    el('h2', {}, t('extras_title')),
+    heading,
     el('span', { class: 'bu-article-muted' }, t('extras_intro')),
     notice,
     ...(searchable
@@ -368,58 +375,132 @@ export function createExtrasView({
     emit();
     render();
     // What the guest was pointed at can turn out to be fine.
-    const before = held.size;
-    held.forEach((article, pick) => {
-      if (standings(article).get(pick)!.bookable) held.delete(pick);
-    });
-    if (before && !held.size && !changed.size) notMade = false;
+    if (dropSolved() && !inTheWay().length && notMade) {
+      // Something else can be in the way by now. If not, say that it works:
+      // the guest pressed the button in vain.
+      const left = blocked();
+      left.forEach((_article, pick) => (pick.named = true));
+      ready = !left.size;
+      notMade = !ready;
+    }
     renderNotice();
+  }
+
+  /** The added lines that cannot be booked as chosen. */
+  function blocked(): Map<Pick, Article> {
+    const found = new Map<Pick, Article>();
+    articles.forEach((article) =>
+      standings(article).forEach(({ bookable }, pick) => {
+        if (!bookable) found.set(pick, article);
+      })
+    );
+    return found;
+  }
+
+  /** Stops naming the lines that can be booked; tells whether there were any. */
+  function dropSolved(): boolean {
+    let dropped = false;
+    articles.forEach((article) => {
+      // What a loading line will take from the later ones is not known yet.
+      let unsure = false;
+      standings(article).forEach(({ bookable }, pick) => {
+        unsure = unsure || pick.loading;
+        if (!pick.named || !bookable || unsure) return;
+        pick.named = false;
+        dropped = true;
+      });
+    });
+    return dropped;
+  }
+
+  const nameOf = (article: Article, pick: Pick): string =>
+    isTimed(article)
+      ? `${article.name} (${lineTitle(article, pick)})`
+      : article.name;
+
+  /** Why a line is in the way, in words. */
+  function reason(article: Article, pick: Pick): string {
+    const name = nameOf(article, pick);
+    if (!pick.refused) {
+      if (pick.loading) return `${name}: ${t('loading')}`;
+      // The request failed, which says nothing about the article.
+      if (pick.problem && !pick.unavailable) return `${name}: ${pick.problem}`;
+    }
+    return t('extra_refused', { name });
+  }
+
+  /** What the notice says about each line in the way of the booking. */
+  function inTheWay(): { article: Article; pick: Pick; text: string }[] {
+    const lines: { article: Article; pick: Pick; text: string }[] = [];
+    articles.forEach((article) =>
+      linesOf(article.code).forEach((pick) => {
+        if (pick.named) {
+          lines.push({ article, pick, text: reason(article, pick) });
+        } else if (pick.refusedAs) {
+          const text = t('extra_refused', { name: pick.refusedAs });
+          lines.push({ article, pick, text });
+        }
+      })
+    );
+    return lines;
   }
 
   /** Names the lines in the way, with a way to remove them. */
   function renderNotice(): void {
-    const lines = Array.from(held, ([pick, article]) => {
-      const name = isTimed(article)
-        ? `${article.name} (${lineTitle(article, pick)})`
-        : article.name;
-      const text =
-        pick.loading && !pick.refused
-          ? `${name}: ${t('loading')}`
-          : t('extra_refused', { name });
-      return { text, article, pick };
-    });
-    const texts = Array.from(changed.values(), (name) =>
-      t('extra_refused', { name })
-    );
+    const lines = inTheWay();
     const says = JSON.stringify([
       notMade,
-      texts,
-      lines.map(({ text, pick }) => [pick.id, text])
+      messages,
+      ready,
+      lines.map(({ text, pick }) => [pick.id, pick.named, text])
     ]);
     if (says === noticeShown) return;
     noticeShown = says;
+    const active = document.activeElement as HTMLElement | null;
+    const focused = notice.contains(active) ? active!.dataset.focus : undefined;
+    notice.classList.toggle('bu-ready', ready);
     notice.replaceChildren(
       ...(notMade ? [el('strong', {}, t('booking_not_made'))] : []),
-      ...texts.map((text) => el('p', {}, text)),
+      ...messages.map((text) => el('p', {}, text)),
+      ...(ready ? [el('p', {}, t('extras_ready'))] : []),
       ...lines.map(({ text, article, pick }) =>
         el(
           'p',
           {},
           text,
           ' ',
-          button(t('remove'), 'bu-link-button', () => remove(article, pick))
+          // The line as it is now was not refused.
+          pick.named && removeButton(article, pick)
         )
       )
     );
+    if (!focused) return;
+    // Never on to the button of another line: that would remove it as well.
+    const same = notice.querySelector<HTMLElement>(`[data-focus="${focused}"]`);
+    (same ?? heading).focus();
+  }
+
+  function removeButton(article: Article, pick: Pick): HTMLElement {
+    const node = button(t('remove'), 'bu-link-button', () =>
+      remove(article, pick)
+    );
+    node.setAttribute('aria-label', `${t('remove')} ${nameOf(article, pick)}`);
+    node.setAttribute('data-focus', `${pick.id}|notice`);
+    return node;
   }
 
   /** Replaces the notice by something that is not about lines in the way. */
   function showNotice(...texts: string[]): void {
-    held.clear();
-    changed.clear();
-    notMade = false;
+    picks.forEach((lines) =>
+      lines.forEach((pick) =>
+        Object.assign(pick, { named: false, refusedAs: null })
+      )
+    );
+    notMade = ready = false;
+    messages = texts;
+    // Said again when it happens again.
+    noticeShown = '';
     renderNotice();
-    notice.replaceChildren(...texts.map((text) => el('p', {}, text)));
   }
 
   const windowsKey = (code: string, date: string, quantity: number): string =>
@@ -508,13 +589,20 @@ export function createExtrasView({
         // when it is gone the guest has to pick again.
         let slot = slots.find((option) => option.at === pick.start);
         if (!pick.start) {
-          await Promise.all(
+          // Another line can take a time while this one waits for an answer,
+          // which asks for more units than were looked up.
+          const asked = new Set<number>([0]);
+          const unasked = (): number[] =>
             slots
               .map((option) => sharedQuantity(article, pick, option.at))
-              .filter(Boolean)
-              .map((total) => loadWindows(article, pick.date, total))
-          );
-          if (stale()) return;
+              .filter((total) => !asked.has(total));
+          for (let more = unasked(); more.length; more = unasked()) {
+            more.forEach((total) => asked.add(total));
+            await Promise.all(
+              more.map((total) => loadWindows(article, pick.date, total))
+            );
+            if (stale()) return;
+          }
           const open = slots.filter((option) => fits(article, pick, option.at));
           slot =
             open.find((option) => option.time === pick.time) ??
@@ -559,6 +647,10 @@ export function createExtrasView({
     }
     pick.loading = false;
     update();
+    if (pick.makesRoom) {
+      pick.makesRoom = false;
+      retryWaiting(article, pick);
+    }
   }
 
   /** Room came free: lines that found no time look for one again. */
@@ -569,18 +661,21 @@ export function createExtrasView({
       .forEach((pick) => void reload(article, pick));
   }
 
-  /** The guest changed the article: what was refused may fit now. */
-  function touched(code: string): void {
-    linesOf(code).forEach((pick) => (pick.refused = false));
-    held.forEach((article, pick) => {
-      if (article.code === code) held.delete(pick);
+  /**
+   * The guest changed the article, or this line of it: what was refused may
+   * fit now.
+   */
+  function touched(code: string, changed?: Pick): void {
+    linesOf(code).forEach((pick) => {
+      pick.refused = false;
+      pick.refusedAs = null;
+      if (pick === changed) pick.named = false;
     });
-    changed.forEach((_name, article) => {
-      if (article.code === code) changed.delete(article);
-    });
-    // Another article can still be in the way.
-    if (held.size || changed.size) renderNotice();
-    else showNotice();
+    messages = [];
+    ready = false;
+    // Another line can still be in the way.
+    if (!inTheWay().length) notMade = false;
+    renderNotice();
   }
 
   function add(article: Article): void {
@@ -601,7 +696,10 @@ export function createExtrasView({
       unavailable: false,
       run: 0,
       refused: false,
-      sent: null
+      sent: null,
+      named: false,
+      refusedAs: null,
+      makesRoom: false
     };
     touched(article.code);
     picks.set(article.code, [...lines, pick]);
@@ -645,12 +743,9 @@ export function createExtrasView({
     const service = article.article_type === 'service';
     const durations = durationOptions(article);
     const change = (values: Partial<Pick>): void => {
-      touched(article.code);
-      Object.assign(pick, values, { sent: null });
-      // Once this line has its time, so that both do not take the same one.
-      void reload(article, pick).then(() => {
-        if (!pick.loading) retryWaiting(article, pick);
-      });
+      touched(article.code, pick);
+      Object.assign(pick, values, { sent: null, makesRoom: true });
+      void reload(article, pick);
     };
     const group = (
       label: string,
@@ -1047,45 +1142,73 @@ export function createExtrasView({
     return end <= days[days.length - 1];
   }
 
-  /** The lines the API refused, as far as the guest still has them. */
+  /** The line that was sent as `line`, if the guest still has it. */
+  function senderOf(code: string, line: BookingArticleLine): Pick | undefined {
+    const pick = sentBy.get(line);
+    return pick && linesOf(code).includes(pick) ? pick : undefined;
+  }
+
+  /**
+   * The lines a refusal can be about. Not told which: any that was sent can be
+   * the one. Leaving them all in would have the same request refused again and
+   * again.
+   */
+  function suspects({ code, line, sent }: RefusedLine): BookingArticleLine[] {
+    if (line) return [line];
+    if (sent) return sent;
+    return linesOf(code)
+      .map((pick) => pick.sent!)
+      .filter(Boolean);
+  }
+
+  /** The lines the API refused, as far as they are still as they were sent. */
   function findRefused(refused: RefusedLine[]): Map<Pick, Article> {
     const found = new Map<Pick, Article>();
-    refused.forEach(({ code, line }) => {
-      const article = articles.find((item) => item.code === code);
+    refused.forEach((refusal) => {
+      const article = articles.find((item) => item.code === refusal.code);
       if (!article) return;
-      linesOf(code)
-        // Not told which: any of them can be the one. Leaving them all in
-        // would have the same request refused again and again.
-        .filter((pick) => pick.sent && (!line || pick.sent === line))
-        .forEach((pick) => found.set(pick, article));
+      suspects(refusal).forEach((line) => {
+        const pick = senderOf(refusal.code, line);
+        if (pick?.sent === line) found.set(pick, article);
+      });
     });
     return found;
   }
 
   /** Names refused lines that the guest changed while the booking was sent. */
   function nameChanged(refused: RefusedLine[]): void {
-    changed.clear();
-    refused.forEach(({ line }) => {
-      const pick = line && sentBy.get(line);
-      if (!pick || pick.sent === line) return;
-      // Removed: nothing left to solve.
-      if (!linesOf(line.code).includes(pick)) return;
-      const article = articles.find((item) => item.code === line.code)!;
-      let name = article.name;
-      if (isTimed(article)) {
+    refused.forEach((refusal) => {
+      const { code, line } = refusal;
+      const sent = suspects(refusal);
+      // One of them is still as it was sent, and is pointed at itself.
+      if (sent.some((item) => senderOf(code, item)?.sent === item)) return;
+      const pick = sent
+        .map((item) => senderOf(code, item))
+        .find((sender) => sender);
+      // Removed, or sent for other dates: nothing left to solve.
+      if (!pick) return;
+      const article = articles.find((item) => item.code === code)!;
+      pick.refusedAs = article.name;
+      if (line && isTimed(article)) {
         const { starts_at, ends_at } = windowOf(
           line.starts_at!,
           line.duration_minutes!
         );
-        name += ` (${periodLabel(starts_at, ends_at, article.time_zone)})`;
+        pick.refusedAs += ` (${periodLabel(starts_at, ends_at, article.time_zone)})`;
       }
-      changed.set(article, name);
     });
+  }
+
+  function forgetChanged(): void {
+    picks.forEach((lines) => lines.forEach((pick) => (pick.refusedAs = null)));
   }
 
   /** Points at the lines in the way, and looks what is free now. */
   function holdUp(found: Map<Pick, Article>): void {
-    found.forEach((article, pick) => held.set(pick, article));
+    found.forEach((_article, pick) =>
+      Object.assign(pick, { named: true, refusedAs: null })
+    );
+    ready = false;
     renderNotice();
     forgetWindows();
     loadDay();
@@ -1099,8 +1222,8 @@ export function createExtrasView({
 
   /** The same for a guest who tried to book: this is what has to be solved. */
   function holdUpBooking(found: Map<Pick, Article>): void {
-    held.clear();
     notMade = true;
+    messages = [];
     found.forEach((article, pick) => opened.set(article.code, pick.id));
     holdUp(found);
     element.scrollIntoView?.({ block: 'center' });
@@ -1120,6 +1243,8 @@ export function createExtrasView({
       daySelect.value = day;
       loadDay();
 
+      // A refusal that is still to come is about the previous stay.
+      sentBy = new WeakMap();
       const dropped: string[] = [];
       articles.forEach((article) => {
         if (!picks.has(article.code)) return;
@@ -1134,8 +1259,10 @@ export function createExtrasView({
         });
         if (kept.length) picks.set(article.code, kept);
         else picks.delete(article.code);
-        touched(article.code);
-        kept.forEach((pick) => void reload(article, pick));
+        kept.forEach((pick) => {
+          Object.assign(pick, { refused: false, sent: null });
+          void reload(article, pick);
+        });
       });
       showNotice(...dropped.map((name) => t('extra_outside_stay', { name })));
       update();
@@ -1143,6 +1270,7 @@ export function createExtrasView({
     refuse(refused) {
       const found = findRefused(refused);
       found.forEach((_article, pick) => (pick.refused = true));
+      forgetChanged();
       nameChanged(refused);
       holdUpBooking(found);
     },
@@ -1156,13 +1284,8 @@ export function createExtrasView({
       if (found.size) holdUp(found);
     },
     showIncomplete() {
-      const found = new Map<Pick, Article>();
-      articles.forEach((article) =>
-        standings(article).forEach(({ bookable }, pick) => {
-          if (!bookable) found.set(pick, article);
-        })
-      );
-      changed.clear();
+      const found = blocked();
+      forgetChanged();
       holdUpBooking(found);
     },
     recheck() {

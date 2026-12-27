@@ -88,9 +88,9 @@ describe('article extras rules', () => {
       )
     ).toEqual([
       { code: 'a', line: sent[1], reason: 'full' },
-      { code: 'a' },
-      { code: 'a' },
-      { code: 'a' }
+      { code: 'a', sent: [sent[1]] },
+      { code: 'a', sent: [sent[1]] },
+      { code: 'a', sent: [sent[1]] }
     ]);
     expect(refusedLines(null)).toEqual([]);
     expect(refusedLines({})).toEqual([]);
