@@ -1,8 +1,10 @@
-import { differenceInCalendarDays, isAfter } from '../../../_lib/date_helper';
-import React, { createContext, useReducer } from 'react';
-import { BuDate, HouseType } from '../../../types';
-import { Parse_EN_US } from '../../../_lib/date_helper';
-import { BookingType } from '../calender_types';
+import {
+  differenceInCalendarDays,
+  isAfter,
+  Parse_EN_US
+} from '../../../_lib/date_helper';
+import type { BuDate, HouseType } from '../../../types';
+import type { BookingType } from '../calender_types';
 
 export const initialBooking: BookingType = {
   selectedDate: null,
@@ -23,30 +25,7 @@ export type CalendarAction =
   | { type: 'return' }
   | { type: 'set_dates'; arrivalDate: BuDate; departureDate: BuDate };
 
-export const CalendarContext = createContext<BookingType>(initialBooking);
-export const CalendarContextDispatch = createContext<Function>(calendarReducer);
-
-export function CalendarProvider({
-  children,
-  initialState
-}: {
-  children: React.ReactNode;
-  /** Seed the calendar with dates, e.g. when re-picking from the form. */
-  initialState?: Partial<BookingType>;
-}): JSX.Element {
-  const [booking_state, dispatch] = useReducer(calendarReducer, {
-    ...initialBooking,
-    ...initialState
-  });
-  return (
-    <CalendarContext.Provider value={booking_state}>
-      <CalendarContextDispatch.Provider value={dispatch}>
-        {children}
-      </CalendarContextDispatch.Provider>
-    </CalendarContext.Provider>
-  );
-}
-
+/** What the visitor chose so far, after one more action. */
 export function calendarReducer(
   bookingState: BookingType,
   action: CalendarAction

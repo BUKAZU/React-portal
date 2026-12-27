@@ -16,9 +16,14 @@ jest.mock('../loadPortalSite', () => ({
 jest.mock('../SearchPage/SearchPage', () => () => (
   <div data-testid="search-page" />
 ));
-jest.mock('../CalendarPage/CalendarPage', () => () => (
-  <div data-testid="calendar-page" />
-));
+const mockCalendarPage = jest.fn();
+jest.mock('../CalendarPage/calendarPageView', () => ({
+  mountCalendarPage: (node: HTMLElement, props: unknown) => {
+    mockCalendarPage(props);
+    node.innerHTML = '<div data-testid="calendar-page"></div>';
+    return { update: () => undefined, destroy: () => node.replaceChildren() };
+  }
+}));
 jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
   <div data-testid="reviews-page" />
 ));
@@ -291,12 +296,21 @@ describe('App loading and error states', () => {
 // ---------------------------------------------------------------------------
 
 describe('App page routing', () => {
-  it('renders CalendarPage and SafeBooking when objectCode is set and pageType is not reviews', async () => {
+  it('mounts the calendar page and renders SafeBooking when objectCode is set and pageType is not reviews', async () => {
     await renderApp('OBJ001');
 
     expect(
       container.querySelector('[data-testid="calendar-page"]')
     ).not.toBeNull();
+    expect(mockCalendarPage).toHaveBeenCalledWith({
+      portalSite: makePortalSite(),
+      config: {
+        apiUrl: 'https://api.example.com/graphql',
+        locale: 'en',
+        portalCode: 'TEST',
+        objectCode: 'OBJ001'
+      }
+    });
     expect(container.querySelector('.safe-booking')).not.toBeNull();
   });
 

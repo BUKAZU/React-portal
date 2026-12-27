@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountDiscount } from '../discountView';
-import PlainViewHost from '../PlainViewHost';
+import PlainViewHost from '../../../PlainViewHost';
 import { fetchDiscountCode } from '../../../../_lib/discount_code';
 import { setByString } from '../BookingHelpers';
 import { BookingFormConfigurationType } from '../../../../types';

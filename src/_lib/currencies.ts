@@ -63,3 +63,46 @@ export function storeCurrency(currency: string): void {
     // Storage is a convenience; the selection still lives in component state.
   }
 }
+
+/** The currency of the visitor and the way to change it. */
+export interface CurrencyChoice {
+  /**
+   * The visitor's selected ISO 4217 currency code, or undefined when the
+   * portal is single-currency — call sites then omit the request param, so
+   * requests are identical to a portal without multi-currency support.
+   */
+  currency: string | undefined;
+  /** Select a currency; codes outside the allowed list are ignored. */
+  setCurrency: (currency: string) => void;
+  /** The ISO 4217 currency codes the portal may quote and book in. */
+  allowed: string[];
+  /** Whether the portal offers the visitor a choice of currencies. */
+  multiCurrency: boolean;
+}
+
+/** The currency to start with: the one chosen before, if it is still allowed. */
+export function initialCurrency(settings: SettingsCurrencies): string {
+  const stored = readStoredCurrency();
+  return stored && settings.allowed.includes(stored)
+    ? stored
+    : settings.default;
+}
+
+/** The choice as it is now; `onSelect` gets another currency once chosen. */
+export function currencyChoice(
+  settings: SettingsCurrencies,
+  selected: string,
+  onSelect: (currency: string) => void
+): CurrencyChoice {
+  const multiCurrency = settings.multi_currency && settings.allowed.length > 1;
+  return {
+    currency: multiCurrency ? selected : undefined,
+    setCurrency: (currency) => {
+      if (!settings.allowed.includes(currency)) return;
+      storeCurrency(currency);
+      onSelect(currency);
+    },
+    allowed: settings.allowed,
+    multiCurrency
+  };
+}

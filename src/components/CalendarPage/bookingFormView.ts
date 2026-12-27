@@ -15,8 +15,7 @@ import { createDialog, createModal } from '../Modal/modal';
 import { closeIcon } from '../icons/plain';
 import type { AppPortalSite } from '../loadPortalSite';
 import type { HouseType, LocaleType } from '../../types';
-import type { CalendarAction } from './CalendarParts/CalendarContext';
-import type { Pitch } from './PitchContext';
+import type { CalendarAction } from './CalendarParts/calendarState';
 import { mountBookingSummary } from './Summary/bookingSummary';
 import type { PricesType } from './Summary/cost_types';
 import type { BookingType } from './calender_types';
@@ -47,6 +46,13 @@ import {
   unexpectedFailure,
   type BookingFailure
 } from './formParts/submitBooking';
+
+/** The pitch picked on the campground map that is being booked. */
+export interface Pitch {
+  /** Null when the pitch is a whole accommodation. */
+  instanceId: number | null;
+  name: string;
+}
 
 export interface BookingFormProps {
   /** What the guest entered; from `createBookingStore`. */

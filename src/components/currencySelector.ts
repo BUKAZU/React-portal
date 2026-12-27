@@ -1,6 +1,6 @@
 import { t } from '../intl';
 import { el } from '../_lib/dom';
-import type { CurrencyContextValue } from './CurrencyContext';
+import type { CurrencyChoice } from '../_lib/currencies';
 
 /**
  * Plain-DOM version of `CurrencySelector`: a dropdown for the visitor's
@@ -11,7 +11,7 @@ export function createCurrencySelector({
   setCurrency,
   allowed,
   multiCurrency
-}: CurrencyContextValue): HTMLElement | null {
+}: CurrencyChoice): HTMLElement | null {
   if (!multiCurrency || allowed.length <= 1) return null;
 
   const select = el(

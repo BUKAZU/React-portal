@@ -2,11 +2,12 @@ import React, { useContext, useEffect, useState } from 'react';
 import Loading from './icons/loading.svg';
 
 import SearchPage from './SearchPage/SearchPage';
-import CalendarPage from './CalendarPage/CalendarPage';
+import { mountCalendarPage } from './CalendarPage/calendarPageView';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
 import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
 import MapPage from './MapPage/MapPage';
+import PlainViewHost from './PlainViewHost';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
 import { AppContext } from './AppContext';
@@ -123,7 +124,13 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
   } else if (objectCode && objectCode !== null && pageType !== 'reviews') {
     page = (
       <ErrorBoundary>
-        <CalendarPage portalSite={portalSite} />
+        <PlainViewHost
+          mount={mountCalendarPage}
+          props={{
+            portalSite,
+            config: { apiUrl, locale: contextLocale, portalCode, objectCode }
+          }}
+        />
         <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
       </ErrorBoundary>
     );

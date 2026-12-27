@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -6,15 +6,9 @@ import {
   mountBookingForm,
   type BookingFormProps
 } from '../bookingFormView';
-import PlainViewHost from '../formParts/PlainViewHost';
+import PlainViewHost from '../../PlainViewHost';
 import type { FormState } from '../formParts/formState';
 import type { SingleBookingFieldType } from '../formParts/form_types';
-import { PitchContext } from '../PitchContext';
-import {
-  CalendarContext,
-  CalendarContextDispatch
-} from '../CalendarParts/CalendarContext';
-import { AppContext } from '../../AppContext';
 import { HouseType, PortalSiteType } from '../../../types';
 import { BuDate } from '../../../types';
 
@@ -295,27 +289,36 @@ const mockPortalSite: PortalSiteType = {
 // ---- Helpers ----
 
 /** The form on its own, with the house at hand. */
+const config: BookingFormProps['config'] = {
+  locale: 'en',
+  portalCode: 'TEST',
+  objectCode: 'HOUSE1',
+  apiUrl: 'https://api.bukazu.com/graphql'
+};
+
 function Form({
   house,
   outdated = false,
-  PortalSite
+  PortalSite,
+  booking = mockCalendarState as never,
+  pitch = null
 }: {
   house: HouseType;
   outdated?: boolean;
   PortalSite: PortalSiteType;
+  booking?: BookingFormProps['booking'];
+  pitch?: BookingFormProps['pitch'];
 }) {
   const props = {
     house,
     outdated,
     problem: null,
     portalSite: PortalSite as unknown as BookingFormProps['portalSite'],
-    config: useContext(AppContext),
+    config,
     currency: undefined,
-    booking: useContext(CalendarContext),
-    dispatch: useContext(
-      CalendarContextDispatch
-    ) as BookingFormProps['dispatch'],
-    pitch: useContext(PitchContext)
+    booking,
+    dispatch: mockDispatch,
+    pitch
   };
   const [store] = useState(() => createBookingStore(props));
   return <PlainViewHost mount={mountBookingForm} props={{ ...props, store }} />;
@@ -332,20 +335,12 @@ function renderForm(
 ) {
   act(() => {
     root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode: 'HOUSE1',
-          apiUrl: 'https://api.bukazu.com/graphql'
-        }}
-      >
-        <CalendarContext.Provider value={calendarState as any}>
-          <CalendarContextDispatch.Provider value={mockDispatch}>
-            <Form house={house} outdated={outdated} PortalSite={portalSite} />
-          </CalendarContextDispatch.Provider>
-        </CalendarContext.Provider>
-      </AppContext.Provider>
+      <Form
+        house={house}
+        outdated={outdated}
+        PortalSite={portalSite}
+        booking={calendarState as never}
+      />
     );
   });
 }
@@ -967,22 +962,11 @@ describe('booking form for a pitch from the campground map', () => {
     const pitchRoot = createRoot(host);
     act(() =>
       pitchRoot.render(
-        <PitchContext.Provider value={{ instanceId: 12, name: 'Pitch 12' }}>
-          <AppContext.Provider
-            value={{
-              locale: 'en',
-              portalCode: 'TEST',
-              objectCode: 'HOUSE1',
-              apiUrl: 'https://api.bukazu.com/graphql'
-            }}
-          >
-            <CalendarContext.Provider value={mockCalendarState as never}>
-              <CalendarContextDispatch.Provider value={mockDispatch}>
-                <Form house={mockHouse} PortalSite={mockPortalSite as never} />
-              </CalendarContextDispatch.Provider>
-            </CalendarContext.Provider>
-          </AppContext.Provider>
-        </PitchContext.Provider>
+        <Form
+          house={mockHouse}
+          PortalSite={mockPortalSite as never}
+          pitch={{ instanceId: 12, name: 'Pitch 12' }}
+        />
       )
     );
 
@@ -1040,23 +1024,10 @@ describe('booking form with more persons than the house holds', () => {
     const smallRoot = createRoot(host);
     act(() =>
       smallRoot.render(
-        <AppContext.Provider
-          value={{
-            locale: 'en',
-            portalCode: 'TEST',
-            objectCode: 'HOUSE1',
-            apiUrl: 'https://api.bukazu.com/graphql'
-          }}
-        >
-          <CalendarContext.Provider value={mockCalendarState as never}>
-            <CalendarContextDispatch.Provider value={mockDispatch}>
-              <Form
-                house={{ ...mockHouse, persons: 1 }}
-                PortalSite={mockPortalSite as never}
-              />
-            </CalendarContextDispatch.Provider>
-          </CalendarContext.Provider>
-        </AppContext.Provider>
+        <Form
+          house={{ ...mockHouse, persons: 1 }}
+          PortalSite={mockPortalSite as never}
+        />
       )
     );
 

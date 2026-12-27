@@ -1,13 +1,20 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useReducer,
+  useRef,
+  useState
+} from 'react';
 import { AppContext } from '../AppContext';
 import { useCurrency } from '../CurrencyContext';
 import CurrencySelector from '../CurrencySelector';
-import BookingForm from '../CalendarPage/BookingForm';
+import PlainViewHost from '../PlainViewHost';
+import { mountBookingPage } from '../CalendarPage/bookingPageView';
 import {
-  CalendarContext,
-  CalendarProvider
-} from '../CalendarPage/CalendarParts/CalendarContext';
-import { PitchContext } from '../CalendarPage/PitchContext';
+  calendarReducer,
+  initialBooking
+} from '../CalendarPage/CalendarParts/calendarState';
+import type { BookingType } from '../CalendarPage/calender_types';
 import type { AppPortalSite } from '../loadPortalSite';
 import { differenceInCalendarDays, Parse_EN_US } from '../../_lib/date_helper';
 import type { BuDate } from '../../types';
@@ -28,24 +35,66 @@ function stayDate(date: string, nights: number, arrival: boolean): BuDate {
   };
 }
 
+/** The stay picked on the map, as if it was picked in the calendar. */
+function pickedStay({
+  arrival,
+  departure,
+  persons
+}: PitchSelection): BookingType {
+  const selectedDate = Parse_EN_US(arrival);
+  const nights = differenceInCalendarDays(Parse_EN_US(departure), selectedDate);
+  return {
+    ...initialBooking,
+    selectedDate,
+    arrivalDate: stayDate(arrival, nights, true),
+    departureDate: stayDate(departure, nights, false),
+    persons,
+    bookingStarted: true
+  };
+}
+
 /** The booking form, until the visitor goes back to the map. */
 function PitchBooking({
   portalSite,
+  selection,
   onBack
-}: Props & { onBack: () => void }): React.JSX.Element | null {
-  const { bookingStarted } = useContext(CalendarContext);
+}: Props & {
+  selection: PitchSelection;
+  onBack: () => void;
+}): React.JSX.Element | null {
+  const { apiUrl, locale, portalCode } = useContext(AppContext);
+  const { currency } = useCurrency();
+  const [booking, dispatch] = useReducer(
+    calendarReducer,
+    selection,
+    pickedStay
+  );
+  const { bookingStarted } = booking;
 
   useEffect(() => {
     if (!bookingStarted) onBack();
   }, [bookingStarted, onBack]);
 
-  return bookingStarted ? <BookingForm portalSite={portalSite} /> : null;
+  if (!bookingStarted) return null;
+  const { objectCode, instanceId, name } = selection;
+  return (
+    <PlainViewHost
+      mount={mountBookingPage}
+      props={{
+        portalSite,
+        config: { apiUrl, locale, portalCode, objectCode },
+        currency,
+        booking,
+        dispatch,
+        pitch: { instanceId, name }
+      }}
+    />
+  );
 }
 
 /** Thin React wrapper joining the plain map to the booking form. */
 function MapPage({ portalSite }: Props): React.JSX.Element {
-  const context = useContext(AppContext);
-  const { portalCode, objectCode, apiUrl, locale } = context;
+  const { portalCode, objectCode, apiUrl, locale } = useContext(AppContext);
   const { currency } = useCurrency();
   const [selection, setSelection] = useState<PitchSelection | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -72,36 +121,6 @@ function MapPage({ portalSite }: Props): React.JSX.Element {
     view.current!.refresh();
   }).current;
 
-  let booking = null;
-  if (selection) {
-    const arrival = Parse_EN_US(selection.arrival);
-    const nights = differenceInCalendarDays(
-      Parse_EN_US(selection.departure),
-      arrival
-    );
-    booking = (
-      <AppContext.Provider
-        value={{ ...context, objectCode: selection.objectCode }}
-      >
-        <PitchContext.Provider
-          value={{ instanceId: selection.instanceId, name: selection.name }}
-        >
-          <CalendarProvider
-            initialState={{
-              selectedDate: arrival,
-              arrivalDate: stayDate(selection.arrival, nights, true),
-              departureDate: stayDate(selection.departure, nights, false),
-              persons: selection.persons,
-              bookingStarted: true
-            }}
-          >
-            <PitchBooking portalSite={portalSite} onBack={back} />
-          </CalendarProvider>
-        </PitchContext.Provider>
-      </AppContext.Provider>
-    );
-  }
-
   return (
     <>
       {/* The map stays mounted so the chosen dates survive a booking. */}
@@ -109,7 +128,13 @@ function MapPage({ portalSite }: Props): React.JSX.Element {
         <CurrencySelector />
         <div className="bu-map" ref={containerRef} />
       </div>
-      {booking}
+      {selection && (
+        <PitchBooking
+          portalSite={portalSite}
+          selection={selection}
+          onBack={back}
+        />
+      )}
     </>
   );
 }

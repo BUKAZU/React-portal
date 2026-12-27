@@ -3,7 +3,7 @@ import {
   formatDateKey,
   startOfToday
 } from '../../../../_lib/date_helper';
-import { calendarReducer } from '../CalendarContext';
+import { calendarReducer } from '../calendarState';
 import { BookingType } from '../../calender_types';
 
 const initialBooking: BookingType = {

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountOptionalCosts } from '../optionalCostsView';
-import PlainViewHost from '../PlainViewHost';
+import PlainViewHost from '../../../PlainViewHost';
 import { setByString } from '../BookingHelpers';
 import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
