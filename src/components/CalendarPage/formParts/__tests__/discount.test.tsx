@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import Discount from '../discount';
-import { AppContext } from '../../../AppContext';
-import { CurrencyContext } from '../../../CurrencyContext';
+import { mountDiscount } from '../discountView';
+import PlainViewHost from '../PlainViewHost';
 import { fetchDiscountCode } from '../../../../_lib/discount_code';
 import { setByString } from '../BookingHelpers';
 import { BookingFormConfigurationType } from '../../../../types';
@@ -76,15 +75,27 @@ function DiscountHarness({
   const [values, setValues] = useState(initialValues);
 
   return (
-    <Discount
-      house={house as any}
-      bookingFormConfiguration={bookingFormConfiguration}
-      form={{
-        values,
-        errors,
-        touched: {},
-        setFieldValue: (name, value) => {
-          setValues((currentValues) => setByString(currentValues, name, value));
+    <PlainViewHost
+      mount={mountDiscount}
+      props={{
+        house: house as any,
+        showDiscountCode: bookingFormConfiguration.show_discount_code,
+        form: {
+          values,
+          errors,
+          touched: {},
+          setFieldValue: (name, value) => {
+            setValues((currentValues) =>
+              setByString(currentValues, name, value)
+            );
+          }
+        },
+        request: {
+          apiUrl: 'https://api.bukazu.com/graphql',
+          locale: 'nl',
+          portalCode: 'PORTAL1',
+          objectCode: 'TEST',
+          currency: 'GBP'
         }
       }}
     />
@@ -297,33 +308,15 @@ describe('Discount – looking a code up', () => {
   it('passes the portal, the house and the currency on', () => {
     act(() => {
       root.render(
-        <AppContext.Provider
-          value={{
-            apiUrl: 'https://api.bukazu.com/graphql',
-            locale: 'nl',
-            portalCode: 'PORTAL1',
-            objectCode: 'OTHER'
+        <DiscountHarness
+          house={baseHouse}
+          bookingFormConfiguration={{
+            ...baseConfig,
+            show_discount_code: true
           }}
-        >
-          <CurrencyContext.Provider
-            value={{
-              currency: 'GBP',
-              setCurrency: () => undefined,
-              allowed: ['EUR', 'GBP'],
-              multiCurrency: true
-            }}
-          >
-            <DiscountHarness
-              house={baseHouse}
-              bookingFormConfiguration={{
-                ...baseConfig,
-                show_discount_code: true
-              }}
-              errors={{}}
-              initialValues={{ ...baseValues, discount_code: 'SUMMER' }}
-            />
-          </CurrencyContext.Provider>
-        </AppContext.Provider>
+          errors={{}}
+          initialValues={{ ...baseValues, discount_code: 'SUMMER' }}
+        />
       );
     });
     act(() => {

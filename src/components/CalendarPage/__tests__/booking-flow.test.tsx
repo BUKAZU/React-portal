@@ -111,29 +111,6 @@ jest.mock('../../icons/loading.svg', () => () => (
 jest.mock('../formParts/RequiredBookingFields', () => []);
 
 // ---------------------------------------------------------------------------
-// Mock heavy form sub-components (each has its own unit-test suite)
-// ---------------------------------------------------------------------------
-jest.mock('../formParts/Guests', () => () => <div data-testid="guests" />);
-jest.mock('../formParts/discount', () => () => <div data-testid="discount" />);
-jest.mock('../formParts/insurances', () => ({
-  Insurances: () => <div data-testid="insurances" />
-}));
-jest.mock('../formParts/OptionalCosts', () => () => (
-  <div data-testid="optional-costs" />
-));
-jest.mock('../formParts/OptionalBookingFields', () => () => (
-  <div data-testid="optional-booking-fields" />
-));
-jest.mock('../Summary', () => {
-  const { useEffect } = require('react');
-  return ({ onPrices }: { onPrices: (prices: unknown) => void }) => {
-    // Booking waits for the answer of the summary.
-    useEffect(() => onPrices(null), [onPrices]);
-    return <div data-testid="summary" />;
-  };
-});
-
-// ---------------------------------------------------------------------------
 // Mock Calendar with simple date-selection buttons that drive CalendarContext
 // dispatch, plus the real StartBooking component (which contains PriceField
 // and the Calculate button).  Rendering only these two things avoids the
@@ -669,7 +646,9 @@ describe('Booking flow – integration', () => {
 
     await submitBookingForm();
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(
+      container.querySelector('dialog[open] .bukazu-error-message')
+    ).not.toBeNull();
   });
 
   it('returns to the calendar view when the return link is clicked', async () => {

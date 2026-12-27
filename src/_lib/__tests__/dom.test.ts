@@ -16,4 +16,13 @@ describe('el', () => {
     );
     expect(el('div').outerHTML).toBe('<div></div>');
   });
+
+  it('sets styles without a style attribute, which a page may forbid', () => {
+    const setAttribute = jest.spyOn(Element.prototype, 'setAttribute');
+    expect(el('div', { style: 'display: contents;' }).style.display).toBe(
+      'contents'
+    );
+    expect(setAttribute).not.toHaveBeenCalled();
+    setAttribute.mockRestore();
+  });
 });

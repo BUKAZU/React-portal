@@ -1,4 +1,4 @@
-import React, { act } from 'react';
+import React, { act, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppContext } from '../../../AppContext';
 import type { LocaleType } from '../../../../types';
@@ -41,5 +41,40 @@ describe('PlainViewHost', () => {
 
     act(() => root.unmount());
     expect(destroy).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the view while the site hides the portal to load something', async () => {
+    const destroy = jest.fn();
+    const mount = jest.fn(() => ({ update: jest.fn(), destroy }));
+    let loaded: () => void = () => undefined;
+    let loading: Promise<void> | null = null;
+    const Widget = () => {
+      if (loading) throw loading;
+      return null;
+    };
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const render = () =>
+      root.render(
+        <Suspense fallback="Loading">
+          <PlainViewHost mount={mount} props={{}} />
+          <Widget />
+        </Suspense>
+      );
+
+    act(render);
+    loading = new Promise((resolve) => {
+      loaded = resolve;
+    });
+    act(render);
+    expect(container.textContent).toBe('Loading');
+    await act(async () => {
+      loading = null;
+      loaded();
+    });
+    expect(container.textContent).toBe('');
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(destroy).not.toHaveBeenCalled();
+    act(() => root.unmount());
   });
 });

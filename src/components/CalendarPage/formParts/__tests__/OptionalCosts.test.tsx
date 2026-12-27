@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import OptionalCosts from '../OptionalCosts';
+import { mountOptionalCosts } from '../optionalCostsView';
+import PlainViewHost from '../PlainViewHost';
 import { setByString } from '../BookingHelpers';
 import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
@@ -37,7 +38,12 @@ const emptyForm: FormState = {
 
 function renderOptionalCosts(costs: any[]) {
   act(() => {
-    root.render(<OptionalCosts costs={costs} form={emptyForm} />);
+    root.render(
+      <PlainViewHost
+        mount={mountOptionalCosts}
+        props={{ costs: costs, form: emptyForm, currency: 'EUR' }}
+      />
+    );
   });
 }
 
@@ -99,14 +105,18 @@ describe('OptionalCosts – costs with max_available = 1', () => {
         costs: { towels: '0' }
       });
       return (
-        <OptionalCosts
-          costs={[{ ...baseCost, max_available: 1 }]}
-          form={{
-            values: values as any,
-            errors: {},
-            touched: {},
-            setFieldValue: (name, value) =>
-              setValues((current) => setByString(current, name, value))
+        <PlainViewHost
+          mount={mountOptionalCosts}
+          props={{
+            costs: [{ ...baseCost, max_available: 1 }],
+            form: {
+              values: values as any,
+              errors: {},
+              touched: {},
+              setFieldValue: (name, value) =>
+                setValues((current) => setByString(current, name, value))
+            },
+            currency: 'EUR'
           }}
         />
       );
@@ -174,16 +184,19 @@ describe('OptionalCosts – choosing a quantity', () => {
     const setFieldValue = jest.fn();
     act(() => {
       root.render(
-        <OptionalCosts
-          costs={[baseCost]}
-          currency="GBP"
-          form={{
-            values: {
-              costs: { towels: '1' }
-            } as unknown as PossibleValues,
-            errors: {},
-            touched: {},
-            setFieldValue
+        <PlainViewHost
+          mount={mountOptionalCosts}
+          props={{
+            costs: [baseCost],
+            currency: 'GBP',
+            form: {
+              values: {
+                costs: { towels: '1' }
+              } as unknown as PossibleValues,
+              errors: {},
+              touched: {},
+              setFieldValue
+            }
           }}
         />
       );

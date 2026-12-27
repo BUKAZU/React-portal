@@ -74,7 +74,7 @@ describe('costRow', () => {
     const [name, price] = Array.from(row.querySelectorAll('td'));
     expect(name.firstChild?.textContent).toBe('Rental price');
     expect(name.querySelector('span')?.getAttribute('style')).toBe(
-      'padding: 0 0 0 8px;'
+      'padding: 0px 0px 0px 8px;'
     );
     expect(name.querySelector('.info-button svg')).not.toBeNull();
     expect(name.querySelector('dialog p')?.textContent).toBe('more info');

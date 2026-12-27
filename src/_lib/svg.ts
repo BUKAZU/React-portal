@@ -11,7 +11,9 @@ export function svg<K extends keyof SVGElementTagNameMap>(
 ): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG_NS, tag);
   Object.entries(attributes).forEach(([name, value]) => {
-    node.setAttribute(name, String(value));
+    // A style attribute is refused by pages that forbid inline styles.
+    if (name === 'style') node.style.cssText = String(value);
+    else node.setAttribute(name, String(value));
   });
   node.append(...children);
   return node;

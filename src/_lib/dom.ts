@@ -12,7 +12,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag);
   Object.entries(attributes).forEach(([name, value]) => {
     if (value === undefined || value === false) return;
-    node.setAttribute(name, value === true ? '' : value);
+    // A style attribute is refused by pages that forbid inline styles.
+    if (name === 'style') node.style.cssText = String(value);
+    else node.setAttribute(name, value === true ? '' : value);
   });
   node.append(...children.filter((child): child is Node | string => !!child));
   return node;

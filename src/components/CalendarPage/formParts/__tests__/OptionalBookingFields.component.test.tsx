@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import OptionalBookingFields from '../OptionalBookingFields';
+import { mountBookingFields } from '../bookingFieldsView';
+import PlainViewHost from '../PlainViewHost';
 import { setByString } from '../BookingHelpers';
 import { loadCountries } from '../../../../_lib/countries';
 
@@ -59,15 +60,20 @@ function OptionalFieldsHarness({
   const [values, setValues] = useState(initialValues);
 
   return (
-    <OptionalBookingFields
-      bookingFields={bookingFields}
-      PortalSite={portalSite}
-      form={{
-        values: values as any,
-        errors,
-        touched: initialTouched,
-        setFieldValue: (name, value) => {
-          setValues((currentValues) => setByString(currentValues, name, value));
+    <PlainViewHost
+      mount={mountBookingFields}
+      props={{
+        bookingFields: bookingFields,
+        portalSite: portalSite,
+        form: {
+          values: values as any,
+          errors,
+          touched: initialTouched,
+          setFieldValue: (name, value) => {
+            setValues((currentValues) =>
+              setByString(currentValues, name, value)
+            );
+          }
         }
       }}
     />

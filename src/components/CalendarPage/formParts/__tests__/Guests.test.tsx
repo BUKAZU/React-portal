@@ -1,7 +1,8 @@
 import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import Guests from '../Guests';
+import { mountGuests } from '../guestsView';
+import PlainViewHost from '../PlainViewHost';
 import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
 import { BookingFormConfigurationType, HouseType } from '../../../../types';
@@ -73,10 +74,9 @@ function renderGuests(configPatch: Partial<BookingFormConfigurationType> = {}) {
   const config = { ...baseConfig, ...configPatch };
   act(() => {
     root.render(
-      <Guests
-        bookingFormConfiguration={config}
-        house={baseHouse}
-        form={emptyForm}
+      <PlainViewHost
+        mount={mountGuests}
+        props={{ configuration: config, house: baseHouse, form: emptyForm }}
       />
     );
   });
@@ -137,18 +137,21 @@ describe('Guests', () => {
     const setFieldValue = jest.fn();
     act(() => {
       root.render(
-        <Guests
-          bookingFormConfiguration={baseConfig}
-          house={baseHouse}
-          form={{
-            values: {
-              adults: 2,
-              children: 0,
-              babies: 0
-            } as unknown as PossibleValues,
-            errors: {},
-            touched: {},
-            setFieldValue
+        <PlainViewHost
+          mount={mountGuests}
+          props={{
+            configuration: baseConfig,
+            house: baseHouse,
+            form: {
+              values: {
+                adults: 2,
+                children: 0,
+                babies: 0
+              } as unknown as PossibleValues,
+              errors: {},
+              touched: {},
+              setFieldValue
+            }
           }}
         />
       );
