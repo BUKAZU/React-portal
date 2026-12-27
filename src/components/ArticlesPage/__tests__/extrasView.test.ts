@@ -556,10 +556,11 @@ describe('extras section of the booking form', () => {
       node.querySelector('.bu-extra-note')?.textContent;
 
     /** Two hours on the first day, added twice; both boats are free. */
-    async function twice(values: Partial<Article> = {}) {
+    async function twice(values: Partial<Article> = {}, more: Article[] = []) {
       price.mockResolvedValue(quote({ remaining: 2 }));
       const section = create([
-        article({ time_zone: 'UTC', min_duration_minutes: 120, ...values })
+        article({ time_zone: 'UTC', min_duration_minutes: 120, ...values }),
+        ...more
       ]);
       section.click(section.item('boat'), 'Add');
       await flush();
@@ -713,6 +714,7 @@ describe('extras section of the booking form', () => {
       expect(lines()[0].quantity).toBe(2);
     });
 
+    const READY = 'Your extras are ready. You can book now.';
     const noticeOf = (view: { element: HTMLElement }) =>
       view.element.querySelector('.bu-extras-notice')!;
 
@@ -774,7 +776,7 @@ describe('extras section of the booking form', () => {
     });
 
     /** One boat with one time a day, asked for twice on the first day. */
-    async function waiting() {
+    async function waiting(more: Article[] = []) {
       free.mockImplementation((_c, _code, date: string, quantity: number) =>
         Promise.resolve(
           quantity > 1
@@ -782,7 +784,7 @@ describe('extras section of the booking form', () => {
             : [{ starts_at: `${date}T09:00:00Z`, ends_at: `${date}T11:00:00Z` }]
         )
       );
-      const section = await twice();
+      const section = await twice({}, more);
       await press(section, '.bu-extra-day button', 'Fri 10 Jul');
       expect(section.lines()).toHaveLength(1);
       expect(rows(section.item('boat'))[1].textContent).toContain('No times');
@@ -980,7 +982,149 @@ describe('extras section of the booking form', () => {
 
       await flush();
       expect(lines()).toHaveLength(1);
+      expect(noticeOf(view).textContent).toBe(READY);
+      click(item('boat'), 'One more');
       expect(noticeOf(view).textContent).toBe('');
+    });
+
+    it('is not ready while another extra cannot be booked', async () => {
+      const { view, item, click } = create();
+      click(item('boat'), 'Add');
+      view.showIncomplete();
+      price.mockImplementation((_c, code) =>
+        Promise.resolve(quote({ available: code === 'boat' }))
+      );
+      click(item('wood'), 'Add');
+      await flush();
+      expect(noticeOf(view).textContent).toBe('');
+    });
+
+    it('still finds a time for a waiting line when a refusal comes in between', async () => {
+      const section = await waiting([wood]);
+      const { view, item, click, lines, incomplete } = section;
+      click(item('wood'), 'Add');
+      await flush();
+      const woodLine = lines().find(
+        (line: { code: string }) => line.code === 'wood'
+      );
+      click(rows(item('boat'))[0], 'Change');
+      click(item('boat').querySelector('.bu-extra-day')!, 'Sun 12 Jul');
+      view.refusePrice([{ code: 'wood', line: woodLine }]);
+      await flush();
+
+      expect(incomplete()).toEqual(['wood']);
+      expect(
+        lines().map((line: { starts_at: string }) => line.starts_at)
+      ).toEqual(['2026-07-12T09:00:00.000Z', '2026-07-10T09:00:00.000Z']);
+    });
+
+    it('names the article when an unnamed line was changed', async () => {
+      const { view, item, click, lines } = create();
+      click(item('boat'), 'Add');
+      await flush();
+      click(item('boat'), 'One more');
+      view.refuse([{ code: 'boat' }]);
+      await flush();
+
+      expect(lines()).toHaveLength(1);
+      expect(noticeOf(view).textContent).toContain('Boat is not available');
+    });
+
+    it('names every refused line that was changed', async () => {
+      const { view, item, click, lines } = await twice();
+      const [first, second] = lines();
+      click(rows(item('boat'))[1], 'One more');
+      click(rows(item('boat'))[0], 'Change');
+      click(rows(item('boat'))[0], 'One more');
+      await flush();
+      view.refuse([
+        { code: 'boat', line: first },
+        { code: 'boat', line: second }
+      ]);
+      await flush();
+
+      expect(noticeOf(view).querySelectorAll('p')).toHaveLength(2);
+      expect(noticeOf(view).textContent).toContain('Boat (Fri 10 Jul, 09:00');
+      expect(noticeOf(view).textContent).toContain('Boat (Sat 11 Jul, 09:00');
+    });
+
+    it('keeps naming another blocked line of the same rental', async () => {
+      const { view, click, lines } = await twice();
+      price.mockResolvedValue(quote({ available: false }));
+      view.recheck();
+      await flush();
+      view.showIncomplete();
+      await flush();
+      expect(noticeOf(view).querySelectorAll('p')).toHaveLength(2);
+
+      click(noticeOf(view), 'Remove');
+      await flush();
+      expect(lines()).toEqual([]);
+      expect(noticeOf(view).textContent).toContain('has not been made');
+      expect(noticeOf(view).textContent).toContain('Boat (Sat 11 Jul');
+      expect(noticeOf(view).textContent).not.toContain('Fri 10 Jul');
+    });
+
+    it('keeps what the price refused when the booking is refused later', async () => {
+      const { view, item, click, lines } = create();
+      click(item('boat'), 'Add');
+      click(item('wood'), 'Add');
+      await flush();
+      const [boatLine, woodLine] = lines();
+      view.refusePrice([{ code: 'wood', line: woodLine }]);
+      view.refuse([{ code: 'boat', line: boatLine }]);
+      await flush();
+
+      expect(noticeOf(view).textContent).toContain('has not been made');
+      expect(noticeOf(view).textContent).toContain('Boat (Fri 10 Jul');
+      expect(noticeOf(view).textContent).toContain('Firewood');
+    });
+
+    it('does not call an extra unavailable when its request failed', async () => {
+      const { view, item, click } = create();
+      price.mockRejectedValue(new Error('offline'));
+      click(item('wood'), 'Add');
+      await flush();
+      view.showIncomplete();
+      await flush();
+      expect(noticeOf(view).textContent).toContain('Firewood: ');
+      expect(noticeOf(view).textContent).not.toContain('not available');
+
+      // Trying to book asks again.
+      price.mockResolvedValue(quote());
+      view.showIncomplete();
+      await flush();
+      expect(noticeOf(view).textContent).toBe(READY);
+    });
+
+    it('does not hold an extra back for a refusal of the previous stay', async () => {
+      const { view, item, click, lines, incomplete } = create();
+      click(item('wood'), 'Add');
+      await flush();
+      const [line] = lines();
+      view.setStay('2026-08-01', '2026-08-02');
+      await flush();
+      view.refuse([{ code: 'wood', line }]);
+      await flush();
+
+      expect(lines()).toEqual([{ code: 'wood', quantity: 1 }]);
+      expect(incomplete()).toEqual([]);
+      expect(noticeOf(view).textContent).toContain('has not been made');
+    });
+
+    it('names a line once when its new version is refused as well', async () => {
+      const { view, item, click, lines } = create();
+      click(item('boat'), 'Add');
+      await flush();
+      const [line] = lines();
+      click(item('boat'), 'One more');
+      await flush();
+      view.refuse([{ code: 'boat', line }]);
+      view.refusePrice([{ code: 'boat', line: lines()[0] }]);
+      await flush();
+
+      expect(noticeOf(view).querySelectorAll('p')).toHaveLength(1);
+      expect(noticeOf(view).querySelector('button')).not.toBeNull();
     });
 
     it.each(['refusal', 'recheck'])(

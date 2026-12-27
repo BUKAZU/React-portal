@@ -286,6 +286,7 @@
   "extra_already_booked": "Ne ha già {count} in questo orario.",
   "extra_times_hidden": "Alcuni orari non sono mostrati: ha già una prenotazione in quel momento.",
   "extras_clash_hint": "Uno dei suoi extra potrebbe essere appena stato preso. Controlli gli orari qui sotto e riprovi.",
+  "extras_ready": "I suoi extra sono pronti. Ora può prenotare.",
   "add_and_choose_more": "Aggiungi e scegli altro",
   "checkout": "Vai al pagamento",
   "in_your_order": "{count} nel tuo ordine",

@@ -290,6 +290,7 @@
   "extra_already_booked": "Vous en avez déjà {count} à ce moment.",
   "extra_times_hidden": "Certaines heures ne sont pas affichées : vous avez déjà une réservation à ce moment.",
   "extras_clash_hint": "L'un de vos extras vient peut-être d'être pris. Vérifiez les heures ci-dessous et réessayez.",
+  "extras_ready": "Vos extras sont prêts. Vous pouvez réserver maintenant.",
   "add_and_choose_more": "Ajouter et continuer",
   "checkout": "Payer la commande",
   "in_your_order": "{count} dans votre commande",
