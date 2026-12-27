@@ -4,6 +4,7 @@ import {
   fetchAccommodationDetail
 } from '../../_lib/accommodation';
 import type { CurrencyChoice } from '../../_lib/currencies';
+import { startOfMonth } from '../../_lib/date_helper';
 import { el } from '../../_lib/dom';
 import { reportError } from '../../_lib/sentry';
 import { whenChanged } from '../../_lib/when_changed';
@@ -39,7 +40,7 @@ function mountCalendar(
   initial: CalendarScreenProps
 ): PlainView<CalendarScreenProps> {
   let props = initial;
-  let currentMonth = new Date();
+  let currentMonth = startOfMonth(initial.booking.selectedDate ?? new Date());
   const whenStayChanged = whenChanged();
 
   const monthsProps = (): MonthsProps => {
@@ -65,15 +66,16 @@ function mountCalendar(
 
   const barProps = (): StayBarProps => {
     const { config, currency, booking, dispatch } = props;
-    const { arrivalDate, departureDate } = booking;
+    const { arrivalDate, departureDate, persons } = booking;
     return {
       house,
       arrivalDate,
       departureDate,
+      persons,
       config,
       currency,
       onReset: () => dispatch({ type: 'reset' }),
-      onStart: (persons) => dispatch({ type: 'start', persons })
+      onStart: (chosen) => dispatch({ type: 'start', persons: chosen })
     };
   };
 

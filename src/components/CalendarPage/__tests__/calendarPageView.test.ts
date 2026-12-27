@@ -2,6 +2,7 @@ import { TrackEvent } from '../../../_lib/Tracking';
 import { resetTrackOnce } from '../../../_lib/track_once';
 import type { BuDate, HouseType } from '../../../types';
 import type { BookingPageProps } from '../bookingPageView';
+import { initialBooking } from '../CalendarParts/calendarState';
 import { mountCalendarPage, type CalendarPageProps } from '../calendarPageView';
 import type { CalendarScreenProps } from '../calendarScreenView';
 
@@ -134,9 +135,23 @@ describe('mountCalendarPage', () => {
     page.update(forHouse('HOUSE2'));
     expect(calendarProps().config.objectCode).toBe('HOUSE2');
     startBooking();
-    page.update(forHouse('HOUSE3'));
-    expect(formProps().config.objectCode).toBe('HOUSE3');
+    const other = forHouse('HOUSE2');
+    page.update({ ...other, config: { ...other.config, locale: 'en' } });
+    expect(formProps().config.locale).toBe('en');
+    expect(formProps().booking.persons).toBe(3);
     expect(mockForm.mount).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['accommodation', { objectCode: 'HOUSE2' }],
+    ['portal', { portalCode: 'OTHER' }]
+  ])('starts without a stay for another %s', (_what, changed) => {
+    startBooking();
+    const { config, ...rest } = forHouse('HOUSE1');
+    page.update({ ...rest, config: { ...config, ...changed } });
+    expect(container.textContent).toBe('calendar');
+    expect(calendarProps().booking).toEqual(initialBooking);
+    expect(calendarProps().config).toMatchObject(changed);
   });
 
   it('closes the screen that is shown', () => {

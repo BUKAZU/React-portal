@@ -96,6 +96,14 @@ export function mountCalendarPage(
 
   return {
     update(next) {
+      const { objectCode, portalCode } = props.config;
+      // The stay was chosen for the accommodation that was shown until now.
+      if (
+        next.config.objectCode !== objectCode ||
+        next.config.portalCode !== portalCode
+      ) {
+        booking = initialBooking;
+      }
       props = next;
       draw();
       trackHouseView(props);
