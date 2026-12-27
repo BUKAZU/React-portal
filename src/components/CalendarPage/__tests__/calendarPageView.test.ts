@@ -44,14 +44,16 @@ const day = (date: string, arrival: boolean): BuDate => ({
   special_offer: 0
 });
 
+const inCurrency = (currency: string): CalendarPageProps['currency'] => ({
+  currency,
+  setCurrency: () => undefined,
+  allowed: ['EUR', 'USD'],
+  multiCurrency: true
+});
+
 const forHouse = (objectCode: string): CalendarPageProps => ({
-  portalSite: {
-    currencies: {
-      multi_currency: true,
-      default: 'EUR',
-      allowed: ['EUR', 'USD']
-    }
-  } as CalendarPageProps['portalSite'],
+  portalSite: {} as CalendarPageProps['portalSite'],
+  currency: inCurrency('EUR'),
   config: {
     locale: 'nl',
     portalCode: 'TEST',
@@ -77,7 +79,6 @@ function startBooking() {
 beforeEach(() => {
   jest.clearAllMocks();
   resetTrackOnce();
-  window.localStorage.clear();
   Object.defineProperty(document, 'referrer', {
     value: 'https://www.google.com/',
     configurable: true
@@ -96,7 +97,7 @@ describe('mountCalendarPage', () => {
     expect(container.textContent).toBe('form');
     expect(mockCalendar.destroy).toHaveBeenCalledTimes(1);
     expect(formProps()).toMatchObject({
-      ...forHouse('HOUSE1'),
+      config: forHouse('HOUSE1').config,
       currency: 'EUR',
       pitch: null,
       booking: {
@@ -122,8 +123,9 @@ describe('mountCalendarPage', () => {
   });
 
   it('books in the currency chosen in the calendar', () => {
-    calendarProps().currency.setCurrency('USD');
-    expect(calendarProps().currency.currency).toBe('USD');
+    const currency = inCurrency('USD');
+    page.update({ ...forHouse('HOUSE1'), currency });
+    expect(calendarProps().currency).toBe(currency);
     startBooking();
     expect(formProps().currency).toBe('USD');
   });

@@ -5,6 +5,7 @@ import {
 } from '../../_lib/accommodation';
 import type { CurrencyChoice } from '../../_lib/currencies';
 import { el } from '../../_lib/dom';
+import { reportError } from '../../_lib/sentry';
 import { whenChanged } from '../../_lib/when_changed';
 import { createApiError } from '../Error/apiErrorView';
 import { loadingIcon } from '../icons/plain';
@@ -13,7 +14,8 @@ import type { BookingFormProps } from './bookingFormView';
 import {
   createLegend,
   mountMonths,
-  type MonthsProps
+  type MonthsProps,
+  type MonthsView
 } from './CalendarParts/calendarView';
 import { createAssistanceLine } from './datesView';
 import type { PlainView } from './formParts/keyedView';
@@ -95,7 +97,14 @@ function mountCalendar(
     )
   );
   const bar = mountStayBar(barSlot, barProps());
-  const months = mountMonths(monthsSlot, monthsProps());
+  let months: MonthsView;
+  try {
+    months = mountMonths(monthsSlot, monthsProps());
+  } catch (reason) {
+    // Nobody gets to destroy the bar, which may be asking for a price.
+    bar.destroy();
+    throw reason;
+  }
 
   function sync(): void {
     const { currency, booking } = props;
@@ -162,8 +171,15 @@ export function mountCalendarScreen(
           calendar = mountCalendar(slot, house, props);
         } catch (reason) {
           // An answer the calendar cannot be drawn from. No error boundary
-          // sees this one.
-          fail(reason);
+          // sees this one, and its message means nothing to the visitor.
+          reportError(reason as Error);
+          show(
+            el(
+              'div',
+              { class: 'bukazu-error-message' },
+              el('h2', {}, t('something_went_wrong_please_try_again'))
+            )
+          );
         }
       },
       (reason: unknown) => {

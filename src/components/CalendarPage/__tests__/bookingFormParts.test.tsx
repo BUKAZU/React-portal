@@ -288,7 +288,6 @@ const mockPortalSite: PortalSiteType = {
 
 // ---- Helpers ----
 
-/** The form on its own, with the house at hand. */
 const config: BookingFormProps['config'] = {
   locale: 'en',
   portalCode: 'TEST',
@@ -296,6 +295,7 @@ const config: BookingFormProps['config'] = {
   apiUrl: 'https://api.bukazu.com/graphql'
 };
 
+/** The form on its own, with the house at hand. */
 function Form({
   house,
   outdated = false,

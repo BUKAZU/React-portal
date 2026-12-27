@@ -166,6 +166,12 @@ function renderApp() {
       portalCode: 'TEST',
       objectCode: 'HOUSE1',
       apiUrl: 'https://api.bukazu.com/graphql'
+    },
+    currency: {
+      currency: undefined,
+      setCurrency: () => undefined,
+      allowed: ['EUR'],
+      multiCurrency: false
     }
   });
 }

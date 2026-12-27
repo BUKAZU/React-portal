@@ -227,15 +227,18 @@ describe('mountCalendarScreen', () => {
   });
 
   it('shows an error when the calendar cannot be drawn', async () => {
-    mockBar.mount.mockImplementationOnce(() => {
-      throw new Error('No persons');
+    const error = new Error('No months');
+    mockMonths.mount.mockImplementationOnce(() => {
+      throw error;
     });
     await mount();
-    expect(container.querySelector('#calendar-container')).toBeNull();
-    expect(
-      container.querySelector('.bukazu-error-message')!.textContent
-    ).toContain('No persons');
-    expect(reportError).toHaveBeenCalledTimes(1);
+    // The message is for us, not for the visitor.
+    expect(container.textContent).toBe(
+      'Oops, something went wrong, please try again later.'
+    );
+    expect((reportError as jest.Mock).mock.calls).toEqual([[error]]);
+    // It may have been asking for a price.
+    expect(mockBar.destroy).toHaveBeenCalledTimes(1);
   });
 
   it('leaves nothing behind, also when the answer comes after that', async () => {
