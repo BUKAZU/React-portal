@@ -32,18 +32,21 @@ jest.mock('../../CurrencyContext', () => ({
   useCurrency: () => ({ currency: 'EUR' })
 }));
 
-jest.mock('../FormCreator', () => ({ house, outdated }: any) => (
-  <div
-    data-testid="form-creator"
-    data-outdated={String(outdated)}
-    data-times={`${house.booking_price.arrival_time}/${house.booking_price.departure_time}`}
-  >
-    {house.name}:{house.booking_price.optional_house_costs.length}:
-    {house.booking_price.optional_house_costs[0]?.id}
-  </div>
-));
-
-jest.mock('../../icons/loading.svg', () => () => <div data-testid="loading" />);
+jest.mock('../bookingFormView', () => ({
+  createBookingStore: () => ({}),
+  mountBookingForm: (node: HTMLElement) => {
+    const update = ({ house, outdated }: any) => {
+      const { booking_price: price } = house;
+      const costs = price.optional_house_costs;
+      node.innerHTML = '<div data-testid="booking-form"></div>';
+      const form = node.firstElementChild as HTMLElement;
+      form.dataset.outdated = String(outdated);
+      form.dataset.times = `${price.arrival_time}/${price.departure_time}`;
+      form.textContent = `${house.name}:${costs.length}:${costs[0]?.id}`;
+    };
+    return { update, destroy: () => node.replaceChildren() };
+  }
+}));
 
 (
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -194,7 +197,7 @@ describe('BookingForm', () => {
   it('shows a spinner until the price with the accommodation arrives', async () => {
     mockedFetchPrice.mockReturnValue(new Promise(() => undefined));
     await render();
-    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(container.querySelector('svg')).not.toBeNull();
   });
 
   it('builds the house with its bookable extras and renders the form', async () => {
@@ -209,7 +212,7 @@ describe('BookingForm', () => {
       })
     );
     expect(
-      container.querySelector('[data-testid="form-creator"]')?.textContent
+      container.querySelector('[data-testid="booking-form"]')?.textContent
     ).toBe('Chalet:1:11');
   });
 
@@ -223,16 +226,16 @@ describe('BookingForm', () => {
       departureDate: { ...departure, date: '2030-07-08' }
     });
     expect(mockedFetchPrice).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('[data-testid="loading"]')).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
     expect(
-      container.querySelector('[data-testid="form-creator"]')
+      container.querySelector('[data-testid="booking-form"]')
     ).not.toBeNull();
   });
 
   it('tells the form that the house is not for the new dates yet', async () => {
     const outdated = () =>
       container
-        .querySelector('[data-testid="form-creator"]')!
+        .querySelector('[data-testid="booking-form"]')!
         .getAttribute('data-outdated');
     mockedFetchPrice.mockResolvedValue(priceResponse() as any);
     await render();
@@ -286,7 +289,7 @@ describe('BookingForm', () => {
     await render();
     expect(
       container
-        .querySelector('[data-testid="form-creator"]')
+        .querySelector('[data-testid="booking-form"]')
         ?.getAttribute('data-times')
     ).toBe('16:00/11:00');
   });
@@ -339,7 +342,7 @@ describe('BookingForm', () => {
       await Promise.resolve();
     });
 
-    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(container.querySelector('svg')).not.toBeNull();
     expect(container.textContent).not.toContain('something went wrong');
   });
 
