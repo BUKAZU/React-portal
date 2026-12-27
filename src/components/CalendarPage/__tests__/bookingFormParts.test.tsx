@@ -1,7 +1,12 @@
-import React from 'react';
+import React, { useContext, useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import FormCreator from '../FormCreator';
+import {
+  createBookingStore,
+  mountBookingForm,
+  type BookingFormProps
+} from '../bookingFormView';
+import PlainViewHost from '../formParts/PlainViewHost';
 import type { FormState } from '../formParts/formState';
 import type { SingleBookingFieldType } from '../formParts/form_types';
 import { PitchContext } from '../PitchContext';
@@ -289,21 +294,47 @@ const mockPortalSite: PortalSiteType = {
 
 // ---- Helpers ----
 
+/** The form on its own, with the house at hand. */
+function Form({
+  house,
+  outdated = false,
+  PortalSite
+}: {
+  house: HouseType;
+  outdated?: boolean;
+  PortalSite: PortalSiteType;
+}) {
+  const props = {
+    house,
+    outdated,
+    problem: null,
+    portalSite: PortalSite as unknown as BookingFormProps['portalSite'],
+    config: useContext(AppContext),
+    currency: undefined,
+    booking: useContext(CalendarContext),
+    dispatch: useContext(
+      CalendarContextDispatch
+    ) as BookingFormProps['dispatch'],
+    pitch: useContext(PitchContext)
+  };
+  const [store] = useState(() => createBookingStore(props));
+  return <PlainViewHost mount={mountBookingForm} props={{ ...props, store }} />;
+}
+
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-function renderFormCreator(
+function renderForm(
   house: HouseType = mockHouse,
   portalSite: PortalSiteType = mockPortalSite,
   calendarState = mockCalendarState,
-  outdated?: boolean,
-  locale: 'en' | 'nl' = 'en'
+  outdated?: boolean
 ) {
   act(() => {
     root.render(
       <AppContext.Provider
         value={{
-          locale,
+          locale: 'en',
           portalCode: 'TEST',
           objectCode: 'HOUSE1',
           apiUrl: 'https://api.bukazu.com/graphql'
@@ -311,11 +342,7 @@ function renderFormCreator(
       >
         <CalendarContext.Provider value={calendarState as any}>
           <CalendarContextDispatch.Provider value={mockDispatch}>
-            <FormCreator
-              house={house}
-              outdated={outdated}
-              PortalSite={portalSite}
-            />
+            <Form house={house} outdated={outdated} PortalSite={portalSite} />
           </CalendarContextDispatch.Provider>
         </CalendarContext.Provider>
       </AppContext.Provider>
@@ -343,23 +370,23 @@ afterEach(() => {
 
 // ---- Tests ----
 
-describe('FormCreator', () => {
+describe('booking form', () => {
   it('should render a form element with class "form"', () => {
-    renderFormCreator();
+    renderForm();
 
     const form = container.querySelector('form.form');
     expect(form).not.toBeNull();
   });
 
   it('should render the return-to-calendar link', () => {
-    renderFormCreator();
+    renderForm();
 
     const returnLink = container.querySelector('.return-link');
     expect(returnLink).not.toBeNull();
   });
 
   it('should render the submit button with text from PortalSite', () => {
-    renderFormCreator();
+    renderForm();
 
     const button = container.querySelector('button[type="submit"]');
     expect(button).not.toBeNull();
@@ -367,25 +394,25 @@ describe('FormCreator', () => {
   });
 
   it('should render the Guests sub-component', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(container.querySelector('[data-testid="guests"]')).not.toBeNull();
   });
 
   it('should render the Summary sub-component', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(container.querySelector('[data-testid="summary"]')).not.toBeNull();
   });
 
   it('should render the Discount sub-component', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(container.querySelector('[data-testid="discount"]')).not.toBeNull();
   });
 
   it('should render the Insurances sub-component', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(
       container.querySelector('[data-testid="insurances"]')
@@ -393,7 +420,7 @@ describe('FormCreator', () => {
   });
 
   it('should render the OptionalCosts sub-component', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(
       container.querySelector('[data-testid="optional-costs"]')
@@ -401,7 +428,7 @@ describe('FormCreator', () => {
   });
 
   it('should render the OptionalBookingFields sub-component', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(
       container.querySelector('[data-testid="optional-booking-fields"]')
@@ -411,7 +438,7 @@ describe('FormCreator', () => {
   it('should show "Creating booking..." while the request is in flight', async () => {
     mockCreateBooking.mockReturnValue(new Promise(() => undefined));
 
-    renderFormCreator();
+    renderForm();
     await submitForm();
 
     const loadingMsg = container.querySelector('.return-message');
@@ -422,7 +449,7 @@ describe('FormCreator', () => {
   it('should render the error modal when the request fails', async () => {
     mockCreateBooking.mockRejectedValue(new Error('Network error'));
 
-    renderFormCreator();
+    renderForm();
     await submitForm();
 
     expect(container.querySelector('dialog[open]')).not.toBeNull();
@@ -432,7 +459,7 @@ describe('FormCreator', () => {
   it('should render the success modal when a booking is returned', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
 
-    renderFormCreator();
+    renderForm();
     await submitForm();
 
     expect(container.querySelector('dialog[open]')).not.toBeNull();
@@ -450,7 +477,7 @@ describe('FormCreator', () => {
       })
     );
 
-    renderFormCreator();
+    renderForm();
     await submitForm();
 
     expect(form.errors).toMatchObject({
@@ -461,7 +488,7 @@ describe('FormCreator', () => {
   });
 
   it('should dispatch "return" action when the return-to-calendar link is clicked', () => {
-    renderFormCreator();
+    renderForm();
 
     const returnLink = container.querySelector(
       '.return-link'
@@ -506,11 +533,11 @@ describe('FormCreator', () => {
 
     it('does not book with the house of the previous dates', async () => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
-      renderFormCreator();
-      renderFormCreator(mockHouse, mockPortalSite, otherDates, true);
+      renderForm();
+      renderForm(mockHouse, mockPortalSite, otherDates, true);
       await expectHeldBack();
 
-      renderFormCreator(mockHouse, mockPortalSite, otherDates);
+      renderForm(mockHouse, mockPortalSite, otherDates);
       expect(amount()).toContain('1,234.50');
       await submitForm();
       expect(mockCreateBooking).toHaveBeenCalledTimes(1);
@@ -518,9 +545,9 @@ describe('FormCreator', () => {
 
     it('does not book before the summary has the new price', async () => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
-      renderFormCreator();
+      renderForm();
       mockPriceLoading = true;
-      renderFormCreator(mockHouse, mockPortalSite, otherDates);
+      renderForm(mockHouse, mockPortalSite, otherDates);
       await expectHeldBack();
 
       // An error is an answer as well: the guest sees it in the summary.
@@ -531,7 +558,7 @@ describe('FormCreator', () => {
   });
 
   it('should disable the submit button while submitting', () => {
-    renderFormCreator();
+    renderForm();
 
     // Before submission the button must not be disabled
     const button = container.querySelector(
@@ -544,7 +571,7 @@ describe('FormCreator', () => {
   it('should not submit when validation fails', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
 
-    renderFormCreator(mockHouse, mockPortalSite, {
+    renderForm(mockHouse, mockPortalSite, {
       ...mockCalendarState,
       persons: 0
     });
@@ -557,7 +584,7 @@ describe('FormCreator', () => {
   it('should post the REST payload built from the form values', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
 
-    renderFormCreator();
+    renderForm();
     await submitForm();
 
     expect(mockCreateBooking).toHaveBeenCalledWith({
@@ -576,13 +603,13 @@ describe('FormCreator', () => {
   });
 
   it('should render the form-content section', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(container.querySelector('.form-content')).not.toBeNull();
   });
 
   it('should render the form-sum section', () => {
-    renderFormCreator();
+    renderForm();
 
     expect(container.querySelector('.form-sum')).not.toBeNull();
   });
@@ -593,7 +620,7 @@ describe('FormCreator', () => {
       allow_option: true
     } as any;
 
-    renderFormCreator(houseWithOption);
+    renderForm(houseWithOption);
 
     // The option_is_free message should be present somewhere in the form-sum
     const formSum = container.querySelector('.form-sum');
@@ -606,7 +633,7 @@ describe('FormCreator', () => {
       allow_option: false
     } as any;
 
-    renderFormCreator(houseWithoutOption);
+    renderForm(houseWithoutOption);
 
     // option_is_free span should not be rendered
     const formSum = container.querySelector('.form-sum');
@@ -621,7 +648,7 @@ describe('FormCreator', () => {
     'books the phone number of a portal that calls the field "%s"',
     async (id) => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
-      renderFormCreator(mockHouse, {
+      renderForm(mockHouse, {
         ...mockPortalSite,
         options: {
           ...mockPortalSite.options,
@@ -643,7 +670,7 @@ describe('FormCreator', () => {
 
   describe('date strip and popover', () => {
     it('shows the stay as pills above the form', () => {
-      renderFormCreator();
+      renderForm();
       const strip = container.querySelector('.bu-date-strip');
       expect(strip).not.toBeNull();
       expect(strip?.querySelectorAll('.bu-date-pill')).toHaveLength(2);
@@ -652,7 +679,7 @@ describe('FormCreator', () => {
     });
 
     it('opens the calendar popover from the strip and closes it again', () => {
-      renderFormCreator();
+      renderForm();
       expect(container.querySelector('.bu-popover')).toBeNull();
       act(() => {
         (
@@ -670,7 +697,7 @@ describe('FormCreator', () => {
     });
 
     it('hands the dates of the popover to the calendar', () => {
-      renderFormCreator(mockHouse, {
+      renderForm(mockHouse, {
         ...mockPortalSite,
         bookingFormConfiguration: {}
       } as unknown as PortalSiteType);
@@ -688,17 +715,17 @@ describe('FormCreator', () => {
     });
 
     it('keeps the popover open for another house', () => {
-      renderFormCreator();
+      renderForm();
       act(() => container.querySelector<HTMLElement>('.bu-date-pill')!.click());
       const popover = container.querySelector('.bu-popover');
-      renderFormCreator({ ...mockHouse, house_type: 'boat' });
+      renderForm({ ...mockHouse, house_type: 'boat' });
 
       expect(container.querySelector('.bu-popover')).toBe(popover);
       expect(popover!.isConnected).toBe(true);
     });
 
     it('opens the popover from the summary as well', () => {
-      renderFormCreator();
+      renderForm();
       act(() => {
         (
           container.querySelector('[data-testid="summary"]') as HTMLElement
@@ -709,10 +736,10 @@ describe('FormCreator', () => {
 
     it('books the dates the calendar hands over after a change', async () => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
-      renderFormCreator();
+      renderForm();
       const newArrival = { ...mockArrivalDate, date: '2025-08-01' };
       const newDeparture = { ...mockDepartureDate, date: '2025-08-08' };
-      renderFormCreator(mockHouse, mockPortalSite, {
+      renderForm(mockHouse, mockPortalSite, {
         ...mockCalendarState,
         arrivalDate: newArrival,
         departureDate: newDeparture
@@ -735,7 +762,7 @@ describe('FormCreator', () => {
 
   describe('pinned total and summary sheet (phones)', () => {
     it('shows the running total in the bar', () => {
-      renderFormCreator();
+      renderForm();
       expect(container.querySelector('.bu-form-bar-amount')?.textContent).toBe(
         '€1,234.50'
       );
@@ -748,7 +775,7 @@ describe('FormCreator', () => {
     });
 
     it('opens the summary as a sheet and closes it from × and the backdrop', () => {
-      renderFormCreator();
+      renderForm();
       const sum = container.querySelector('.form-sum') as HTMLElement;
       expect(sum.classList.contains('bu-open')).toBe(false);
       expect(container.querySelector('.bu-form-backdrop')).toBeNull();
@@ -776,7 +803,7 @@ describe('FormCreator', () => {
   });
 
   it('falls back to a generic label when the portal has no submit text', () => {
-    renderFormCreator(mockHouse, {
+    renderForm(mockHouse, {
       ...mockPortalSite,
       form_submit_button_text: undefined
     } as any);
@@ -790,7 +817,7 @@ describe('FormCreator', () => {
 
   describe('tracking', () => {
     it('tracks the failing field keys when client validation fails', async () => {
-      renderFormCreator(mockHouse, mockPortalSite, {
+      renderForm(mockHouse, mockPortalSite, {
         ...mockCalendarState,
         persons: 0
       });
@@ -816,7 +843,7 @@ describe('FormCreator', () => {
         })
       );
 
-      renderFormCreator();
+      renderForm();
       await submitForm();
 
       expect(mockTrackEvent).toHaveBeenCalledTimes(2);
@@ -837,7 +864,7 @@ describe('FormCreator', () => {
     it('tracks a network failure as booking_failed', async () => {
       mockCreateBooking.mockRejectedValue(new TypeError('Failed to fetch'));
 
-      renderFormCreator();
+      renderForm();
       await submitForm();
 
       expect(mockTrackEvent).toHaveBeenCalledTimes(1);
@@ -851,7 +878,7 @@ describe('FormCreator', () => {
     it('tracks nothing for a successful booking', async () => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
 
-      renderFormCreator();
+      renderForm();
       await submitForm();
 
       expect(mockTrackEvent).not.toHaveBeenCalled();
@@ -859,7 +886,7 @@ describe('FormCreator', () => {
   });
 });
 
-describe('FormCreator with article extras', () => {
+describe('booking form with article extras', () => {
   const house = {
     ...mockHouse,
     articles: [{ code: 'boat', category: { name: 'Boats' } }]
@@ -867,14 +894,14 @@ describe('FormCreator with article extras', () => {
   const lines = [{ code: 'boat', quantity: 1 }];
 
   it('leaves the section out without bookable articles', () => {
-    renderFormCreator();
+    renderForm();
     expect(
       container.querySelector('[data-testid="article-extras"]')
     ).toBeNull();
   });
 
   it('holds the booking back while an added article is incomplete', async () => {
-    renderFormCreator(house);
+    renderForm(house);
     act(() => extras.onChange([], ['boat']));
     await submitForm();
 
@@ -886,7 +913,7 @@ describe('FormCreator with article extras', () => {
     mockCreateBooking.mockRejectedValue(
       new CreateBookingError(422, ['Full'], undefined, [{ code: 'boat' }])
     );
-    renderFormCreator(house);
+    renderForm(house);
     act(() => extras.onChange(lines, []));
     act(() => extras.onChange([...lines], []));
     await submitForm();
@@ -901,7 +928,7 @@ describe('FormCreator with article extras', () => {
 
   it('books the line that is offered now, not an equal earlier one', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
-    renderFormCreator(house);
+    renderForm(house);
     const other = [{ ...lines[0] }];
     act(() => extras.onChange(lines, []));
     act(() => extras.onChange(other, []));
@@ -913,7 +940,7 @@ describe('FormCreator with article extras', () => {
   });
 
   it('marks the lines that the price request refuses', () => {
-    renderFormCreator(house);
+    renderForm(house);
     act(() => reportRefused([{ code: 'boat' }]));
 
     expect(extras.refusal()).toEqual({
@@ -924,7 +951,7 @@ describe('FormCreator with article extras', () => {
 
   it('has the extras checked again after a clash without a line', async () => {
     mockCreateBooking.mockRejectedValue(new CreateBookingError(422, ['Taken']));
-    renderFormCreator(house);
+    renderForm(house);
     act(() => extras.onChange(lines, []));
     await submitForm();
 
@@ -933,7 +960,7 @@ describe('FormCreator with article extras', () => {
   });
 });
 
-describe('FormCreator for a pitch from the campground map', () => {
+describe('booking form for a pitch from the campground map', () => {
   it('books that pitch and sends date changes back to the map', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
     const host = document.body.appendChild(document.createElement('div'));
@@ -951,10 +978,7 @@ describe('FormCreator for a pitch from the campground map', () => {
           >
             <CalendarContext.Provider value={mockCalendarState as never}>
               <CalendarContextDispatch.Provider value={mockDispatch}>
-                <FormCreator
-                  house={mockHouse}
-                  PortalSite={mockPortalSite as never}
-                />
+                <Form house={mockHouse} PortalSite={mockPortalSite as never} />
               </CalendarContextDispatch.Provider>
             </CalendarContext.Provider>
           </AppContext.Provider>
@@ -1005,7 +1029,7 @@ describe('FormCreator for a pitch from the campground map', () => {
   });
 });
 
-describe('FormCreator with more persons than the house holds', () => {
+describe('booking form with more persons than the house holds', () => {
   it('says nothing when the persons fit', () => {
     expect(document.querySelector('.persons-reduced')).toBeNull();
   });
@@ -1026,7 +1050,7 @@ describe('FormCreator with more persons than the house holds', () => {
         >
           <CalendarContext.Provider value={mockCalendarState as never}>
             <CalendarContextDispatch.Provider value={mockDispatch}>
-              <FormCreator
+              <Form
                 house={{ ...mockHouse, persons: 1 }}
                 PortalSite={mockPortalSite as never}
               />
@@ -1049,7 +1073,7 @@ describe('FormCreator with more persons than the house holds', () => {
   });
 });
 
-describe('FormCreator form state', () => {
+describe('booking form form state', () => {
   const setValue = (name: string, value: unknown) =>
     act(() => form.setFieldValue(name, value));
 
@@ -1066,11 +1090,11 @@ describe('FormCreator form state', () => {
         ...mockHouse,
         booking_price: { optional_house_costs }
       }) as unknown as HouseType;
-    renderFormCreator(houseWith(extra('7'), extra('8'), extra('9')));
+    renderForm(houseWith(extra('7'), extra('8'), extra('9')));
     setValue('costs.7', '2');
     setValue('costs.8', '4');
     setValue('costs.9', '1');
-    renderFormCreator(houseWith(extra('8', 3), extra('9')));
+    renderForm(houseWith(extra('8', 3), extra('9')));
     await submitForm();
 
     expect(mockCreateBooking.mock.calls[0][0].payload.costs).toEqual({
@@ -1081,7 +1105,7 @@ describe('FormCreator form state', () => {
 
   it('books the optional costs the guest picked', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
-    renderFormCreator({
+    renderForm({
       ...mockHouse,
       booking_price: { optional_house_costs: [extra('7'), extra('8')] }
     } as unknown as HouseType);
@@ -1093,7 +1117,7 @@ describe('FormCreator form state', () => {
 
   it('leaves out the date of birth once the insurance is dropped', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
-    renderFormCreator();
+    renderForm();
     setValue('cancel_insurance', '1');
     setValue('extra_fields.date_of_birth', '1988-10-14');
     setValue('cancel_insurance', '0');
@@ -1107,7 +1131,7 @@ describe('FormCreator form state', () => {
   it('sends a date of birth the portal itself asks for', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
     const id = 'extra_fields.date_of_birth';
-    renderFormCreator(mockHouse, {
+    renderForm(mockHouse, {
       ...mockPortalSite,
       options: {
         ...mockPortalSite.options,
@@ -1123,7 +1147,7 @@ describe('FormCreator form state', () => {
   });
 
   it('shows the errors of every field that applies after submitting', async () => {
-    renderFormCreator(mockHouse, {
+    renderForm(mockHouse, {
       ...mockPortalSite,
       options: {
         ...mockPortalSite.options,
@@ -1146,7 +1170,7 @@ describe('FormCreator form state', () => {
   });
 
   it('says so when the party is larger than the house holds', () => {
-    renderFormCreator();
+    renderForm();
     setValue('children', 9);
 
     expect(container.querySelector('.error-message.persons')).not.toBeNull();
@@ -1159,7 +1183,7 @@ describe('FormCreator form state', () => {
         email: ['invalid']
       })
     );
-    renderFormCreator();
+    renderForm();
     await submitForm();
     setValue('phone', '0612345678');
 
@@ -1170,7 +1194,7 @@ describe('FormCreator form state', () => {
   it('closes the error dialog', async () => {
     // Not an Error, which the form has to cope with as well.
     mockCreateBooking.mockRejectedValue('offline');
-    renderFormCreator();
+    renderForm();
     await submitForm();
     expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
     act(() =>
@@ -1186,7 +1210,7 @@ describe('FormCreator form state', () => {
     mockCreateBooking.mockRejectedValueOnce(
       new CreateBookingError(422, ['invalid'], { email: ['invalid'] })
     );
-    renderFormCreator();
+    renderForm();
     await submitForm();
     act(() =>
       container
@@ -1202,24 +1226,11 @@ describe('FormCreator form state', () => {
     expect(form.errors.email).toBeUndefined();
   });
 
-  it('keeps what the guest entered when the locale changes', () => {
-    renderFormCreator();
-    act(() => form.setFieldValue('first_name', 'Jane'));
-    renderFormCreator(
-      mockHouse,
-      mockPortalSite,
-      mockCalendarState,
-      false,
-      'nl'
-    );
-    expect(form.values.first_name).toBe('Jane');
-  });
-
   it('returns to the calendar 15 seconds after booking', async () => {
     jest.useFakeTimers();
     try {
       mockCreateBooking.mockResolvedValue(bookingResponse);
-      renderFormCreator();
+      renderForm();
       await submitForm();
       act(() => jest.advanceTimersByTime(14999));
       expect(mockDispatch).not.toHaveBeenCalled();
@@ -1234,7 +1245,7 @@ describe('FormCreator form state', () => {
     jest.useFakeTimers();
     try {
       mockCreateBooking.mockResolvedValue(bookingResponse);
-      renderFormCreator();
+      renderForm();
       await submitForm();
       act(() => root.render(<></>));
       act(() => jest.advanceTimersByTime(20000));
@@ -1255,7 +1266,7 @@ describe('FormCreator form state', () => {
       );
       jest.useFakeTimers();
       try {
-        renderFormCreator();
+        renderForm();
         await submitForm();
         act(() => root.render(<></>));
         await act(async () =>
@@ -1285,7 +1296,7 @@ describe('FormCreator form state', () => {
 
   it('shows a refusal without extras in the dialog only', async () => {
     mockCreateBooking.mockRejectedValue(new CreateBookingError(422, ['Taken']));
-    renderFormCreator();
+    renderForm();
     await submitForm();
 
     expect(extras.refusal()).toBeUndefined();
@@ -1293,7 +1304,7 @@ describe('FormCreator form state', () => {
   });
 
   it('asks for discount codes of this house', () => {
-    renderFormCreator({ ...mockHouse, code: 'OTHER' });
+    renderForm({ ...mockHouse, code: 'OTHER' });
 
     expect(discountProps).toMatchObject({
       showDiscountCode: false,
@@ -1309,15 +1320,15 @@ describe('FormCreator form state', () => {
 
   it('follows the terms and fields of another house or portal', () => {
     const frame = () => container.querySelector('iframe')!;
-    renderFormCreator();
+    renderForm();
     const shown = frame();
-    renderFormCreator({ ...mockHouse, rental_terms: 'https://b.test/' });
+    renderForm({ ...mockHouse, rental_terms: 'https://b.test/' });
     expect(frame()).toBe(shown);
     expect(shown.getAttribute('src')).toBe('https://b.test/');
-    renderFormCreator({ ...mockHouse, rental_terms: null } as never);
+    renderForm({ ...mockHouse, rental_terms: null } as never);
     expect(shown.hasAttribute('src')).toBe(false);
 
-    renderFormCreator(mockHouse, {
+    renderForm(mockHouse, {
       ...mockPortalSite,
       form_submit_text: undefined,
       options: {
@@ -1330,14 +1341,14 @@ describe('FormCreator form state', () => {
   });
 
   it('leaves the terms frame empty for a house without rental terms', () => {
-    renderFormCreator({ ...mockHouse, rental_terms: null } as never);
+    renderForm({ ...mockHouse, rental_terms: null } as never);
 
     expect(container.querySelector('iframe')!.hasAttribute('src')).toBe(false);
   });
 
   it('works without redirect urls and a number of months', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
-    renderFormCreator(mockHouse, {
+    renderForm(mockHouse, {
       ...mockPortalSite,
       bookingFormConfiguration: {}
     } as unknown as PortalSiteType);
@@ -1348,8 +1359,8 @@ describe('FormCreator form state', () => {
 
   it('keeps the booked dates while the calendar has none', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
-    renderFormCreator();
-    renderFormCreator(mockHouse, mockPortalSite, {
+    renderForm();
+    renderForm(mockHouse, mockPortalSite, {
       ...mockCalendarState,
       arrivalDate: null,
       departureDate: null

@@ -6,7 +6,7 @@ import {
   Parse_EN_US
 } from '../../../_lib/date_helper';
 import { responsiveImage } from '../../../_lib/responsive_image';
-import { fetchPrice } from '../../../_lib/price';
+import { fetchPrice, PriceUnavailableError } from '../../../_lib/price';
 import type { Article } from '../../../_lib/articles';
 import {
   ArticleRefusedError,
@@ -349,7 +349,11 @@ export function mountCostSummary(
       el(
         'div',
         {},
-        error instanceof ArticleRefusedError ? error.message : String(error)
+        error instanceof PriceUnavailableError
+          ? t('no_prices_available_for_period')
+          : error instanceof ArticleRefusedError
+            ? error.message
+            : String(error)
       )
     );
     onPrices?.(null);

@@ -7,7 +7,7 @@
  * Strategy
  * --------
  * • Real components: CalendarWrapper, CalendarPage, GenerateCalendar,
- *   BookingForm, FormCreator, PriceField, Modal, SuccessMessage, CalendarProvider.
+ *   BookingForm, PriceField, Modal, SuccessMessage, CalendarProvider.
  * • Mocked external dependencies: _lib/accommodation, _lib/create_booking,
  *   _lib/price, _lib/Tracking, loading SVG icon.
  * • Mocked heavy sub-components that are already covered by their own unit

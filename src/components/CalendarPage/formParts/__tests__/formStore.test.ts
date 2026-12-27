@@ -35,7 +35,6 @@ const create = (patch: Partial<FormStart> = {}) =>
     arrivalDate,
     departureDate,
     persons: 2,
-    currency: undefined,
     ...patch
   });
 
@@ -51,8 +50,7 @@ describe('createFormStore', () => {
   it('starts with the stay, empty fields and no extras', () => {
     const store = create({
       house: houseWith([extra('7')]),
-      bookingFields: [field('email', false)],
-      currency: 'USD'
+      bookingFields: [field('email', false)]
     });
 
     expect(store.getState()).toMatchObject({
@@ -62,8 +60,7 @@ describe('createFormStore', () => {
         adults: 2,
         persons: 2,
         costs: { 7: '0' },
-        email: '',
-        currency: 'USD'
+        email: ''
       },
       errors: {},
       touched: {}
@@ -71,10 +68,10 @@ describe('createFormStore', () => {
     expect(store.isEdited()).toBe(false);
   });
 
-  it('starts with as many persons as fit and no currency of its own', () => {
+  it('starts with as many persons as fit', () => {
     const { values } = create({ persons: 9 }).getState();
 
-    expect(values).toMatchObject({ adults: 6, persons: 6, currency: '' });
+    expect(values).toMatchObject({ adults: 6, persons: 6 });
   });
 
   it('gives a new state and calls the listeners after a change', () => {
@@ -168,6 +165,41 @@ describe('createFormStore', () => {
     store.setSubject({ house: houseWith([extra('8', 3)]), bookingFields: [] });
     expect(store.getState().values.costs).toBe(values.costs);
     expect(store.getState().errors).toEqual({});
+  });
+
+  it('drops choices that another house does not offer', () => {
+    const offer = {
+      allow_option: true,
+      cancel_insurance: true,
+      discounts: '5, 10'
+    } as unknown as Partial<HouseType>;
+    const store = create({ house: houseWith([], offer) });
+    const { setFieldValue } = store.getState();
+    setFieldValue('is_option', 'true');
+    setFieldValue('cancel_insurance', '1');
+    setFieldValue('discount', '10');
+    setFieldValue('discount_reason', 'Regular');
+    const chosen = store.getState().values;
+
+    store.setSubject({ house: houseWith([], offer), bookingFields: [] });
+    expect(store.getState().values).toBe(chosen);
+
+    store.setSubject({
+      house: houseWith([], { ...offer, discounts: '5' }),
+      bookingFields: []
+    });
+    expect(store.getState().values).toMatchObject({
+      is_option: 'true',
+      cancel_insurance: '1',
+      discount: 0,
+      discount_reason: ''
+    });
+
+    store.setSubject({ house: houseWith(), bookingFields: [] });
+    expect(store.getState().values).toMatchObject({
+      is_option: 'false',
+      cancel_insurance: '0'
+    });
   });
 
   it('keeps an API error until its field is edited', () => {
