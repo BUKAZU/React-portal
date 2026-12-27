@@ -8,7 +8,7 @@ import {
   startOfMonth
 } from '../../_lib/date_helper';
 import { arrowIcon, calendarIcon, editIcon } from '../icons/plain';
-import { calendarReducer } from './CalendarParts/CalendarContext';
+import { calendarReducer } from './CalendarParts/calendarState';
 import {
   createLegend,
   mountMonths,

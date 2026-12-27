@@ -6,27 +6,22 @@
  *
  * Strategy
  * --------
- * • Real components: CalendarWrapper, CalendarPage, GenerateCalendar,
- *   BookingForm, PriceField, Modal, SuccessMessage, CalendarProvider.
+ * • Real modules: the calendar page, the calendar screen with the stay bar,
+ *   and the booking form with all its parts.
  * • Mocked external dependencies: _lib/accommodation, _lib/create_booking,
- *   _lib/price, _lib/Tracking, loading SVG icon.
- * • Mocked heavy sub-components that are already covered by their own unit
- *   tests: Calendar (replaced with simple arrival/departure buttons that drive
- *   the CalendarContext), Guests, Summary, Discount, Insurances, OptionalCosts,
- *   OptionalBookingFields, RequiredBookingFields (→ [] so no required fields).
+ *   _lib/price, _lib/navigation, _lib/Tracking.
+ * • The months are replaced with an arrival and a departure button, and
+ *   RequiredBookingFields with [] so nothing blocks sending the form.
  */
 
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import CalendarWrapper from '../CalendarPage';
-import { AppContext } from '../../AppContext';
+import { mountCalendarPage } from '../calendarPageView';
+import type { MonthsProps } from '../CalendarParts/calendarView';
 import { AccommodationDetailError } from '../../../_lib/accommodation';
 import { PriceUnavailableError } from '../../../_lib/price';
 
 // ---------------------------------------------------------------------------
 // Mock the REST accommodation client (replaces the legacy SINGLE_HOUSE_QUERY).
-// requireActual keeps AccommodationDetailError real, so GenerateCalendar's
+// requireActual keeps AccommodationDetailError real, so the screen's
 // instanceof check still works.
 // ---------------------------------------------------------------------------
 const mockFetchAccommodationDetail = jest.fn();
@@ -92,84 +87,38 @@ jest.mock('../../../_lib/Tracking', () => ({
 }));
 
 // ---------------------------------------------------------------------------
-// Mock Error components
-// ---------------------------------------------------------------------------
-jest.mock('../../Error', () => ({
-  ApiError: () => <div data-testid="api-error" />
-}));
-
-// ---------------------------------------------------------------------------
-// Mock loading SVG
-// ---------------------------------------------------------------------------
-jest.mock('../../icons/loading.svg', () => () => (
-  <div data-testid="loading-icon" />
-));
-
-// ---------------------------------------------------------------------------
 // Mock RequiredBookingFields → empty array so validation never blocks submit
 // ---------------------------------------------------------------------------
 jest.mock('../formParts/RequiredBookingFields', () => []);
 
 // ---------------------------------------------------------------------------
-// Mock Calendar with simple date-selection buttons that drive CalendarContext
-// dispatch, plus the real StartBooking component (which contains PriceField
-// and the Calculate button).  Rendering only these two things avoids the
-// complex SingleMonth / RenderCells calendar grid (covered by its own tests)
-// while still exercising the full state-transition flow.
+// Mock the months with buttons that pick the dates; the grid has its own tests
 // ---------------------------------------------------------------------------
-jest.mock('../Calendar', () => {
-  const ReactMock = require('react');
-  const {
-    CalendarContextDispatch
-  } = require('../CalendarParts/CalendarContext');
-  const StartBooking = require('../CalendarParts/StartBooking').default;
-
-  const arrivalDay = {
-    date: '2025-07-01',
-    arrival: true,
-    departure: false,
-    min_nights: 7,
-    max_nights: 14,
-    special_offer: 0
-  };
-
-  const departureDay = {
-    date: '2025-07-08',
-    arrival: false,
-    departure: true,
-    min_nights: 7,
-    max_nights: 14,
-    special_offer: 0
-  };
-
-  return function MockCalendar({ house }: { house: any }) {
-    const dispatch = ReactMock.useContext(CalendarContextDispatch);
-    return (
-      <div data-testid="mock-calendar">
-        {/* Simple helpers for date selection without a real calendar grid */}
-        <button
-          data-testid="select-arrival"
-          onClick={() => dispatch({ type: 'clicked', day: arrivalDay, house })}
-        >
-          Select Arrival
-        </button>
-        <button
-          data-testid="select-departure"
-          onClick={() =>
-            dispatch({ type: 'clicked', day: departureDay, house })
-          }
-        >
-          Select Departure
-        </button>
-        {/* Render the real StartBooking / PriceField so the Calculate button
-            and persons picker are exercised by the integration test. */}
-        <StartBooking house={house} />
-      </div>
+jest.mock('../CalendarParts/calendarView', () => ({
+  ...jest.requireActual('../CalendarParts/calendarView'),
+  mountMonths: (node: HTMLElement, props: MonthsProps) => {
+    const day = (date: string, arrival: boolean) => ({
+      date,
+      arrival,
+      departure: !arrival,
+      min_nights: 7,
+      max_nights: 14,
+      special_offer: 0
+    });
+    const button = (id: string, entry: ReturnType<typeof day>) => {
+      const choose = node.ownerDocument.createElement('button');
+      choose.dataset.testid = id;
+      choose.addEventListener('click', () => props.onDayClick(entry));
+      return choose;
+    };
+    node.dataset.testid = 'mock-calendar';
+    node.append(
+      button('select-arrival', day('2025-07-01', true)),
+      button('select-departure', day('2025-07-08', false))
     );
-  };
-});
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    return { update: () => undefined, destroy: () => node.replaceChildren() };
+  }
+}));
 
 // ---------------------------------------------------------------------------
 // Fixture data
@@ -248,7 +197,7 @@ const mockPortalSite = {
 const { booking_price: _ignoredBookingPrice, ...mockAccommodation } = mockHouse;
 
 /** Price returned by the REST price endpoint (fetchPrice), used by both
- * PriceField/Price (calendar preview) and BookingForm (accommodation + costs). */
+ * the stay bar (calendar preview) and the booking form (accommodation + costs). */
 const mockPriceResponse = {
   total_price: 1500,
   currency: 'EUR',
@@ -261,65 +210,53 @@ const mockPriceResponse = {
 // ---------------------------------------------------------------------------
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let page: ReturnType<typeof mountCalendarPage> | null = null;
 
 function renderApp() {
-  act(() => {
-    root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode: 'HOUSE1',
-          apiUrl: 'https://api.bukazu.com/graphql'
-        }}
-      >
-        <CalendarWrapper portalSite={mockPortalSite} />
-      </AppContext.Provider>
-    );
+  page = mountCalendarPage(container, {
+    portalSite: mockPortalSite,
+    config: {
+      locale: 'en',
+      portalCode: 'TEST',
+      objectCode: 'HOUSE1',
+      apiUrl: 'https://api.bukazu.com/graphql'
+    },
+    currency: {
+      currency: undefined,
+      setCurrency: () => undefined,
+      allowed: ['EUR'],
+      multiCurrency: false
+    }
   });
 }
 
-/** Flush the microtask queue so pending fetchPrice promises resolve. */
-async function flush() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
+/** Lets the pending requests settle. */
+const flush = () => new Promise((resolve) => setTimeout(resolve));
 
 /** Simulate clicking on an arrival date then a departure date */
 async function selectDates() {
   // The calendar only appears once the accommodation request resolved.
   await flush();
-  act(() => {
-    (
-      container.querySelector('[data-testid="select-arrival"]') as HTMLElement
-    ).click();
-  });
-  act(() => {
-    (
-      container.querySelector('[data-testid="select-departure"]') as HTMLElement
-    ).click();
-  });
-  // Selecting both dates renders PriceField's <Price>, which fetches via REST.
+  (
+    container.querySelector('[data-testid="select-arrival"]') as HTMLElement
+  ).click();
+  (
+    container.querySelector('[data-testid="select-departure"]') as HTMLElement
+  ).click();
+  // Selecting both dates has the stay bar ask for the price.
   await flush();
 }
 
-/** Click the "Calculate / Start booking" button in PriceField */
+/** Click the "Calculate / Start booking" button in the stay bar */
 async function clickCalculate() {
-  act(() => {
-    (container.querySelector('button.button') as HTMLElement).click();
-  });
-  // BookingForm fetches its own price (for optional_house_costs) on mount.
+  (container.querySelector('button.button') as HTMLElement).click();
+  // The booking form fetches its own price (for optional_house_costs) on mount.
   await flush();
 }
 
 /** Submit the booking form and let the request settle */
 async function submitBookingForm() {
-  await act(async () => {
-    (container.querySelector('button[type="submit"]') as HTMLElement).click();
-  });
+  (container.querySelector('button[type="submit"]') as HTMLElement).click();
   await flush();
 }
 
@@ -333,9 +270,6 @@ beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
   jest.clearAllMocks();
 
   mockCreateBooking.mockResolvedValue(bookingResponse);
@@ -344,9 +278,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  page?.destroy();
+  page = null;
   container.remove();
 });
 
@@ -355,14 +288,14 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('Booking flow – integration', () => {
-  it('renders the calendar view (GenerateCalendar) on initial load', async () => {
+  it('renders the calendar view on initial load', async () => {
     renderApp();
     await flush();
 
     expect(
       container.querySelector('[data-testid="mock-calendar"]')
     ).not.toBeNull();
-    // BookingForm / form element should not be present yet
+    // The form should not be present yet
     expect(container.querySelector('form.form')).toBeNull();
   });
 
@@ -402,7 +335,6 @@ describe('Booking flow – integration', () => {
     expect(container.querySelector('[data-testid="mock-calendar"]')).toBeNull();
     expect(container.textContent).not.toContain('Test House');
 
-    // Settle the request so the state update stays inside act().
     await flush();
   });
 
@@ -412,7 +344,7 @@ describe('Booking flow – integration', () => {
     renderApp();
     await flush();
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
   });
 
   it('shows "no house found" when the accommodation is not on the portal site', async () => {
@@ -424,7 +356,7 @@ describe('Booking flow – integration', () => {
     await flush();
 
     expect(container.querySelector('[data-testid="mock-calendar"]')).toBeNull();
-    expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
+    expect(container.querySelector('.bukazu-error-message')).toBeNull();
     expect(container.textContent).toContain(
       'No object found for this combination of PortalCode and ObjectCode'
     );
@@ -438,7 +370,7 @@ describe('Booking flow – integration', () => {
     renderApp();
     await flush();
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
     expect(container.querySelector('[data-testid="mock-calendar"]')).toBeNull();
   });
 
@@ -548,7 +480,7 @@ describe('Booking flow – integration', () => {
 
     await submitBookingForm();
 
-    // The success modal container and SuccessMessage component must be rendered
+    // The success modal container and message must be rendered
     const modalContainer = container.querySelector('.bukazu-modal');
     expect(modalContainer).not.toBeNull();
     expect(modalContainer!.querySelector('.success-message')).not.toBeNull();
@@ -660,10 +592,8 @@ describe('Booking flow – integration', () => {
     expect(container.querySelector('form.form')).not.toBeNull();
 
     // Click the "return to calendar" link
-    act(() => {
-      (container.querySelector('.return-link') as HTMLElement)?.click();
-    });
-    // GenerateCalendar remounts and refetches the accommodation.
+    (container.querySelector('.return-link') as HTMLElement)?.click();
+    // The calendar is mounted anew and refetches the accommodation.
     await flush();
 
     // Calendar should be restored, booking form gone

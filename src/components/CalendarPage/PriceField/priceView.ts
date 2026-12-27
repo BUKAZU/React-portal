@@ -16,7 +16,7 @@ import { firstPriceUnavailable, firstQuote } from '../../../_lib/track_once';
 import { createPersonsArray } from '../formParts/BookingHelpers';
 import { createCurrencySelector } from '../../currencySelector';
 import { arrowIcon, loadingIcon } from '../../icons/plain';
-import type { CurrencyContextValue } from '../../CurrencyContext';
+import type { CurrencyChoice } from '../../../_lib/currencies';
 import type { BuDate, HouseType } from '../../../types';
 
 /** What the stay price is requested for. */
@@ -140,7 +140,7 @@ export interface StayBarProps {
     FetchPriceParams,
     'apiUrl' | 'locale' | 'portalCode' | 'objectCode'
   >;
-  currency: CurrencyContextValue;
+  currency: CurrencyChoice;
   /** Clears the chosen dates. */
   onReset: () => void;
   /** Starts the booking with the chosen number of persons. */

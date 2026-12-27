@@ -288,6 +288,7 @@ async function interceptPrice(
         house as { booking_price?: unknown; [key: string]: unknown };
       Object.assign(response, { accommodation });
     }
+    response.currency = url.searchParams.get('currency') ?? response.currency;
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -296,7 +297,10 @@ async function interceptPrice(
   });
 }
 
-async function interceptPortalConfig(page: import('@playwright/test').Page) {
+async function interceptPortalConfig(
+  page: import('@playwright/test').Page,
+  extraSettings: object = {}
+) {
   await page.route(PORTAL_CONFIG_URL, (route) => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith('/settings')) {
@@ -352,7 +356,8 @@ async function interceptPortalConfig(page: import('@playwright/test').Page) {
             show_region: true,
             show_city: true
           },
-          labels: {}
+          labels: {},
+          ...extraSettings
         })
       });
     }
@@ -482,5 +487,223 @@ test.describe('Booking form – modal', () => {
       .click();
     await page.locator('.info-button').first().click();
     await expect(page.locator('dialog.bukazu-modal[open]')).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Calendar page – choosing a stay
+// ---------------------------------------------------------------------------
+
+/**
+ * A day of the second visible month. That month lies ahead completely, so all
+ * its days can be chosen whatever today is.
+ */
+function dayOfNextMonth(page: import('@playwright/test').Page, day: number) {
+  return page
+    .locator('.bu-calendar')
+    .nth(1)
+    .locator('div[role="button"]')
+    .nth(day - 1);
+}
+
+/** Opens the calendar and picks the 5th to the 10th of next month. */
+async function chooseStay(page: import('@playwright/test').Page) {
+  await page.goto('/calendar.html');
+  await dayOfNextMonth(page, 5).click();
+  await dayOfNextMonth(page, 10).click();
+  await expect(page.locator('.bu-stay-next')).toBeEnabled();
+}
+
+test.describe('Calendar page – choosing a stay', () => {
+  test.beforeEach(async ({ page }) => {
+    await interceptPortalConfig(page, {
+      currencies: {
+        multi_currency: true,
+        default: 'EUR',
+        allowed: ['EUR', 'USD']
+      }
+    });
+    await interceptAvailability(page);
+    await interceptPrice(page, makeHouse(false));
+    await interceptApi(page, makeHouse(false));
+  });
+
+  test('pages through the months and keeps the focus on the button', async ({
+    page
+  }) => {
+    await page.goto('/calendar.html');
+    const title = page.locator('.bu-month-title').first();
+    const previous = page.locator('button.bu-month-nav').first();
+    const next = page.locator('button.bu-month-nav').last();
+    await expect(previous).toBeDisabled();
+    const firstMonth = (await title.textContent()) ?? '';
+
+    await next.focus();
+    await page.keyboard.press('Enter');
+    await expect(title).not.toHaveText(firstMonth);
+    await expect(next).toBeFocused();
+    await expect(previous).toBeEnabled();
+
+    await previous.click();
+    await expect(title).toHaveText(firstMonth);
+    await expect(previous).toBeDisabled();
+  });
+
+  test('previews the stay while hovering possible departures', async ({
+    page
+  }) => {
+    await page.goto('/calendar.html');
+    await dayOfNextMonth(page, 5).click();
+
+    await dayOfNextMonth(page, 10).hover();
+    await expect(dayOfNextMonth(page, 5)).toHaveClass(/bu-preview-start/);
+    await expect(dayOfNextMonth(page, 7)).toHaveClass(/bu-preview-in(\s|$)/);
+    await expect(dayOfNextMonth(page, 10)).toHaveClass(/bu-preview-end/);
+
+    // Shorter than the minimum of three nights.
+    await dayOfNextMonth(page, 6).hover();
+    await expect(dayOfNextMonth(page, 6)).toHaveClass(/bu-preview-invalid/);
+    await expect(dayOfNextMonth(page, 6)).toHaveAttribute('data-bu-tip', /3/);
+
+    await page.locator('.bu-assistance').hover();
+    await expect(page.locator('.bu-preview')).toHaveCount(0);
+  });
+
+  test('prices and books in the chosen currency', async ({ page }) => {
+    await chooseStay(page);
+    const price = page.locator('.bu-stay-price-value');
+    await expect(price).toContainText('€');
+
+    await page.locator('#bu-currency').selectOption('USD');
+    await expect(price).toContainText('$');
+
+    const formPrice = page.waitForRequest((request) => {
+      const { pathname, searchParams } = new URL(request.url());
+      return (
+        pathname.endsWith('/accommodations/price') &&
+        searchParams.get('include_accommodation') === 'true'
+      );
+    });
+    await page.locator('.bu-stay-next').click();
+    const { searchParams } = new URL((await formPrice).url());
+    expect(searchParams.get('currency')).toBe('USD');
+
+    await page.locator('.return-link').click();
+    await expect(page.locator('#bu-currency')).toHaveValue('USD');
+  });
+
+  test('keeps the stay when going back from the form', async ({ page }) => {
+    await chooseStay(page);
+    const assistance = page.locator('.bu-assistance');
+    const chosen = (await assistance.textContent()) ?? '';
+
+    await page.locator('.bu-stay-next').click();
+    await expect(page.locator('form.form')).toBeVisible();
+    await expect(page.locator('.bu-months')).toHaveCount(0);
+
+    await page.locator('.return-link').click();
+    await expect(page.locator('form.form')).toHaveCount(0);
+    await expect(assistance).toHaveText(chosen);
+    await expect(dayOfNextMonth(page, 5)).toHaveClass(/bu-stay-start/);
+    await expect(dayOfNextMonth(page, 10)).toHaveClass(/bu-stay-end/);
+
+    await page.locator('.bu-stay-clear').click();
+    await expect(page.locator('.bu-stay-next')).toBeDisabled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Campground map – booking a pitch
+// ---------------------------------------------------------------------------
+
+/** The date that many days from now, as yyyy-MM-dd. */
+function daysAhead(days: number) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().split('T')[0];
+}
+
+async function interceptMap(page: import('@playwright/test').Page) {
+  const image =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"/>';
+  const pitch = (id: string, instanceId: number, x: number) => ({
+    id,
+    object_code: 'PITCH1',
+    instance_id: instanceId,
+    x,
+    y: 50,
+    name: `Pitch ${instanceId}`,
+    house_type: 'camping_place'
+  });
+  await page.route(/\/accommodations\/map\?/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        location_id: 7,
+        name: 'E2E Campground',
+        image_url: `data:image/svg+xml,${encodeURIComponent(image)}`,
+        spots: [pitch('a', 11, 25), pitch('b', 12, 75)]
+      })
+    })
+  );
+  await page.route(/\/accommodations\/map\/availability\?/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        spots: [
+          { id: 'a', available: false, price: null },
+          {
+            id: 'b',
+            available: true,
+            price: { total_price: 84, currency: 'EUR' }
+          }
+        ]
+      })
+    })
+  );
+}
+
+test.describe('Campground map – booking a pitch', () => {
+  test('opens the form for the pitch and goes back to the map', async ({
+    page
+  }) => {
+    await interceptPortalConfig(page);
+    await interceptPrice(page, makeHouse(false, { code: 'PITCH1' }));
+    await interceptMap(page);
+    await page.goto('/e2e/fixtures/map.html');
+
+    const arrival = page.locator('input[name="arrival"]');
+    const departure = page.locator('input[name="departure"]');
+    await arrival.fill(daysAhead(30));
+    await departure.fill(daysAhead(37));
+    await page.locator('select[name="persons"]').selectOption('3');
+    await expect(page.locator('.bu-map-spot').first()).toHaveAttribute(
+      'data-state',
+      'booked'
+    );
+    await page.locator('.bu-map-spot[data-state="free"]').click();
+
+    const formPrice = page.waitForRequest(/\/accommodations\/price\?/);
+    await page.locator('.bu-map-book').click();
+    const { searchParams } = new URL((await formPrice).url());
+    expect(Object.fromEntries(searchParams)).toMatchObject({
+      object_code: 'PITCH1',
+      starts_at: daysAhead(30),
+      ends_at: daysAhead(37),
+      persons: '3'
+    });
+    await expect(page.locator('.bu-booking-pitch')).toHaveText('Pitch 12');
+    await expect(page.locator('.bu-map')).toBeHidden();
+
+    // The map asks again which pitches are free, for the same dates.
+    const checked = page.waitForRequest(/\/map\/availability\?/);
+    await page.locator('.return-link').click();
+    await checked;
+    await expect(page.locator('form.form')).toHaveCount(0);
+    await expect(page.locator('.bu-map')).toBeVisible();
+    await expect(arrival).toHaveValue(daysAhead(30));
+    await expect(departure).toHaveValue(daysAhead(37));
   });
 });

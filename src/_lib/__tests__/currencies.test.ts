@@ -1,4 +1,6 @@
 import {
+  currencyChoice,
+  initialCurrency,
   normalizeCurrencies,
   readStoredCurrency,
   storeCurrency
@@ -78,20 +80,62 @@ describe('stored currency', () => {
   });
 
   it('treats a throwing storage as empty', () => {
-    jest
-      .spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => {
-        throw new Error('blocked');
-      });
-    jest
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => {
-        throw new Error('blocked');
-      });
+    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
 
     expect(readStoredCurrency()).toBeNull();
     expect(() => {
       storeCurrency('USD');
     }).not.toThrow();
+  });
+});
+
+describe('the currency choice', () => {
+  const settings = {
+    multi_currency: true,
+    default: 'EUR',
+    allowed: ['EUR', 'USD']
+  };
+
+  afterEach(() => window.localStorage.clear());
+
+  it('starts with the stored currency while the portal still allows it', () => {
+    expect(initialCurrency(settings)).toBe('EUR');
+    storeCurrency('USD');
+    expect(initialCurrency(settings)).toBe('USD');
+    storeCurrency('GBP');
+    expect(initialCurrency(settings)).toBe('EUR');
+  });
+
+  it('stores and reports another currency, unless it is not allowed', () => {
+    const onSelect = jest.fn();
+    const choice = currencyChoice(settings, 'EUR', onSelect);
+    expect(choice).toMatchObject({
+      currency: 'EUR',
+      allowed: ['EUR', 'USD'],
+      multiCurrency: true
+    });
+
+    choice.setCurrency('GBP');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(readStoredCurrency()).toBeNull();
+
+    choice.setCurrency('USD');
+    expect(onSelect).toHaveBeenCalledWith('USD');
+    expect(readStoredCurrency()).toBe('USD');
+  });
+
+  it.each([
+    ['is off', { ...settings, multi_currency: false }],
+    ['has one currency', { ...settings, allowed: ['EUR'] }]
+  ])('names no currency when the choice %s', (_why, single) => {
+    expect(currencyChoice(single, 'EUR', jest.fn())).toMatchObject({
+      currency: undefined,
+      multiCurrency: false
+    });
   });
 });

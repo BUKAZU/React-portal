@@ -2,33 +2,23 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import MapPage from '../MapPage';
 import { mountMapView } from '../mapView';
+import type { BookingPageProps } from '../../CalendarPage/bookingPageView';
 import { AppContext } from '../../AppContext';
 import { CurrencyProvider } from '../../CurrencyContext';
 
 jest.mock('../mapView', () => ({ mountMapView: jest.fn() }));
 
 const mockSeen = jest.fn();
-jest.mock('../../CalendarPage/BookingForm', () => () => {
-  const { useContext } = jest.requireActual('react');
-  const calendar = jest.requireActual(
-    '../../CalendarPage/CalendarParts/CalendarContext'
-  );
-  const { AppContext } = jest.requireActual('../../AppContext');
-  const { PitchContext } = jest.requireActual(
-    '../../CalendarPage/PitchContext'
-  );
-  const dispatch = useContext(calendar.CalendarContextDispatch);
-  mockSeen({
-    ...useContext(calendar.CalendarContext),
-    objectCode: useContext(AppContext).objectCode,
-    pitch: useContext(PitchContext)
-  });
-  return (
-    <button className="back" onClick={() => dispatch({ type: 'return' })}>
-      back
-    </button>
-  );
-});
+jest.mock('../../CalendarPage/bookingPageView', () => ({
+  mountBookingPage: (node: HTMLElement, props: BookingPageProps) => {
+    mockSeen(props);
+    node.innerHTML = '<button class="back">back</button>';
+    node
+      .querySelector('button')!
+      .addEventListener('click', () => props.dispatch({ type: 'return' }));
+    return { update: mockSeen, destroy: () => node.replaceChildren() };
+  }
+}));
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -93,12 +83,21 @@ describe('MapPage', () => {
     const map = container.querySelector('.bu-map')!.parentElement!;
     expect(map.hidden).toBe(true);
     expect(mockSeen.mock.calls.at(-1)![0]).toMatchObject({
-      objectCode: 'B',
+      config: {
+        apiUrl: 'https://a.test',
+        locale: 'en',
+        portalCode: 'P',
+        objectCode: 'B'
+      },
+      currency: 'EUR',
       pitch: { instanceId: 3, name: 'Pitch 3' },
-      persons: 4,
-      bookingStarted: true,
-      arrivalDate: { date: '2027-07-01', arrival: true, min_nights: 7 },
-      departureDate: { date: '2027-07-08', departure: true }
+      booking: {
+        selectedDate: new Date(2027, 6, 1),
+        persons: 4,
+        bookingStarted: true,
+        arrivalDate: { date: '2027-07-01', arrival: true, min_nights: 7 },
+        departureDate: { date: '2027-07-08', departure: true }
+      }
     });
 
     act(() => (container.querySelector('.back') as HTMLElement).click());

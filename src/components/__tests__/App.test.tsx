@@ -16,16 +16,24 @@ jest.mock('../loadPortalSite', () => ({
 jest.mock('../SearchPage/SearchPage', () => () => (
   <div data-testid="search-page" />
 ));
-jest.mock('../CalendarPage/CalendarPage', () => () => (
-  <div data-testid="calendar-page" />
-));
+const mockCalendarPage = jest.fn();
+jest.mock('../CalendarPage/calendarPageView', () => ({
+  mountCalendarPage: (node: HTMLElement, props: unknown) => {
+    mockCalendarPage(props);
+    node.innerHTML = '<div data-testid="calendar-page"></div>';
+    return { update: mockCalendarPage, destroy: () => node.replaceChildren() };
+  }
+}));
 jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
   <div data-testid="reviews-page" />
 ));
 jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
-jest.mock('../MapPage/MapPage', () => () => <div data-testid="map-page" />);
+jest.mock('../MapPage/MapPage', () => () => {
+  const { useCurrency } = jest.requireActual('../CurrencyContext');
+  return <div data-testid="map-page">{useCurrency().currency}</div>;
+});
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../Error', () => ({
   ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
@@ -291,12 +299,22 @@ describe('App loading and error states', () => {
 // ---------------------------------------------------------------------------
 
 describe('App page routing', () => {
-  it('renders CalendarPage and SafeBooking when objectCode is set and pageType is not reviews', async () => {
+  it('mounts the calendar page and renders SafeBooking when objectCode is set and pageType is not reviews', async () => {
     await renderApp('OBJ001');
 
     expect(
       container.querySelector('[data-testid="calendar-page"]')
     ).not.toBeNull();
+    expect(mockCalendarPage).toHaveBeenCalledWith({
+      portalSite: makePortalSite(),
+      config: {
+        apiUrl: 'https://api.example.com/graphql',
+        locale: 'en',
+        portalCode: 'TEST',
+        objectCode: 'OBJ001'
+      },
+      currency: expect.objectContaining({ multiCurrency: false })
+    });
     expect(container.querySelector('.safe-booking')).not.toBeNull();
   });
 
@@ -327,6 +345,43 @@ describe('App page routing', () => {
     expect(mockedLoadPortalSite).toHaveBeenCalledWith(
       expect.objectContaining({ isBookingPage: true, isSearchPage: false })
     );
+  });
+
+  it('keeps the currency chosen in the calendar when it shows the map', async () => {
+    mockedLoadPortalSite.mockResolvedValue({
+      ...makePortalSite(),
+      currencies: {
+        multi_currency: true,
+        default: 'EUR',
+        allowed: ['EUR', 'USD']
+      }
+    });
+    const show = (pageType?: string) =>
+      act(async () => {
+        root.render(
+          <AppContext.Provider
+            value={{
+              locale: 'en',
+              portalCode: 'TEST',
+              objectCode: 'OBJ1',
+              apiUrl: 'https://api.example.com'
+            }}
+          >
+            <App locale="en" pageType={pageType} />
+          </AppContext.Provider>
+        );
+      });
+    await show();
+    const currency = () => mockCalendarPage.mock.lastCall![0].currency;
+    expect(currency().currency).toBe('EUR');
+    act(() => currency().setCurrency('USD'));
+    expect(currency().currency).toBe('USD');
+
+    await show('map');
+    expect(
+      container.querySelector('[data-testid="map-page"]')!.textContent
+    ).toBe('USD');
+    window.localStorage.clear();
   });
 
   it('renders SearchPage when objectCode is not set', async () => {

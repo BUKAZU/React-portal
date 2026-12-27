@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountInsurances } from '../insurancesView';
-import PlainViewHost from '../PlainViewHost';
+import PlainViewHost from '../../../PlainViewHost';
 import { setByString } from '../BookingHelpers';
 import { HouseType } from '../../../../types';
 

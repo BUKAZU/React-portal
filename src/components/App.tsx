@@ -2,15 +2,16 @@ import React, { useContext, useEffect, useState } from 'react';
 import Loading from './icons/loading.svg';
 
 import SearchPage from './SearchPage/SearchPage';
-import CalendarPage from './CalendarPage/CalendarPage';
+import { mountCalendarPage } from './CalendarPage/calendarPageView';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
 import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
 import MapPage from './MapPage/MapPage';
+import PlainViewHost from './PlainViewHost';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
 import { AppContext } from './AppContext';
-import { CurrencyProvider } from './CurrencyContext';
+import { CurrencyProvider, useCurrency } from './CurrencyContext';
 import { FiltersType } from './SearchPage/filters/filter_types';
 import { ColorsType } from '../types';
 import { loadPortalSite, type AppPortalSite } from './loadPortalSite';
@@ -26,6 +27,25 @@ type AppState =
   | { status: 'loading' }
   | { status: 'error'; error: Error }
   | { status: 'ready'; portalSite: AppPortalSite };
+
+/** Gives the plain calendar page the currency it shares with the map. */
+function CalendarPage({
+  portalSite
+}: {
+  portalSite: AppPortalSite;
+}): React.JSX.Element {
+  const { apiUrl, locale, portalCode, objectCode } = useContext(AppContext);
+  return (
+    <PlainViewHost
+      mount={mountCalendarPage}
+      props={{
+        portalSite,
+        config: { apiUrl, locale, portalCode, objectCode },
+        currency: useCurrency()
+      }}
+    />
+  );
+}
 
 function App({ pageType, locale, filters = {} }: Props): JSX.Element {
   const {

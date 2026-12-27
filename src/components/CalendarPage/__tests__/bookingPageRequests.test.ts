@@ -1,20 +1,10 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import BookingForm from '../BookingForm';
 import { mountStayPrice } from '../PriceField/priceView';
-import { AppContext } from '../../AppContext';
-import {
-  CalendarContext,
-  CalendarContextDispatch
-} from '../CalendarParts/CalendarContext';
-import { PitchContext, type Pitch } from '../PitchContext';
+import { mountBookingPage, type BookingPageProps } from '../bookingPageView';
 import { TrackEvent } from '../../../_lib/Tracking';
 import { fetchPrice, PriceUnavailableError } from '../../../_lib/price';
 import { resetTrackOnce } from '../../../_lib/track_once';
-import type { AppPortalSite } from '../../loadPortalSite';
 import type { BookingType } from '../calender_types';
-import type { BookingFormProps } from '../bookingFormView';
+import type { BookingFormProps, Pitch } from '../bookingFormView';
 import type { BuDate } from '../../../types';
 
 const mockFetchPrice = jest.fn();
@@ -27,10 +17,6 @@ jest.mock('../../../_lib/Tracking', () => ({
   ...jest.requireActual('../../../_lib/Tracking'),
   getSessionIdentifier: jest.fn(() => 'test-session'),
   TrackEvent: jest.fn()
-}));
-
-jest.mock('../../CurrencyContext', () => ({
-  useCurrency: () => ({ currency: 'EUR' })
 }));
 
 jest.mock('../bookingFormView', () => ({
@@ -51,10 +37,6 @@ jest.mock('../bookingFormView', () => ({
     return { update, destroy: () => node.replaceChildren() };
   }
 }));
-
-(
-  globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mockTrackEvent = TrackEvent as jest.Mock;
 const mockedFetchPrice = mockFetchPrice as jest.MockedFunction<
@@ -107,41 +89,48 @@ function day(date: string): BuDate {
 }
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let view: ReturnType<typeof mountBookingPage> | null = null;
+const mockDispatch = jest.fn();
+
+/** Mounts the page the first time and gives it new props after that. */
+function show(objectCode: string, stay: BookingType, pitch: Pitch | null) {
+  const props: BookingPageProps = {
+    portalSite: {} as BookingPageProps['portalSite'],
+    config: {
+      locale: 'en',
+      portalCode: 'TEST',
+      objectCode,
+      apiUrl: 'https://api.example.com'
+    },
+    currency: 'EUR',
+    booking: stay,
+    dispatch: mockDispatch,
+    pitch
+  };
+  if (view) view.update(props);
+  else view = mountBookingPage(container, props);
+}
+
+function leave() {
+  view?.destroy();
+  view = null;
+}
 
 function renderForm(arrival: string, departure: string) {
-  act(() => {
-    root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode: 'HOUSE1',
-          apiUrl: 'https://api.bukazu.com/graphql'
-        }}
-      >
-        <CalendarContext.Provider
-          value={{
-            selectedDate: null,
-            arrivalDate: day(arrival),
-            departureDate: day(departure),
-            bookingStarted: true,
-            persons: 2
-          }}
-        >
-          <BookingForm portalSite={{} as AppPortalSite} />
-        </CalendarContext.Provider>
-      </AppContext.Provider>
-    );
-  });
+  show(
+    'HOUSE1',
+    {
+      selectedDate: null,
+      arrivalDate: day(arrival),
+      departureDate: day(departure),
+      bookingStarted: true,
+      persons: 2
+    },
+    null
+  );
 }
 
-async function flush() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
+const flush = () => new Promise((resolve) => setTimeout(resolve));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -156,48 +145,22 @@ beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  leave();
   container.remove();
 });
-
-const mockDispatch = jest.fn();
 
 async function render(
   state: BookingType = booking,
   pitch: Pitch | null = null
 ) {
-  await act(async () => {
-    root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode: 'H1',
-          apiUrl: 'https://api.example.com'
-        }}
-      >
-        <CalendarContextDispatch.Provider value={mockDispatch}>
-          <PitchContext.Provider value={pitch}>
-            <CalendarContext.Provider value={state}>
-              <BookingForm portalSite={{} as any} />
-            </CalendarContext.Provider>
-          </PitchContext.Provider>
-        </CalendarContextDispatch.Provider>
-      </AppContext.Provider>
-    );
-    await Promise.resolve();
-  });
+  show('H1', state, pitch);
+  await flush();
 }
 
-describe('BookingForm', () => {
+describe('mountBookingPage requests', () => {
   it('shows a spinner until the price with the accommodation arrives', async () => {
     mockedFetchPrice.mockReturnValue(new Promise(() => undefined));
     await render();
@@ -257,10 +220,8 @@ describe('BookingForm', () => {
     });
     expect(outdated()).toBe('true');
 
-    await act(async () => {
-      answer(priceResponse());
-      await Promise.resolve();
-    });
+    answer(priceResponse());
+    await flush();
     expect(outdated()).toBe('false');
   });
 
@@ -303,9 +264,7 @@ describe('BookingForm', () => {
     await render();
     const back = container.querySelector<HTMLButtonElement>('.return-link');
     expect(back?.textContent).toBe('Back to calendar');
-    act(() => {
-      back!.click();
-    });
+    back!.click();
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
   });
 
@@ -340,11 +299,9 @@ describe('BookingForm', () => {
       ...booking,
       arrivalDate: { ...arrival, date: '2030-08-01' }
     });
-    await act(async () => {
-      resolveFirst(priceResponse());
-      rejectSecond(new Error('down'));
-      await Promise.resolve();
-    });
+    resolveFirst(priceResponse());
+    rejectSecond(new Error('down'));
+    await flush();
 
     expect(container.querySelector('svg')).not.toBeNull();
     expect(container.textContent).not.toContain('something went wrong');
@@ -367,18 +324,13 @@ describe('BookingForm', () => {
       ...priceResponse(),
       accommodation: undefined
     } as any);
-    act(() => {
-      root.unmount();
-    });
-    act(() => {
-      root = createRoot(container);
-    });
+    leave();
     await render();
     expect(container.textContent).toContain('something went wrong');
   });
 });
 
-describe('BookingForm tracking', () => {
+describe('mountBookingPage tracking', () => {
   it('tracks booking_started once the form is shown', async () => {
     renderForm('2025-07-01', '2025-07-08');
     await flush();

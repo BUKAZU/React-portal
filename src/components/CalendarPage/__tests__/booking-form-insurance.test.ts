@@ -2,21 +2,14 @@
  * Integration test: booking form with cancellation insurance
  *
  * This test exercises the full path from calendar → booking form with a house
- * that has cancel_insurance enabled.  Unlike booking-flow.test.tsx, the real
- * Insurances component is rendered so we can verify:
+ * that has cancel_insurance enabled, to verify:
  *   • the insurance section appears in the form
  *   • the date-of-birth field is hidden initially (value = "0" / not chosen)
  *   • the date-of-birth field appears after selecting an insurance type
- *
- * The setup mirrors booking-flow.test.tsx, except that insurances.tsx is NOT
- * mocked.
  */
 
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import CalendarWrapper from '../CalendarPage';
-import { AppContext } from '../../AppContext';
+import { mountCalendarPage } from '../calendarPageView';
+import type { MonthsProps } from '../CalendarParts/calendarView';
 
 // The calendar loads the accommodation through the REST detail endpoint.
 const mockFetchAccommodationDetail = jest.fn();
@@ -38,71 +31,39 @@ jest.mock('../../../_lib/Tracking', () => ({
   TrackEvent: jest.fn()
 }));
 
-jest.mock('../../Error', () => ({
-  ApiError: () => <div data-testid="api-error" />
-}));
-
-jest.mock('../../icons/loading.svg', () => () => (
-  <div data-testid="loading-icon" />
-));
-
 // ---------------------------------------------------------------------------
 // Mock RequiredBookingFields → [] so no extra required fields block submit
 // ---------------------------------------------------------------------------
 jest.mock('../formParts/RequiredBookingFields', () => []);
 
 // ---------------------------------------------------------------------------
-// Mock Calendar with arrival/departure buttons + real StartBooking
+// Mock the months with buttons that pick the dates
 // ---------------------------------------------------------------------------
-jest.mock('../Calendar', () => {
-  const ReactMock = require('react');
-  const {
-    CalendarContextDispatch
-  } = require('../CalendarParts/CalendarContext');
-  const StartBooking = require('../CalendarParts/StartBooking').default;
-
-  const arrivalDay = {
-    date: '2025-07-01',
-    arrival: true,
-    departure: false,
-    min_nights: 7,
-    max_nights: 14,
-    special_offer: 0
-  };
-  const departureDay = {
-    date: '2025-07-08',
-    arrival: false,
-    departure: true,
-    min_nights: 7,
-    max_nights: 14,
-    special_offer: 0
-  };
-
-  return function MockCalendar({ house }: { house: any }) {
-    const dispatch = ReactMock.useContext(CalendarContextDispatch);
-    return (
-      <div data-testid="mock-calendar">
-        <button
-          data-testid="select-arrival"
-          onClick={() => dispatch({ type: 'clicked', day: arrivalDay, house })}
-        >
-          Select Arrival
-        </button>
-        <button
-          data-testid="select-departure"
-          onClick={() =>
-            dispatch({ type: 'clicked', day: departureDay, house })
-          }
-        >
-          Select Departure
-        </button>
-        <StartBooking house={house} />
-      </div>
+jest.mock('../CalendarParts/calendarView', () => ({
+  ...jest.requireActual('../CalendarParts/calendarView'),
+  mountMonths: (node: HTMLElement, props: MonthsProps) => {
+    const day = (date: string, arrival: boolean) => ({
+      date,
+      arrival,
+      departure: !arrival,
+      min_nights: 7,
+      max_nights: 14,
+      special_offer: 0
+    });
+    const button = (id: string, entry: ReturnType<typeof day>) => {
+      const choose = node.ownerDocument.createElement('button');
+      choose.dataset.testid = id;
+      choose.addEventListener('click', () => props.onDayClick(entry));
+      return choose;
+    };
+    node.dataset.testid = 'mock-calendar';
+    node.append(
+      button('select-arrival', day('2025-07-01', true)),
+      button('select-departure', day('2025-07-08', false))
     );
-  };
-});
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    return { update: () => undefined, destroy: () => node.replaceChildren() };
+  }
+}));
 
 // ---------------------------------------------------------------------------
 // Fixture helpers
@@ -181,7 +142,7 @@ const mockPortalSite = {
 // ---------------------------------------------------------------------------
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let page: ReturnType<typeof mountCalendarPage> | null = null;
 let consoleSpy: jest.SpyInstance;
 
 function setupHouse(house: ReturnType<typeof makeHouseWithInsurance>) {
@@ -198,49 +159,40 @@ function setupHouse(house: ReturnType<typeof makeHouseWithInsurance>) {
 }
 
 function renderApp() {
-  act(() => {
-    root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode: 'HOUSE1',
-          apiUrl: 'https://api.bukazu.com/graphql'
-        }}
-      >
-        <CalendarWrapper portalSite={mockPortalSite} />
-      </AppContext.Provider>
-    );
+  page = mountCalendarPage(container, {
+    portalSite: mockPortalSite,
+    config: {
+      locale: 'en',
+      portalCode: 'TEST',
+      objectCode: 'HOUSE1',
+      apiUrl: 'https://api.bukazu.com/graphql'
+    },
+    currency: {
+      currency: undefined,
+      setCurrency: () => undefined,
+      allowed: ['EUR'],
+      multiCurrency: false
+    }
   });
 }
 
-async function flush() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
+/** Lets the pending requests settle. */
+const flush = () => new Promise((resolve) => setTimeout(resolve));
 
 async function selectDates() {
   // The calendar only appears once the accommodation request resolved.
   await flush();
-  act(() => {
-    (
-      container.querySelector('[data-testid="select-arrival"]') as HTMLElement
-    ).click();
-  });
-  act(() => {
-    (
-      container.querySelector('[data-testid="select-departure"]') as HTMLElement
-    ).click();
-  });
+  (
+    container.querySelector('[data-testid="select-arrival"]') as HTMLElement
+  ).click();
+  (
+    container.querySelector('[data-testid="select-departure"]') as HTMLElement
+  ).click();
   await flush();
 }
 
 async function clickCalculate() {
-  act(() => {
-    (container.querySelector('button.button') as HTMLElement).click();
-  });
+  (container.querySelector('button.button') as HTMLElement).click();
   await flush();
 }
 
@@ -254,17 +206,13 @@ beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
   jest.clearAllMocks();
 });
 
 afterEach(() => {
   consoleSpy.mockRestore();
-  act(() => {
-    root.unmount();
-  });
+  page?.destroy();
+  page = null;
   container.remove();
 });
 
@@ -342,9 +290,7 @@ describe('Booking form – cancel_insurance enabled on house', () => {
     const standard = container.querySelectorAll(
       '#insurances .bu-chip'
     )[1] as HTMLButtonElement;
-    await act(async () => {
-      standard.click();
-    });
+    standard.click();
 
     expect(standard.getAttribute('aria-pressed')).toBe('true');
     const dobField = container.querySelector(
@@ -364,16 +310,12 @@ describe('Booking form – cancel_insurance enabled on house', () => {
     const chips = container.querySelectorAll<HTMLButtonElement>(
       '#insurances .bu-chip'
     );
-    await act(async () => {
-      chips[1].click();
-    });
+    chips[1].click();
     expect(
       container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
     ).not.toBeNull();
 
-    await act(async () => {
-      chips[0].click();
-    });
+    chips[0].click();
     expect(
       container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
     ).toBeNull();

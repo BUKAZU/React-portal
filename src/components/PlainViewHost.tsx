@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { MountView, PlainView } from './keyedView';
+import type { MountView, PlainView } from './CalendarPage/formParts/keyedView';
 
 interface Props<P> {
   /** Must keep its identity between renders; a new one mounts the view anew. */
@@ -8,7 +8,7 @@ interface Props<P> {
 }
 
 /**
- * React host for the plain-TS booking form. It goes away with the React page.
+ * React host for a plain-TS page. It goes away when the app itself is plain.
  * A change of language is up to the view, which gets it with the props.
  *
  * No layout effects: React also cleans those up when it only hides the portal,

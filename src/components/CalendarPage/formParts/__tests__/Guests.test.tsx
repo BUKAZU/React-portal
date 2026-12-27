@@ -2,7 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { mountGuests } from '../guestsView';
-import PlainViewHost from '../PlainViewHost';
+import PlainViewHost from '../../../PlainViewHost';
 import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
 import { BookingFormConfigurationType, HouseType } from '../../../../types';
