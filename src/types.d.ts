@@ -96,6 +96,14 @@ export type PortalSiteType = {
 
 export type LocaleType = 'nl' | 'en' | 'de' | 'es' | 'fr' | 'it';
 
+/** What the embedding page asks for: which portal, which object, and where. */
+export type PortalConfig = {
+  locale: LocaleType;
+  portalCode: string;
+  objectCode: string;
+  apiUrl: string;
+};
+
 export type Discount = {
   name?: string;
   discount_starts_at: string;

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../intl';
 import Loading from '../icons/loading.svg';
 import SingleResult from './SingleResult';
@@ -7,14 +7,13 @@ import ViewToggle from './ViewToggle';
 
 import { ApiError } from '../Error';
 import { FiltersType } from './filters/filter_types';
-import { AppContext } from '../AppContext';
-import { useCurrency } from '../CurrencyContext';
 import CurrencySelector from '../CurrencySelector';
-import { PortalSiteType } from '../../types';
+import type { PortalConfig, PortalSiteType } from '../../types';
 import {
   fetchAccommodations,
   type AccommodationsResponse
 } from '../../_lib/accommodations';
+import type { CurrencyChoice } from '../../_lib/currencies';
 import { buildSearchParams } from '../../_lib/search_params';
 import type { ViewMode } from '../../_lib/view_mode';
 import { searchInfo } from '../../_lib/search_tracking';
@@ -25,6 +24,8 @@ const SEARCH_TRACKING_DELAY = 1000;
 interface Props {
   filters: FiltersType;
   PortalSite: PortalSiteType;
+  config: PortalConfig;
+  currency: CurrencyChoice;
   limit: number;
   skip: number;
   onPageChange: Function;
@@ -42,15 +43,17 @@ type ResultsState =
 function Results({
   filters,
   PortalSite,
+  config,
+  currency: choice,
   limit,
   skip,
   onPageChange,
   activePage,
   viewMode,
   onViewModeChange
-}: Props): JSX.Element {
-  const { portalCode, apiUrl, locale } = useContext(AppContext);
-  const { currency } = useCurrency();
+}: Props): React.JSX.Element {
+  const { portalCode, apiUrl, locale } = config;
+  const { currency } = choice;
   const [state, setState] = useState<ResultsState>({ status: 'loading' });
 
   // Serialized so the effect re-runs on a changed filter value, not on every
@@ -168,7 +171,7 @@ function Results({
   return (
     <div id="results" className={mode}>
       <div className="bu-results-toolbar">
-        <CurrencySelector />
+        <CurrencySelector {...choice} />
         {onViewModeChange && (
           <ViewToggle mode={mode} onChange={onViewModeChange} />
         )}

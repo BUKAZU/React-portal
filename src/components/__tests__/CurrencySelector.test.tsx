@@ -2,7 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import CurrencySelector from '../CurrencySelector';
-import { CurrencyProvider, useCurrency } from '../CurrencyContext';
+import { useCurrencyChoice } from '../useCurrencyChoice';
 import type { SettingsCurrencies } from '../../_lib/currencies';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,19 +16,26 @@ const multiCurrency: SettingsCurrencies = {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-function CurrentCurrency(): JSX.Element {
-  const { currency } = useCurrency();
-  return <span data-testid="current">{currency ?? 'none'}</span>;
+function Selector({
+  currencies
+}: {
+  currencies?: SettingsCurrencies;
+}): React.JSX.Element {
+  const choice = useCurrencyChoice(currencies);
+  return (
+    <>
+      <CurrencySelector {...choice} />
+      <span data-testid="current">{choice.currency ?? 'none'}</span>
+      <button type="button" onClick={() => choice.setCurrency('GBP')}>
+        pick a currency that is not allowed
+      </button>
+    </>
+  );
 }
 
 function renderSelector(currencies?: SettingsCurrencies) {
   act(() => {
-    root.render(
-      <CurrencyProvider currencies={currencies}>
-        <CurrencySelector />
-        <CurrentCurrency />
-      </CurrencyProvider>
-    );
+    root.render(<Selector currencies={currencies} />);
   });
 }
 
@@ -37,7 +44,9 @@ function select(): HTMLSelectElement | null {
 }
 
 function current(): string | undefined {
-  return container.querySelector('[data-testid="current"]')?.textContent ?? undefined;
+  return (
+    container.querySelector('[data-testid="current"]')?.textContent ?? undefined
+  );
 }
 
 beforeEach(() => {
@@ -58,39 +67,6 @@ afterEach(() => {
 });
 
 describe('CurrencySelector', () => {
-  it('is inert outside a CurrencyProvider (default context)', () => {
-    function SelectOutsideProvider(): JSX.Element {
-      const { currency, setCurrency } = useCurrency();
-      return (
-        <button
-          type="button"
-          onClick={() => {
-            setCurrency('USD');
-          }}
-        >
-          {currency ?? 'none'}
-        </button>
-      );
-    }
-
-    act(() => {
-      root.render(
-        <>
-          <CurrencySelector />
-          <SelectOutsideProvider />
-        </>
-      );
-    });
-
-    expect(select()).toBeNull();
-
-    act(() => {
-      container.querySelector('button')!.click();
-    });
-
-    expect(container.querySelector('button')?.textContent).toBe('none');
-  });
-
   it('renders nothing when the settings carry no currency configuration', () => {
     renderSelector(undefined);
 
@@ -99,7 +75,11 @@ describe('CurrencySelector', () => {
   });
 
   it('renders nothing when multi-currency is off', () => {
-    renderSelector({ multi_currency: false, default: 'EUR', allowed: ['EUR', 'USD'] });
+    renderSelector({
+      multi_currency: false,
+      default: 'EUR',
+      allowed: ['EUR', 'USD']
+    });
 
     expect(select()).toBeNull();
     expect(current()).toBe('none');
@@ -150,28 +130,7 @@ describe('CurrencySelector', () => {
   });
 
   it('ignores a selection outside the allowed list', () => {
-    function SelectInvalid(): JSX.Element {
-      const { setCurrency } = useCurrency();
-      return (
-        <button
-          type="button"
-          onClick={() => {
-            setCurrency('GBP');
-          }}
-        >
-          set
-        </button>
-      );
-    }
-
-    act(() => {
-      root.render(
-        <CurrencyProvider currencies={multiCurrency}>
-          <SelectInvalid />
-          <CurrentCurrency />
-        </CurrencyProvider>
-      );
-    });
+    renderSelector(multiCurrency);
 
     act(() => {
       container.querySelector('button')!.click();

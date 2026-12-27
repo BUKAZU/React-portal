@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Loading from './icons/loading.svg';
 
 import SearchPage from './SearchPage/SearchPage';
@@ -10,17 +10,16 @@ import MapPage from './MapPage/MapPage';
 import PlainViewHost from './PlainViewHost';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
-import { AppContext } from './AppContext';
-import { CurrencyProvider, useCurrency } from './CurrencyContext';
+import { useCurrencyChoice } from './useCurrencyChoice';
 import { FiltersType } from './SearchPage/filters/filter_types';
-import { ColorsType } from '../types';
+import type { ColorsType, PortalConfig } from '../types';
 import { loadPortalSite, type AppPortalSite } from './loadPortalSite';
 import { loadTranslations } from '../intl';
 
 interface Props {
   pageType?: string;
   filters?: FiltersType;
-  locale: string;
+  config: PortalConfig;
 }
 
 type AppState =
@@ -28,32 +27,74 @@ type AppState =
   | { status: 'error'; error: Error }
   | { status: 'ready'; portalSite: AppPortalSite };
 
-/** Gives the plain calendar page the currency it shares with the map. */
-function CalendarPage({
+/** The page that was asked for, once the portal settings are in. */
+function PortalPage({
+  pageType,
+  filters,
+  config,
   portalSite
-}: {
-  portalSite: AppPortalSite;
-}): React.JSX.Element {
-  const { apiUrl, locale, portalCode, objectCode } = useContext(AppContext);
+}: Props & { portalSite: AppPortalSite }): React.JSX.Element {
+  // Kept here, above the pages, so the calendar and the map share it.
+  const currency = useCurrencyChoice(portalSite.currencies);
+  const { portalCode, objectCode, apiUrl, locale } = config;
+
+  if (pageType === 'articles') {
+    return (
+      <ErrorBoundary>
+        <ArticlesPageMount
+          portalCode={portalCode}
+          apiUrl={apiUrl}
+          locale={locale}
+          currencies={portalSite.currencies}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (pageType === 'map') {
+    return (
+      <ErrorBoundary>
+        <MapPage portalSite={portalSite} config={config} currency={currency} />
+        <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (!objectCode) {
+    return (
+      <SearchPage
+        PortalSite={portalSite}
+        config={config}
+        currency={currency}
+        options={portalSite.options}
+        filters={filters}
+      />
+    );
+  }
+
+  if (pageType === 'reviews') {
+    return (
+      <ReviewsPageMount
+        objectCode={objectCode}
+        portalCode={portalCode}
+        apiUrl={apiUrl}
+      />
+    );
+  }
+
   return (
-    <PlainViewHost
-      mount={mountCalendarPage}
-      props={{
-        portalSite,
-        config: { apiUrl, locale, portalCode, objectCode },
-        currency: useCurrency()
-      }}
-    />
+    <ErrorBoundary>
+      <PlainViewHost
+        mount={mountCalendarPage}
+        props={{ portalSite, config, currency }}
+      />
+      <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
+    </ErrorBoundary>
   );
 }
 
-function App({ pageType, locale, filters = {} }: Props): JSX.Element {
-  const {
-    portalCode,
-    objectCode,
-    apiUrl,
-    locale: contextLocale
-  } = useContext(AppContext);
+function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
+  const { portalCode, objectCode, apiUrl, locale } = config;
   const [state, setState] = useState<AppState>({ status: 'loading' });
 
   const isArticlesPage = pageType === 'articles';
@@ -65,14 +106,14 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
     let isMounted = true;
     setState({ status: 'loading' });
 
-    const translationsPromise = loadTranslations(contextLocale);
+    const translationsPromise = loadTranslations(locale);
 
     void loadPortalSite({
       portalCode,
       isSearchPage,
       isBookingPage,
       apiUrl,
-      locale: contextLocale
+      locale
     })
       .then(async (portalSite) => {
         await translationsPromise;
@@ -96,7 +137,7 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
     return () => {
       isMounted = false;
     };
-  }, [portalCode, isSearchPage, isBookingPage, apiUrl, contextLocale]);
+  }, [portalCode, isSearchPage, isBookingPage, apiUrl, locale]);
 
   if (state.status === 'loading') {
     return <Loading />;
@@ -108,7 +149,6 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
 
   const portalSite = state.portalSite;
 
-  let options = portalSite.options;
   const colors: ColorsType = portalSite.colorsConfiguration;
 
   const root = document.documentElement;
@@ -120,56 +160,13 @@ function App({ pageType, locale, filters = {} }: Props): JSX.Element {
   root.style.setProperty('--bukazu-button', colors.button);
   root.style.setProperty('--bukazu-button_cta', colors.button_cta);
 
-  let page;
-
-  if (isArticlesPage) {
-    page = (
-      <ErrorBoundary>
-        <ArticlesPageMount
-          portalCode={portalCode}
-          apiUrl={apiUrl}
-          locale={contextLocale}
-          currencies={portalSite.currencies}
-        />
-      </ErrorBoundary>
-    );
-  } else if (pageType === 'map') {
-    page = (
-      <ErrorBoundary>
-        <MapPage portalSite={portalSite} />
-        <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
-      </ErrorBoundary>
-    );
-  } else if (objectCode && objectCode !== null && pageType !== 'reviews') {
-    page = (
-      <ErrorBoundary>
-        <CalendarPage portalSite={portalSite} />
-        <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
-      </ErrorBoundary>
-    );
-  } else if (objectCode && objectCode !== null && pageType === 'reviews') {
-    page = (
-      <ReviewsPageMount
-        objectCode={objectCode}
-        portalCode={portalCode}
-        apiUrl={apiUrl}
-      />
-    );
-  } else {
-    page = (
-      <SearchPage
-        PortalSite={portalSite}
-        locale={locale}
-        options={options}
-        filters={filters}
-      />
-    );
-  }
-
   return (
-    <CurrencyProvider currencies={portalSite.currencies}>
-      {page}
-    </CurrencyProvider>
+    <PortalPage
+      pageType={pageType}
+      filters={filters}
+      config={config}
+      portalSite={portalSite}
+    />
   );
 }
 

@@ -2,8 +2,7 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Results from '../Results';
-import { AppContext } from '../../AppContext';
-import { CurrencyProvider } from '../../CurrencyContext';
+import { useCurrencyChoice } from '../../useCurrencyChoice';
 import type { SettingsCurrencies } from '../../../_lib/currencies';
 import { PortalSiteType } from '../../../types';
 import { FiltersType } from '../filters/filter_types';
@@ -135,6 +134,18 @@ function responseWith(items: AccommodationResult[]): AccommodationsResponse {
 const defaultProps: React.ComponentProps<typeof Results> = {
   filters: baseFilters,
   PortalSite: mockPortalSite,
+  config: {
+    locale: 'en',
+    portalCode: 'TEST',
+    objectCode: '',
+    apiUrl: 'https://api.bukazu.com/graphql'
+  },
+  currency: {
+    currency: undefined,
+    setCurrency: jest.fn(),
+    allowed: ['EUR'],
+    multiCurrency: false
+  },
   limit: 10,
   skip: 0,
   onPageChange: jest.fn(),
@@ -146,18 +157,7 @@ let root: ReturnType<typeof createRoot>;
 
 function renderResults(props = defaultProps) {
   act(() => {
-    root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode: '',
-          apiUrl: 'https://api.bukazu.com/graphql'
-        }}
-      >
-        <Results {...props} />
-      </AppContext.Provider>
-    );
+    root.render(<Results {...props} />);
   });
 }
 
@@ -339,22 +339,13 @@ describe('Results', () => {
       allowed: ['EUR', 'USD']
     };
 
+    function ResultsWithCurrencies(props: typeof defaultProps) {
+      return <Results {...props} currency={useCurrencyChoice(currencies)} />;
+    }
+
     async function renderWithCurrencies(props = defaultProps) {
       act(() => {
-        root.render(
-          <AppContext.Provider
-            value={{
-              locale: 'en',
-              portalCode: 'TEST',
-              objectCode: '',
-              apiUrl: 'https://api.bukazu.com/graphql'
-            }}
-          >
-            <CurrencyProvider currencies={currencies}>
-              <Results {...props} />
-            </CurrencyProvider>
-          </AppContext.Provider>
-        );
+        root.render(<ResultsWithCurrencies {...props} />);
       });
       await act(async () => {
         await Promise.resolve();
@@ -506,6 +497,19 @@ describe('Results', () => {
 
       expect(mockTrackEvent).toHaveBeenCalledTimes(1);
       expect(mockTrackEvent.mock.calls[0][0].interaction_info.persons).toBe(4);
+    });
+
+    it('does not track going back to the tracked search within the debounce', async () => {
+      await renderResultsAndSettle({ ...defaultProps, filters: searched });
+      waitForDebounce();
+      await renderResultsAndSettle({
+        ...defaultProps,
+        filters: { persons_min: '2' }
+      });
+      await renderResultsAndSettle({ ...defaultProps, filters: searched });
+      waitForDebounce();
+
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
     });
 
     it('does not track paging through the same search again', async () => {

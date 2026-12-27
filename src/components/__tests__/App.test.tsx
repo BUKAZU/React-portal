@@ -2,7 +2,8 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../App';
-import { AppContext } from '../AppContext';
+import type { PortalConfig } from '../../types';
+import type { CurrencyChoice } from '../../_lib/currencies';
 import { loadPortalSite } from '../loadPortalSite';
 
 // Mock the Loading SVG so Jest can import it without a transformer
@@ -30,10 +31,9 @@ jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
 jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
-jest.mock('../MapPage/MapPage', () => () => {
-  const { useCurrency } = jest.requireActual('../CurrencyContext');
-  return <div data-testid="map-page">{useCurrency().currency}</div>;
-});
+jest.mock('../MapPage/MapPage', () => (props: { currency: CurrencyChoice }) => (
+  <div data-testid="map-page">{props.currency.currency}</div>
+));
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../Error', () => ({
   ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
@@ -76,6 +76,13 @@ function makePortalSite(colorsConfiguration = fullColors): any {
   };
 }
 
+const config: PortalConfig = {
+  locale: 'en',
+  portalCode: 'TEST',
+  objectCode: '',
+  apiUrl: 'https://api.example.com/graphql'
+};
+
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
@@ -114,18 +121,7 @@ async function renderApp(
   mockedLoadPortalSite.mockResolvedValue(makePortalSite(colorsConfiguration));
 
   await act(async () => {
-    root.render(
-      <AppContext.Provider
-        value={{
-          locale: 'en',
-          portalCode: 'TEST',
-          objectCode,
-          apiUrl: 'https://api.example.com/graphql'
-        }}
-      >
-        <App locale="en" pageType={pageType} />
-      </AppContext.Provider>
-    );
+    root.render(<App config={{ ...config, objectCode }} pageType={pageType} />);
   });
 
   await act(async () => {
@@ -208,13 +204,7 @@ describe('App loading and error states', () => {
     mockedLoadPortalSite.mockImplementation(() => new Promise(() => undefined));
 
     await act(async () => {
-      root.render(
-        <AppContext.Provider
-          value={{ locale: 'en', portalCode: 'TEST', objectCode: '' }}
-        >
-          <App locale="en" />
-        </AppContext.Provider>
-      );
+      root.render(<App config={config} />);
     });
 
     expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
@@ -224,13 +214,7 @@ describe('App loading and error states', () => {
     mockedLoadPortalSite.mockRejectedValue('boom');
 
     await act(async () => {
-      root.render(
-        <AppContext.Provider
-          value={{ locale: 'en', portalCode: 'TEST', objectCode: '' }}
-        >
-          <App locale="en" />
-        </AppContext.Provider>
-      );
+      root.render(<App config={config} />);
     });
     await act(async () => {
       await Promise.resolve();
@@ -256,13 +240,7 @@ describe('App loading and error states', () => {
       const other = createRoot(element);
 
       await act(async () => {
-        other.render(
-          <AppContext.Provider
-            value={{ locale: 'en', portalCode: 'TEST', objectCode: '' }}
-          >
-            <App locale="en" />
-          </AppContext.Provider>
-        );
+        other.render(<App config={config} />);
       });
       act(() => other.unmount());
       await act(async () => {
@@ -277,13 +255,7 @@ describe('App loading and error states', () => {
     mockedLoadPortalSite.mockRejectedValue(new Error('Network error'));
 
     await act(async () => {
-      root.render(
-        <AppContext.Provider
-          value={{ locale: 'en', portalCode: 'TEST', objectCode: '' }}
-        >
-          <App locale="en" />
-        </AppContext.Provider>
-      );
+      root.render(<App config={config} />);
     });
 
     await act(async () => {
@@ -359,16 +331,7 @@ describe('App page routing', () => {
     const show = (pageType?: string) =>
       act(async () => {
         root.render(
-          <AppContext.Provider
-            value={{
-              locale: 'en',
-              portalCode: 'TEST',
-              objectCode: 'OBJ1',
-              apiUrl: 'https://api.example.com'
-            }}
-          >
-            <App locale="en" pageType={pageType} />
-          </AppContext.Provider>
+          <App config={{ ...config, objectCode: 'OBJ1' }} pageType={pageType} />
         );
       });
     await show();

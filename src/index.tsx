@@ -4,7 +4,6 @@ import App from './components/App';
 
 import './styles/main.css';
 import { IntegrationError } from './components/Error';
-import { AppContext } from './components/AppContext';
 import { LocaleType } from './types';
 import { FiltersType } from './components/SearchPage/filters/filter_types';
 import { loadLocale } from './_lib/date_helper';
@@ -70,18 +69,18 @@ function Portal({
   }
 
   return (
-    <AppContext.Provider
-      value={{
-        portalCode,
-        objectCode,
-        locale: resolvedLocale,
-        apiUrl: api_url
-      }}
-    >
-      <div className="bu-portal">
-        <App pageType={pageType} locale={resolvedLocale} filters={filters} />
-      </div>
-    </AppContext.Provider>
+    <div className="bu-portal">
+      <App
+        pageType={pageType}
+        filters={filters}
+        config={{
+          portalCode,
+          objectCode,
+          locale: resolvedLocale,
+          apiUrl: api_url
+        }}
+      />
+    </div>
   );
 }
 
