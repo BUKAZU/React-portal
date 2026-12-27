@@ -28,6 +28,7 @@ jest.mock('../../../_lib/accommodation', () => ({
 
 const mockFetchPrice = jest.fn();
 jest.mock('../../../_lib/price', () => ({
+  ...jest.requireActual('../../../_lib/price'),
   fetchPrice: (...args: unknown[]) => mockFetchPrice(...args)
 }));
 

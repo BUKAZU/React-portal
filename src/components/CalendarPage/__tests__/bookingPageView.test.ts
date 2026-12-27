@@ -159,7 +159,7 @@ describe('mountBookingPage', () => {
 
   it('shows the error in another language as well', async () => {
     mockFetch.mockImplementation(() =>
-      Promise.reject(new PriceUnavailableError())
+      Promise.reject(new PriceUnavailableError('2027-07-01', '2027-07-08'))
     );
     await mount();
     expect(container.textContent).toContain('No prices');
@@ -169,38 +169,105 @@ describe('mountBookingPage', () => {
     expect(container.textContent).toBe('Geen prijzenTerug naar de kalender');
   });
 
-  it('brings the form back with the details after a failed price', async () => {
+  const alert = () =>
+    container.querySelector('.bu-booking-head [role="alert"]');
+  const bookButton = () =>
+    container.querySelector<HTMLButtonElement>('.bu-calendar-button')!;
+
+  it('keeps the form when other dates have no price', async () => {
     await mount();
+    const field = nameField();
     enterName('Jane');
-    mockFetch.mockRejectedValueOnce(new Error('offline'));
-    view.update({ ...start, currency: 'USD' });
+    mockFetch.mockRejectedValueOnce(
+      new PriceUnavailableError('2027-07-01', '2027-07-09')
+    );
+    view.update(otherDates);
     await flush();
-    expect(container.querySelector('form')).toBeNull();
-    expect(container.textContent).toContain('something went wrong');
-    // Known to the guest, and nothing the code can solve.
-    expect(reportError).not.toHaveBeenCalled();
+
+    expect(nameField()).toBe(field);
+    expect(alert()!.textContent).toContain('No prices');
+    expect(bookButton().disabled).toBe(true);
+    container.querySelector<HTMLElement>('.bu-date-pill')!.click();
+    expect(container.querySelector('.bu-popover')).not.toBeNull();
 
     view.update(start);
     await flush();
-    expect(nameField().value).toBe('Jane');
-    expect(container.textContent).not.toContain('something went wrong');
+    expect(nameField()).toBe(field);
+    expect(field.value).toBe('Jane');
+    expect(alert()).toBeNull();
+    // Known to the guest, and nothing the code can solve.
+    expect(reportError).not.toHaveBeenCalled();
   });
 
-  it('says so when the form cannot be built from the answer', async () => {
-    mockFetch.mockResolvedValue({ ...price(), optional_house_costs: null });
+  it('tries again when the guest chooses the same dates after an error', async () => {
     await mount();
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    view.update(otherDates);
+    await flush();
+    expect(alert()!.textContent).toContain('something went wrong');
+    // Drawing it again is not a reason to ask.
+    view.update({ ...otherDates });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
 
+    view.update({ ...otherDates, booking: { ...otherDates.booking } });
+    await flush();
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(alert()).toBeNull();
+  });
+
+  it.each([
+    ['the price', { optional_house_costs: null }],
+    [
+      'the form',
+      {
+        optional_house_costs: [
+          { id: 1, name: 'Bed', method: 'once', max_available: 2, amount: 5 }
+        ],
+        currency: 'no currency'
+      }
+    ]
+  ])(
+    'says so when %s cannot be drawn, and starts clean after that',
+    async (_what, broken) => {
+      mockFetch.mockResolvedValueOnce({ ...price(), ...broken });
+      await mount();
+
+      expect(container.querySelector('form')).toBeNull();
+      expect(container.textContent).toContain('something went wrong');
+      expect(container.querySelector('.return-link')).not.toBeNull();
+      expect(reportError).toHaveBeenCalledTimes(1);
+      expect(mockTrack).not.toHaveBeenCalled();
+
+      view.update(otherDates);
+      expect(container.querySelector('svg')).not.toBeNull();
+      await flush();
+      expect(nameField()).not.toBeNull();
+      expect(reportError).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('recovers from a crash once the price it was waiting for is in', async () => {
+    await mount();
+    const broken = {
+      options: { bookingFields: null }
+    } as unknown as BookingPageProps['portalSite'];
+    view.update({ ...otherDates, portalSite: broken });
     expect(container.textContent).toContain('something went wrong');
-    expect(container.querySelector('.return-link')).not.toBeNull();
-    expect(reportError).toHaveBeenCalledWith(expect.any(TypeError));
-    expect(mockTrack).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    view.update(otherDates);
+    await flush();
+    expect(nameField()).not.toBeNull();
+    expect(alert()).toBeNull();
   });
 
   it.each(['answer', 'failure'])(
     'ignores the %s when the guest has left',
     async (outcome) => {
       if (outcome === 'failure') {
-        mockFetch.mockRejectedValue(new PriceUnavailableError());
+        mockFetch.mockRejectedValue(
+          new PriceUnavailableError('2027-07-01', '2027-07-08')
+        );
       }
       view = mountBookingPage(container, start);
       view.destroy();

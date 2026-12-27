@@ -8,6 +8,7 @@ import {
   type PriceRequest
 } from '../summaryView';
 import { ArticleRefusedError } from '../../../../_lib/article_extras';
+import { PriceUnavailableError } from '../../../../_lib/price';
 import type { CostType, PricesType } from '../cost_types';
 import type { HouseType } from '../../../../types';
 import type { PossibleValues } from '../../formParts/form_types';
@@ -15,6 +16,7 @@ import { article, deferred } from '../../../../__mocks__/articleFixtures';
 
 const mockFetchPrice = jest.fn();
 jest.mock('../../../../_lib/price', () => ({
+  ...jest.requireActual('../../../../_lib/price'),
   fetchPrice: (...args: unknown[]) => mockFetchPrice(...args)
 }));
 
@@ -462,6 +464,18 @@ describe('mountCostSummary', () => {
     expect(onRefused).toHaveBeenCalledWith([{ code: 'boat' }]);
     expect(container.innerHTML).toBe('<div>The boat is full</div>');
     expect(onPrices).toHaveBeenCalledWith(null);
+  });
+
+  it('says that the period has no prices', async () => {
+    mockFetchPrice.mockRejectedValue(
+      new PriceUnavailableError('2027-07-01', '2027-07-08')
+    );
+    const container = document.createElement('div');
+    mountCostSummary(container, request);
+    await settle();
+    expect(container.textContent).toBe(
+      'No prices are available for the selected period.'
+    );
   });
 
   it('shows other errors as text', async () => {

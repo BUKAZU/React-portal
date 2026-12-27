@@ -14,6 +14,7 @@ import { fetchPrice, PriceUnavailableError } from '../../../_lib/price';
 import { resetTrackOnce } from '../../../_lib/track_once';
 import type { AppPortalSite } from '../../loadPortalSite';
 import type { BookingType } from '../calender_types';
+import type { BookingFormProps } from '../bookingFormView';
 import type { BuDate } from '../../../types';
 
 const mockFetchPrice = jest.fn();
@@ -35,8 +36,11 @@ jest.mock('../../CurrencyContext', () => ({
 jest.mock('../bookingFormView', () => ({
   createBookingStore: () => ({}),
   mountBookingForm: (node: HTMLElement) => {
-    const update = ({ house, outdated }: any) => {
-      const { booking_price: price } = house;
+    const update = ({
+      house,
+      outdated
+    }: Pick<BookingFormProps, 'house' | 'outdated'>) => {
+      const price = house.booking_price!;
       const costs = price.optional_house_costs;
       node.innerHTML = '<div data-testid="booking-form"></div>';
       const form = node.firstElementChild as HTMLElement;

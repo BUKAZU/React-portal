@@ -307,6 +307,7 @@ function Form({
   const props = {
     house,
     outdated,
+    problem: null,
     portalSite: PortalSite as unknown as BookingFormProps['portalSite'],
     config: useContext(AppContext),
     currency: undefined,

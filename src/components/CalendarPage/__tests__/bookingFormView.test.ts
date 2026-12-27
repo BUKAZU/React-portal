@@ -46,6 +46,7 @@ const start = {
     booking_price: { optional_house_costs: [] }
   },
   outdated: false,
+  problem: null,
   portalSite: {
     options: {
       bookingFields: [
@@ -72,6 +73,7 @@ const start = {
 
 let container: HTMLElement;
 let view: ReturnType<typeof mountBookingForm>;
+let mounted: BookingFormProps;
 const find = <E extends HTMLElement>(selector: string) =>
   container.querySelector<E>(selector)!;
 const sheetOpen = () => find('.form-sum').classList.contains('bu-open');
@@ -96,10 +98,8 @@ beforeEach(() => {
   (window as { __localeId__?: string }).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.append(container);
-  view = mountBookingForm(container, {
-    ...start,
-    store: createBookingStore(start)
-  });
+  mounted = { ...start, store: createBookingStore(start) };
+  view = mountBookingForm(container, mounted);
   enterName('Jane');
 });
 
@@ -157,6 +157,64 @@ describe('mountBookingForm', () => {
     expect(redirectTo).toHaveBeenCalledWith('https://pay.test/1');
     expect(showModal).not.toHaveBeenCalled();
     showModal.mockRestore();
+  });
+
+  it('books in the currency the prices are shown in', async () => {
+    const { store } = mounted;
+    view.update({ ...mounted, currency: 'USD' });
+    expect(store.getState().values.currency).toBeUndefined();
+    await submit();
+    expect(mockCreate.mock.calls[0][0].payload.currency).toBe('USD');
+  });
+
+  it('keeps the dates while they are being booked', async () => {
+    let answer: (response: unknown) => void = () => undefined;
+    mockCreate.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    find('.bu-date-pill').click();
+    expect(find('.bu-popover')).not.toBeNull();
+    await submit();
+    expect(find('.bu-popover')).toBeNull();
+    find('.bu-date-pill').click();
+    expect(find('.bu-popover')).toBeNull();
+
+    answer({ booking_nr: 'B1' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(find('dialog[open]')).not.toBeNull();
+    find('.bu-date-pill').click();
+    expect(find('.bu-popover')).toBeNull();
+  });
+
+  it('tells why there is no price', () => {
+    view.update({ ...mounted, outdated: true, problem: 'No prices' });
+    expect(find('.bu-booking-head [role="alert"]').textContent).toBe(
+      'No prices'
+    );
+    expect(find<HTMLButtonElement>('.bu-calendar-button').disabled).toBe(true);
+    view.update(mounted);
+    expect(find('.bu-booking-head [role="alert"]')).toBeNull();
+  });
+
+  it('leaves nothing behind when it cannot be built', () => {
+    const store = createBookingStore(start);
+    const stopped = jest.fn();
+    const node = document.createElement('div');
+    const subscribe = jest.spyOn(store, 'subscribe').mockReturnValue(stopped);
+    // The terms are only read once every part is there.
+    const house = Object.defineProperty({ ...start.house }, 'rental_terms', {
+      get: () => {
+        throw new Error('broken');
+      }
+    });
+    expect(() => mountBookingForm(node, { ...start, store, house })).toThrow(
+      'broken'
+    );
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(node.childNodes).toHaveLength(0);
   });
 
   describe('with the summary sheet open (phones)', () => {

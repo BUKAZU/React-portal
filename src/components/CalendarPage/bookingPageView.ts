@@ -22,7 +22,7 @@ import type { PlainView } from './formParts/keyedView';
 /** The booking has its dates by now. */
 export type BookingPageProps = Omit<
   BookingFormProps,
-  'store' | 'house' | 'outdated'
+  'store' | 'house' | 'outdated' | 'problem'
 >;
 
 /** The accommodation of the answer, with the price the form works with. */
@@ -50,9 +50,13 @@ function pricedHouse(
   };
 }
 
+const toError = (reason: unknown): Error =>
+  reason instanceof Error ? reason : new Error(String(reason));
+
 /**
  * Asks the price of the stay and shows the booking form with it. The form
- * stays while other dates are priced, so what the guest typed survives.
+ * stays while other dates are priced, and also when they have no price, so
+ * what the guest typed survives.
  */
 export function mountBookingPage(
   container: HTMLElement,
@@ -64,6 +68,8 @@ export function mountBookingPage(
   /** What the price is asked for, and what the house on the form was priced for. */
   let request = '';
   let pricedRequest = '';
+  /** The booking of that request; choosing the same dates makes another one. */
+  let asked = initial.booking;
   /** Only the answer to the latest request counts. */
   let run = 0;
   let form: PlainView<BookingFormProps> | null = null;
@@ -72,11 +78,19 @@ export function mountBookingPage(
   const trackedStarts = new Set<string>();
   const whenScreenChanged = whenChanged();
 
+  const problem = (): string =>
+    t(
+      error instanceof PriceUnavailableError
+        ? 'no_prices_available_for_period'
+        : 'something_went_wrong_please_try_again'
+    );
+
   const formProps = (): BookingFormProps => ({
     ...props,
     store: store!,
     house: house!,
-    outdated: pricedRequest !== request
+    outdated: pricedRequest !== request,
+    problem: error && problem()
   });
 
   function closeForm(): void {
@@ -92,27 +106,18 @@ export function mountBookingPage(
       t(props.pitch ? 'return_to_map' : 'return_to_calendar')
     );
     back.addEventListener('click', () => props.dispatch({ type: 'return' }));
-    return el(
-      'div',
-      {},
-      el(
-        'p',
-        {},
-        t(
-          error instanceof PriceUnavailableError
-            ? 'no_prices_available_for_period'
-            : 'something_went_wrong_please_try_again'
-        )
-      ),
-      back
-    );
+    return el('div', {}, el('p', {}, problem()), back);
   }
 
   function draw(): void {
-    const screen = error ? 'error' : house ? 'form' : 'loading';
+    const screen = house ? 'form' : error ? 'error' : 'loading';
     // The texts are translated when a screen is built.
     whenScreenChanged(
-      [screen, error, props.config.locale, screen === 'error' && !!props.pitch],
+      [
+        screen,
+        props.config.locale,
+        ...(screen === 'error' ? [error, !!props.pitch] : [null, null])
+      ],
       () => {
         closeForm();
         if (screen === 'error') {
@@ -128,14 +133,33 @@ export function mountBookingPage(
     form?.update(formProps());
   }
 
-  function fail(reason: unknown): void {
-    error = reason instanceof Error ? reason : new Error(String(reason));
-    draw();
+  /**
+   * Makes a change and draws it; tells whether that worked. A house the form
+   * cannot be built from is dropped, so the next request starts clean. No
+   * error boundary sees most of these errors.
+   */
+  function show(change: () => void = () => undefined): boolean {
+    try {
+      change();
+      draw();
+      return true;
+    } catch (reason) {
+      house = null;
+      error = toError(reason);
+      reportError(error);
+      draw();
+      return false;
+    }
   }
+
+  const fail = (reason: unknown): boolean =>
+    show(() => {
+      error = toError(reason);
+    });
 
   function load(): void {
     const mine = ++run;
-    const asked = request;
+    const priced = request;
     const { config, currency, booking } = props;
     const { apiUrl, locale, portalCode, objectCode } = config;
     const { persons } = booking;
@@ -177,21 +201,17 @@ export function mountBookingPage(
     }).then(
       (price) => {
         if (mine !== run) return;
-        if (!price.accommodation) {
+        const { accommodation } = price;
+        if (!accommodation) {
           fail(new Error('Price response lacks the accommodation'));
           return;
         }
-        try {
-          house = pricedHouse(price.accommodation, price);
-          pricedRequest = asked;
-          draw();
-        } catch (reason) {
-          // A house the form cannot be built from. No error boundary sees it.
-          fail(reason);
-          reportError(error!);
-          return;
-        }
-        trackStart();
+        const shown = show(() => {
+          house = pricedHouse(accommodation, price);
+          pricedRequest = priced;
+          error = null;
+        });
+        if (shown) trackStart();
       },
       (reason: unknown) => {
         if (mine !== run) return;
@@ -222,11 +242,13 @@ export function mountBookingPage(
       booking.persons,
       currency
     ]);
-    if (next !== request) {
+    // After an error the guest can choose the same dates to try again.
+    if (next !== request || (error && booking !== asked)) {
       request = next;
+      asked = booking;
       load();
     }
-    draw();
+    show();
   }
   sync();
 

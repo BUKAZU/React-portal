@@ -55,6 +55,8 @@ export interface BookingFormProps {
   house: HouseType;
   /** The house was fetched for other dates; the right one is on its way. */
   outdated: boolean;
+  /** Why there is no price for the dates, if so. */
+  problem: string | null;
   portalSite: AppPortalSite;
   config: {
     apiUrl: string;
@@ -84,19 +86,14 @@ const configuredFields = ({ options }: AppPortalSite) =>
 export const createBookingStore = ({
   house,
   portalSite,
-  booking,
-  currency
-}: Pick<
-  BookingFormProps,
-  'house' | 'portalSite' | 'booking' | 'currency'
->): FormStore =>
+  booking
+}: Pick<BookingFormProps, 'house' | 'portalSite' | 'booking'>): FormStore =>
   createFormStore({
     house,
     bookingFields: configuredFields(portalSite).map(normalizeBookingField),
     arrivalDate: booking.arrivalDate!,
     departureDate: booking.departureDate!,
-    persons: booking.persons,
-    currency
+    persons: booking.persons
   });
 
 /** Lets the content lay out as if the slot was not there. */
@@ -127,6 +124,26 @@ export function mountBookingForm(
   container: HTMLElement,
   initial: BookingFormProps
 ): PlainView<BookingFormProps> {
+  const cleanups: (() => void)[] = [];
+  const destroy = (): void => {
+    cleanups.splice(0).forEach((cleanup) => cleanup());
+    container.replaceChildren();
+  };
+  try {
+    return { update: buildForm(container, initial, cleanups), destroy };
+  } catch (error) {
+    // The parts that were there already may be loading.
+    destroy();
+    throw error;
+  }
+}
+
+/** Builds the form and returns its update; fills in what undoes it. */
+function buildForm(
+  container: HTMLElement,
+  initial: BookingFormProps,
+  cleanups: (() => void)[]
+): PlainView<BookingFormProps>['update'] {
   let props = initial;
   let destroyed = false;
 
@@ -179,6 +196,12 @@ export function mountBookingForm(
     }
   }
 
+  cleanups.push(() => {
+    destroyed = true;
+    clearTimeout(returnTimer);
+    closeDates();
+  });
+
   // --- The dates ---
 
   function popoverProps(): DatePopoverProps {
@@ -207,6 +230,8 @@ export function mountBookingForm(
   // A pitch is only known to be free for the dates picked on the map, so other
   // dates are picked there too. That closes the form, so ask first.
   function openDates(): void {
+    // What is being booked, or has been, is for the dates as they are.
+    if (submitting || booked) return;
     if (!props.pitch) {
       popover ??= mountDatePopover(popoverSlot, popoverProps());
     } else if (
@@ -265,6 +290,7 @@ export function mountBookingForm(
     }
 
     closeError();
+    closeDates();
     apply(() => {
       submitting = true;
       store.setServerErrors({});
@@ -275,7 +301,11 @@ export function mountBookingForm(
         apiUrl,
         locale,
         payload: buildBookingPayload({
-          values: store.getState().values,
+          values: {
+            ...store.getState().values,
+            // Dropped from the payload on single-currency portals.
+            currency: props.currency ?? ''
+          },
           objectCode,
           portalCode,
           locale,
@@ -326,6 +356,8 @@ export function mountBookingForm(
   const pitchName = el('h2', { class: 'bu-booking-pitch' });
   const stripSlot = slot();
   const popoverSlot = slot();
+  const problemSlot = slot();
+  const problemNotice = el('p', { class: 'bu-notice', role: 'alert' });
 
   const personsSlot = slot();
   const personsReduced = el('p', {
@@ -421,7 +453,8 @@ export function mountBookingForm(
       back,
       pitchSlot,
       stripSlot,
-      popoverSlot
+      popoverSlot,
+      problemSlot
     ),
     el(
       'div',
@@ -567,6 +600,8 @@ export function mountBookingForm(
       () => popover?.update(popoverProps())
     );
 
+    setText(problemNotice, props.problem ?? '');
+    toggle(problemSlot, problemNotice, !!props.problem);
     setText(
       personsReduced,
       t('persons_reduced_to_max', { count: house.persons })
@@ -616,45 +651,37 @@ export function mountBookingForm(
 
   // Nothing is drawn before every part is there.
   updating = true;
-  const guests = mountGuests(guestsSlot, guestsProps());
-  const discount = mountDiscount(discountSlot, discountProps());
-  const insurances = mountInsurances(insurancesSlot, insurancesProps());
-  const costs = mountOptionalCosts(costsSlot, costsProps());
-  const extras = mountArticleExtras(extrasSlot, extrasProps());
-  const fields = mountBookingFields(fieldsSlot, fieldsProps());
-  const summary = mountBookingSummary(summarySlot, summaryProps());
+  const part = <V extends { destroy: () => void }>(view: V): V => {
+    cleanups.push(() => view.destroy());
+    return view;
+  };
+  const guests = part(mountGuests(guestsSlot, guestsProps()));
+  const discount = part(mountDiscount(discountSlot, discountProps()));
+  const insurances = part(mountInsurances(insurancesSlot, insurancesProps()));
+  const costs = part(mountOptionalCosts(costsSlot, costsProps()));
+  const extras = part(mountArticleExtras(extrasSlot, extrasProps()));
+  const fields = part(mountBookingFields(fieldsSlot, fieldsProps()));
+  const summary = part(mountBookingSummary(summarySlot, summaryProps()));
   updating = false;
-  const unsubscribe = store.subscribe(() => apply());
+  cleanups.push(store.subscribe(() => apply()));
   apply();
 
-  return {
-    update(next) {
-      const { portalSite } = props;
-      props = next;
-      apply(() => {
-        if (configuredFields(next.portalSite) !== configuredFields(portalSite))
-          bookingFields = configuredFields(next.portalSite).map(
-            normalizeBookingField
-          );
-        // Dates changed from the popover flow into the values the summary and
-        // the payload are built from.
-        const { arrivalDate, departureDate } = next.booking;
-        if (arrivalDate && departureDate) {
-          store.setDates(arrivalDate, departureDate);
-        }
-        // Other dates come with another price and maybe other extras.
-        store.setSubject({ house: next.house, bookingFields });
-      });
-    },
-    destroy() {
-      destroyed = true;
-      clearTimeout(returnTimer);
-      unsubscribe();
-      closeDates();
-      [guests, discount, insurances, costs, extras, fields, summary].forEach(
-        (part) => part.destroy()
-      );
-      container.replaceChildren();
-    }
+  return (next) => {
+    const { portalSite } = props;
+    props = next;
+    apply(() => {
+      if (configuredFields(next.portalSite) !== configuredFields(portalSite))
+        bookingFields = configuredFields(next.portalSite).map(
+          normalizeBookingField
+        );
+      // Dates changed from the popover flow into the values the summary and
+      // the payload are built from.
+      const { arrivalDate, departureDate } = next.booking;
+      if (arrivalDate && departureDate) {
+        store.setDates(arrivalDate, departureDate);
+      }
+      // Other dates come with another price and maybe other extras.
+      store.setSubject({ house: next.house, bookingFields });
+    });
   };
 }

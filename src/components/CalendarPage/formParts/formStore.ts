@@ -26,8 +26,6 @@ export interface FormStart extends FormSubject {
   departureDate: BuDate;
   /** The persons chosen on the calendar or the map. */
   persons: number;
-  /** Undefined on single-currency portals. */
-  currency: string | undefined;
 }
 
 export interface FormStore {
@@ -42,7 +40,7 @@ export interface FormStore {
   /**
    * Takes another house or other fields, and checks the values again. An extra
    * that is no longer on offer would be booked without the guest seeing it, so
-   * the chosen extras are matched to those of the new house.
+   * the choices are matched to what the new house offers.
    */
   setSubject: (subject: FormSubject) => void;
   /** Errors the API returned, by field; empty when there are none. */
@@ -66,8 +64,7 @@ function createInitialValues({
   bookingFields,
   arrivalDate,
   departureDate,
-  persons,
-  currency
+  persons
 }: FormStart): PossibleValues {
   // The map offers more persons than a small pitch may hold; the form says so
   // below the stay details.
@@ -86,13 +83,28 @@ function createInitialValues({
     country: 'nl',
     cancel_insurance: '0' as const,
     discount_code: '',
-    // Fixed at booking start; the selector is hidden once the form is open.
-    // An empty string is dropped from the payload on single-currency portals.
-    currency: currency ?? '',
     extra_fields: {}
   };
 
   return { ...values, persons: calculatePersons(house, values) };
+}
+
+/** The choices that the house does not offer, set back to none. */
+function withdrawnChoices(
+  house: HouseType,
+  { is_option, cancel_insurance, discount }: PossibleValues
+): Partial<PossibleValues> {
+  const discounts = (house.discounts || '').split(',').map((d) => d.trim());
+  return {
+    ...(is_option === 'true' && !house.allow_option && { is_option: 'false' }),
+    ...(Number(cancel_insurance) > 0 &&
+      !house.cancel_insurance && { cancel_insurance: '0' }),
+    ...(Number(discount) > 0 &&
+      !discounts.includes(String(discount)) && {
+        discount: 0,
+        discount_reason: ''
+      })
+  };
 }
 
 /** Every field that applies to these values, marked as touched. */
@@ -190,8 +202,13 @@ export function createFormStore(start: FormStart): FormStore {
       );
       // How many babies count is up to the house.
       const persons = calculatePersons(house, values);
-      if (costs !== values.costs || persons !== values.persons) {
-        values = { ...values, costs, persons };
+      const withdrawn = withdrawnChoices(house, values);
+      if (
+        costs !== values.costs ||
+        persons !== values.persons ||
+        Object.keys(withdrawn).length > 0
+      ) {
+        values = { ...values, ...withdrawn, costs, persons };
       }
       publish();
     },
