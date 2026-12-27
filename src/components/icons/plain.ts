@@ -1,6 +1,6 @@
 import { svg } from '../../_lib/svg';
 
-/** Shared attributes of the outline icons (Calendar.svg.tsx, Image.svg.tsx). */
+/** Shared attributes of the outline icons (calendar, image). */
 function outline(size: number): Record<string, string | number> {
   return {
     width: size,
@@ -16,7 +16,7 @@ function outline(size: number): Record<string, string | number> {
   };
 }
 
-/** Plain-DOM version of `Calendar.svg.tsx`. */
+/** A calendar. */
 export function calendarIcon(size = 16): SVGSVGElement {
   return svg(
     'svg',
@@ -26,7 +26,7 @@ export function calendarIcon(size = 16): SVGSVGElement {
   );
 }
 
-/** Plain-DOM version of `Image.svg.tsx`. */
+/** A picture. */
 export function imageIcon(size = 24): SVGSVGElement {
   return svg(
     'svg',
@@ -37,7 +37,7 @@ export function imageIcon(size = 24): SVGSVGElement {
   );
 }
 
-/** Plain-DOM version of `info.svg.tsx`. */
+/** An "i" in a circle. */
 export function infoIcon(size = '16px'): SVGSVGElement {
   return svg(
     'svg',
@@ -50,7 +50,7 @@ export function infoIcon(size = '16px'): SVGSVGElement {
   );
 }
 
-/** Plain-DOM version of `Arrow.svg.tsx`: a thin arrow pointing right. */
+/** A thin arrow pointing right. */
 export function arrowIcon(size = 16): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 10h12M11 5l5 5-5 5' }));
 }
@@ -86,17 +86,17 @@ export function loadingIcon(): SVGSVGElement {
   );
 }
 
-/** Plain-DOM version of `ChevronLeft.svg.tsx`. */
+/** A chevron pointing left. */
 export function chevronLeftIcon(size = 16): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M12 5l-5 5 5 5' }));
 }
 
-/** Plain-DOM version of `ChevronRight.svg.tsx`. */
+/** A chevron pointing right. */
 export function chevronRightIcon(size = 16): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M8 5l5 5-5 5' }));
 }
 
-/** Plain-DOM version of `Edit.svg.tsx`: a pencil, 14px by default. */
+/** A pencil, 14px by default. */
 export function editIcon(size = 14): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 16h3l9-9-3-3-9 9z' }));
 }
