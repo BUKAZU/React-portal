@@ -118,7 +118,16 @@ describe('articleCostsSection', () => {
 
     const section = articleCostsSection(
       prices({
-        article_costs: [{ code: 'a', name: 'Boat', quantity: 2, amount: 50 }]
+        article_costs: [
+          {
+            code: 'a',
+            name: 'Boat',
+            quantity: 2,
+            amount: 50,
+            deposit: 0,
+            on_site: false
+          }
+        ]
       })
     ) as HTMLElement;
     expect(section.className).toBe('costs-section');
@@ -133,6 +142,8 @@ describe('articleCostsSection', () => {
       name: 'Boat',
       quantity: 1,
       amount: 25,
+      deposit: 0,
+      on_site: false,
       starts_at: '2026-07-10T09:00:00Z',
       ends_at: '2026-07-10T11:00:00Z'
     };
@@ -153,6 +164,8 @@ describe('articleCostsSection', () => {
 
   it('shows the basis of whole-stay articles instead of their times', () => {
     const stayLine = {
+      deposit: 0,
+      on_site: false,
       quantity: 2,
       starts_at: '2026-07-10T15:00:00Z',
       ends_at: '2026-07-17T10:00:00Z'
@@ -253,7 +266,16 @@ describe('createCostBreakdown', () => {
     const base = prices({
       discount: 10,
       discounted_price: 90,
-      article_costs: [{ code: 'a', name: 'Boat', quantity: 1, amount: 5 }]
+      article_costs: [
+        {
+          code: 'a',
+          name: 'Boat',
+          quantity: 1,
+          amount: 5,
+          deposit: 0,
+          on_site: false
+        }
+      ]
     });
     const fragment = createCostBreakdown({
       ...base,
@@ -297,6 +319,51 @@ describe('createCostBreakdown', () => {
     const sections = Array.from(createCostBreakdown(prices()).children);
     expect(sections).toHaveLength(5);
     expect(sections.some((node) => node.querySelector('strong'))).toBe(false);
+  });
+});
+
+describe('article deposits and on-site lines', () => {
+  const boat = {
+    code: 'a',
+    name: 'Boat',
+    quantity: 2,
+    amount: 50,
+    deposit: 100,
+    on_site: false
+  };
+  const bike = { ...boat, code: 'b', name: 'Bike', on_site: true };
+
+  it('shows an online deposit with the deposits of the totals', () => {
+    const [, deposits, total] = totalsSections(
+      prices({ article_costs: [boat], amount_due: 270 })
+    );
+    expect(texts(deposits.querySelectorAll('td'))).toEqual([
+      'Deposit: 2 × Boat',
+      '€100.00'
+    ]);
+    expect(total.querySelector('th')?.textContent).toBe(
+      'Total including deposit'
+    );
+  });
+
+  it('lists a pay-on-site line and its deposit with the costs on site', () => {
+    const fragment = createCostBreakdown(
+      prices({ article_costs: [bike, { ...bike, deposit: 0 }] })
+    );
+    const onSite = Array.from(fragment.children).find(
+      (node) => node.querySelector('strong') !== null
+    )!;
+    expect(texts(onSite.querySelectorAll('td'))).toEqual([
+      '2 × Bike',
+      '€50.00',
+      '2 × Bike',
+      '€50.00',
+      'Deposit: 2 × Bike',
+      '€100.00'
+    ]);
+    expect(fragment.textContent!.match(/Bike/g)).toHaveLength(3);
+    expect(articleCostsSection(prices({ article_costs: [bike] }))).toBeNull();
+    expect(totalsSections(prices({ article_costs: [bike] }))).toHaveLength(2);
   });
 });
 
@@ -426,7 +493,16 @@ describe('mountCostSummary', () => {
 
   it('shows loading, then the breakdown, and reports the prices', async () => {
     const result = prices({
-      article_costs: [{ code: 'a', name: 'Boat', quantity: 1, amount: 5 }]
+      article_costs: [
+        {
+          code: 'a',
+          name: 'Boat',
+          quantity: 1,
+          amount: 5,
+          deposit: 0,
+          on_site: false
+        }
+      ]
     });
     mockFetchPrice.mockResolvedValue(result);
     const container = document.createElement('div');

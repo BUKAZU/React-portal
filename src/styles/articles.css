@@ -213,6 +213,14 @@
     flex: 1 1 300px;
     background: #fafbfc;
   }
+  .bu-article-totals {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bu-article-totals:empty {
+    display: none;
+  }
   .bu-article-total {
     display: flex;
     justify-content: space-between;

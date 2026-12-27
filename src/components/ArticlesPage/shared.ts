@@ -27,6 +27,17 @@ export function money(value: number | string, currency: string): string {
   return formatNumber(Number(value), { style: 'currency', currency });
 }
 
+/** What happens with a deposit: paid with the order or at the location. */
+export function depositNote(
+  amount: number,
+  currency: string,
+  onSite: boolean
+): string {
+  return t(onSite ? 'article_deposit_on_site' : 'article_deposit_note', {
+    amount: money(amount, currency)
+  });
+}
+
 export function durationLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;

@@ -30,6 +30,11 @@ export const quote = (values: Partial<ArticleQuote> = {}): ArticleQuote => ({
   priced: true,
   currency: 'EUR',
   sub_total: '25',
+  deposit_total: '0',
+  total: '25',
+  pay_on_site: false,
+  due_online: '25',
+  due_on_site: '0',
   ...values
 });
 
@@ -38,6 +43,8 @@ export const order = (values: Partial<Order> = {}): Order => ({
   status: 'confirmed',
   currency: 'EUR',
   total: '25',
+  deposit_total: '0',
+  on_site_total: '0',
   total_paid: '25',
   balance_due: '0',
   lines: [
@@ -46,6 +53,8 @@ export const order = (values: Partial<Order> = {}): Order => ({
       article: 'boat',
       quantity: 1,
       sub_total: '25',
+      line_type: 'rental',
+      on_site: false,
       starts_at: '2026-07-10T10:00:00+02:00',
       ends_at: '2026-07-10T12:00:00+02:00'
     }

@@ -34,6 +34,7 @@ import {
 import {
   chips,
   dateLabel,
+  depositNote,
   durationLabel,
   errorMessage,
   field,
@@ -115,9 +116,9 @@ export function createOrderView({
   const timeChips = el('div', { class: 'bu-chips' });
   const quantityValue = el('strong', {});
   const when = el('span', { class: 'bu-article-muted' });
-  const price = el('strong', {});
+  const totals = el('div', { class: 'bu-article-totals' });
   const returns = el('strong', {});
-  const deposit = el('span', {});
+  const deposit = el('div', { class: 'bu-article-totals' });
   const message = el('p', { class: 'bu-article-message', role: 'status' });
   const submit = el(
     'button',
@@ -209,8 +210,9 @@ export function createOrderView({
         : '',
       amount: Number(quote.sub_total),
       currency: quote.currency,
-      deposit: Number(article.deposit_amount) * quantity,
-      depositCurrency: article.currency,
+      deposit: Number(quote.deposit_total),
+      dueOnline: Number(quote.due_online),
+      dueOnSite: Number(quote.due_on_site),
       terms: article.terms
     };
   }
@@ -302,12 +304,53 @@ export function createOrderView({
             {},
             line.title,
             line.period ? el('br') : null,
-            line.period
+            line.period,
+            line.dueOnSite > 0 ? el('br') : null,
+            line.dueOnSite > 0 ? t('to_pay_on_site') : null
           ),
           el('span', {}, money(line.amount, line.currency), el('br'), remove)
         );
       })
     );
+  }
+
+  /** Price, deposit and what is paid where; a dash while there is no order. */
+  function renderTotals(lines: CartLine[]): void {
+    const format = (amount: number): string => money(amount, lines[0].currency);
+    const row = (label: string, value: string, strong = false): HTMLElement =>
+      el(
+        'div',
+        { class: 'bu-article-total' },
+        el('span', {}, t(label)),
+        el(strong ? 'strong' : 'span', {}, value)
+      );
+    const held = sumAmounts(lines, 'deposit');
+    const onSite = sumAmounts(lines, 'dueOnSite');
+    const dueNow = lines.length ? format(sumAmounts(lines, 'dueOnline')) : '–';
+    totals.replaceChildren(
+      ...(held > 0 || onSite > 0
+        ? [
+            row('price_incl_vat', format(sumAmounts(lines))),
+            ...(held > 0 ? [row('deposit', format(held))] : []),
+            ...(onSite > 0 ? [row('to_pay_on_site', format(onSite))] : []),
+            row('pay_now', dueNow, true)
+          ]
+        : [row('total_incl_vat', dueNow, true)])
+    );
+    barPrice.textContent = dueNow;
+    // A deposit is paid where the rest of its line is.
+    const notes: HTMLElement[] = [];
+    for (const atLocation of [false, true]) {
+      const amount = sumAmounts(
+        lines.filter((line) => line.dueOnSite > 0 === atLocation),
+        'deposit'
+      );
+      if (amount > 0) {
+        const note = depositNote(amount, lines[0].currency, atLocation);
+        notes.push(el('span', {}, note));
+      }
+    }
+    deposit.replaceChildren(...notes);
   }
 
   function render(): void {
@@ -316,31 +359,10 @@ export function createOrderView({
     const line = currentLine();
     const lines = line ? [...cart, line] : cart;
     const ready = article ? !!line : cart.length > 0;
-    price.textContent = ready
-      ? money(sumAmounts(lines), lines[0].currency)
-      : '–';
+    renderTotals(ready ? lines : []);
     barWhen.textContent = cart.length
       ? t('articles_count', { count: lines.length })
       : [when.textContent, returns.textContent].filter(Boolean).join(' · ');
-    barPrice.textContent = price.textContent;
-    // Deposits are in each article's own currency, so they add up per currency.
-    const deposits = new Map<string, number>();
-    const addDeposit = (currency: string, amount: number): void => {
-      if (amount > 0) {
-        deposits.set(currency, (deposits.get(currency) ?? 0) + amount);
-      }
-    };
-    cart.forEach((item) => addDeposit(item.depositCurrency, item.deposit));
-    if (article) {
-      addDeposit(article.currency, Number(article.deposit_amount) * quantity);
-    }
-    deposit.textContent = deposits.size
-      ? t('article_deposit_note', {
-          amount: Array.from(deposits, ([currency, amount]) =>
-            money(amount, currency)
-          ).join(' + ')
-        })
-      : '';
     // Nothing may change while an order is being placed.
     Array.from(form.elements).forEach((control) =>
       control.toggleAttribute('disabled', submitting)
@@ -544,12 +566,7 @@ export function createOrderView({
       added,
       when,
       returns,
-      el(
-        'div',
-        { class: 'bu-article-total' },
-        el('span', {}, t('total_incl_vat')),
-        price
-      ),
+      totals,
       deposit,
       terms.length
         ? el(

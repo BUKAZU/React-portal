@@ -10,16 +10,22 @@ export interface CartLine {
   title: string;
   /** When, readable; empty for products. */
   period: string;
+  /** The price of the line, without the deposit. */
   amount: number;
   currency: string;
-  /** Total deposit of the line, in the article's currency. */
+  /** Total deposit of the line. */
   deposit: number;
-  depositCurrency: string;
+  /** What of price and deposit is paid with the order, and at the location. */
+  dueOnline: number;
+  dueOnSite: number;
   terms: string | null;
 }
 
-export function sumAmounts(lines: CartLine[]): number {
-  return lines.reduce((total, line) => total + line.amount, 0);
+export function sumAmounts(
+  lines: CartLine[],
+  key: 'amount' | 'deposit' | 'dueOnline' | 'dueOnSite' = 'amount'
+): number {
+  return lines.reduce((total, line) => total + line[key], 0);
 }
 
 /** The lines as the order endpoint takes them. */

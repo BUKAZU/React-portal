@@ -51,6 +51,14 @@ export interface ArticleQuote {
   /** One unit; for a whole-stay article, one unit for the whole stay. */
   unit_price?: number | string | null;
   sub_total: number | string | null;
+  /** The amounts below are null when the article is not priced. */
+  deposit_total: number | string | null;
+  /** Price plus deposit, wherever they are paid. */
+  total: number | string | null;
+  pay_on_site: boolean;
+  /** What the guest pays now; nothing for a pay-on-site article. */
+  due_online: number | string | null;
+  due_on_site: number | string | null;
 }
 
 /** The stay a whole-stay article is quoted for. */
@@ -70,6 +78,9 @@ export interface OrderLine {
   article: string | null;
   quantity: number;
   sub_total: number | string;
+  line_type: 'rental' | 'sale' | 'service' | 'deposit';
+  /** Paid at the location, not with the order. */
+  on_site: boolean;
   starts_at: string | null;
   ends_at: string | null;
 }
@@ -78,7 +89,11 @@ export interface Order {
   order_nr: string;
   status: string;
   currency: string;
+  /** What is paid online: prices and deposits, without the on-site lines. */
   total: number | string;
+  /** Every deposit, paid online or on site. */
+  deposit_total: number | string;
+  on_site_total: number | string;
   total_paid: number | string;
   balance_due: number | string;
   /** Only present in the response of `createOrder`. */
