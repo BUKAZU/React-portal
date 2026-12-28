@@ -2,6 +2,7 @@ import { wallClock } from '../../_lib/article_times';
 import { formatNumber, t } from '../../intl';
 import { FormatIntl, Parse_EN_US } from '../../_lib/date_helper';
 import { ArticleApiError, type ApiConfig } from '../../_lib/articles';
+import { sumAmounts, type CartLine } from '../../_lib/article_cart';
 import { el } from '../../_lib/dom';
 
 /** The visitor's search choices, carried over to the order view. */
@@ -25,6 +26,16 @@ export interface ViewContext {
 
 export function money(value: number | string, currency: string): string {
   return formatNumber(Number(value), { style: 'currency', currency });
+}
+
+/** What an order costs now, naming the on-site part when there is one. */
+export function dueLabel(lines: CartLine[]): string {
+  const { currency } = lines[0];
+  const now = money(sumAmounts(lines, 'dueOnline'), currency);
+  const onSite = sumAmounts(lines, 'dueOnSite');
+  return onSite > 0
+    ? `${t('pay_now')} ${now} · ${t('to_pay_on_site')} ${money(onSite, currency)}`
+    : now;
 }
 
 /** What happens with a deposit: paid with the order or at the location. */

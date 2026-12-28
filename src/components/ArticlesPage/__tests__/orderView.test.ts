@@ -550,7 +550,7 @@ describe('article order view', () => {
     );
     expect(view.textContent).toContain('A deposit of €50.00 is paid on site');
     expect(view.querySelector('.bu-article-bar strong')?.textContent).toBe(
-      '€30.00'
+      'Pay now €30.00 · To pay on site €60.00'
     );
     const added = view.querySelectorAll('.bu-article-lines > div');
     expect(added[0].textContent).not.toContain('To pay on site');
@@ -573,6 +573,16 @@ describe('article order view', () => {
       ['To pay on site', '€25.00'],
       ['Pay now', '€0.00']
     ]);
+    expect(view.querySelector('.bu-article-bar strong')?.textContent).toBe(
+      'Pay now €0.00 · To pay on site €25.00'
+    );
+    // Nothing to pay online, so the buttons do not promise a payment.
+    expect(
+      Array.from(
+        view.querySelectorAll('[type=submit]'),
+        (button) => button.textContent
+      )
+    ).toEqual(['Order', 'Order']);
   });
 
   it('shows one total without a deposit or on-site amount', async () => {

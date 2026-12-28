@@ -12,9 +12,10 @@ import {
 } from '../../_lib/article_times';
 import { isWholeStay } from '../../_lib/article_extras';
 import { el } from '../../_lib/dom';
-import { sumAmounts, type CartLine } from '../../_lib/article_cart';
+import type { CartLine } from '../../_lib/article_cart';
 import {
   dateLabel,
+  dueLabel,
   durationLabel,
   errorBox,
   field,
@@ -68,7 +69,9 @@ function card(
     article.article_type !== 'sellable' &&
     !durationOptions(article).includes(minutes);
   const openable = orderable || otherDuration;
-  const deposit = Number(article.deposit_amount);
+  // Only a rental is handed back, so only a rental is charged a deposit.
+  const deposit =
+    article.article_type === 'rentable' ? Number(article.deposit_amount) : 0;
   let badge = t('article_unavailable');
   if (!isStandalone(article)) badge = t('article_stay_only');
   else if (otherDuration) badge = t('article_other_duration');
@@ -394,7 +397,7 @@ export function createSearchView({
       el(
         'span',
         {},
-        `${t('in_your_order', { count: cart.length })} · ${money(sumAmounts(cart), cart[0].currency)}`
+        `${t('in_your_order', { count: cart.length })} · ${dueLabel(cart)}`
       ),
       checkout
     );

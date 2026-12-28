@@ -35,6 +35,7 @@ import {
   chips,
   dateLabel,
   depositNote,
+  dueLabel,
   durationLabel,
   errorMessage,
   field,
@@ -337,7 +338,12 @@ export function createOrderView({
           ]
         : [row('total_incl_vat', dueNow, true)])
     );
-    barPrice.textContent = dueNow;
+    barPrice.textContent = lines.length ? dueLabel(lines) : dueNow;
+    // With nothing to pay online the order is confirmed without a checkout.
+    const free = lines.length > 0 && sumAmounts(lines, 'dueOnline') === 0;
+    submit.textContent = barSubmit.textContent = t(
+      free ? 'order' : 'order_and_pay'
+    );
     // A deposit is paid where the rest of its line is.
     const notes: HTMLElement[] = [];
     for (const atLocation of [false, true]) {

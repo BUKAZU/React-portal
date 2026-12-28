@@ -52,12 +52,6 @@ function lineRow(
   zones: Zones
 ): HTMLElement {
   const when = period(line, zones);
-  const tags = [
-    line.line_type === 'deposit' ? t('deposit') : '',
-    line.on_site ? t('to_pay_on_site') : ''
-  ]
-    .filter(Boolean)
-    .join(' · ');
   return el(
     'div',
     { class: 'bu-article-total' },
@@ -67,14 +61,16 @@ function lineRow(
       `${line.quantity} × ${line.name}`,
       when ? el('br') : null,
       when,
-      tags ? el('br') : null,
-      tags ? el('span', { class: 'bu-article-muted' }, tags) : null
+      line.on_site ? el('br') : null,
+      line.on_site
+        ? el('span', { class: 'bu-article-muted' }, t('to_pay_on_site'))
+        : null
     ),
     el('span', {}, money(line.sub_total, order.currency))
   );
 }
 
-/** What is paid online, and the deposit and on-site amounts when there are any. */
+/** What is paid online and on site, each with the deposit that is part of it. */
 function totalRows(order: Order): HTMLElement[] {
   const row = (
     label: string,
@@ -87,16 +83,19 @@ function totalRows(order: Order): HTMLElement[] {
       el(tag, {}, t(label)),
       el(tag, {}, money(amount, order.currency))
     );
-  const held = Number(order.deposit_total) > 0;
+  const depositRow = (onSite: boolean): HTMLElement[] => {
+    const held = order.lines
+      .filter((line) => line.line_type === 'deposit' && line.on_site === onSite)
+      .reduce((sum, line) => sum + Number(line.sub_total), 0);
+    return held > 0 ? [row('of_which_deposit', held, 'span')] : [];
+  };
   const onSite = Number(order.on_site_total) > 0;
+  const split = onSite || Number(order.deposit_total) > 0;
   return [
-    row(
-      held || onSite ? 'total_online' : 'total_incl_vat',
-      order.total,
-      'strong'
-    ),
-    ...(held ? [row('deposit', order.deposit_total, 'span')] : []),
-    ...(onSite ? [row('to_pay_on_site', order.on_site_total, 'span')] : [])
+    row(split ? 'total_online' : 'total_incl_vat', order.total, 'strong'),
+    ...depositRow(false),
+    ...(onSite ? [row('to_pay_on_site', order.on_site_total, 'strong')] : []),
+    ...depositRow(true)
   ];
 }
 

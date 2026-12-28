@@ -97,7 +97,7 @@ describe('order status view', () => {
     expect(view.querySelectorAll('br')).toHaveLength(1);
   });
 
-  it('labels deposit and on-site lines and shows their totals', async () => {
+  it('marks on-site lines and splits the deposit over both totals', async () => {
     const [line] = order().lines;
     const held = {
       ...line,
@@ -127,17 +127,19 @@ describe('order status view', () => {
       rows.map((row) => row.querySelector('.bu-article-muted')?.textContent)
     ).toEqual([
       undefined,
-      'Deposit',
+      undefined,
       'To pay on site',
-      'Deposit · To pay on site',
+      'To pay on site',
+      undefined,
       undefined,
       undefined,
       undefined
     ]);
     expect(rows.slice(4).map((row) => row.textContent)).toEqual([
       'Total to pay online€75.00',
-      'Deposit€100.00',
-      'To pay on site€75.00'
+      'Of which deposit€50.00',
+      'To pay on site€75.00',
+      'Of which deposit€50.00'
     ]);
   });
 
