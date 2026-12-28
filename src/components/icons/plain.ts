@@ -75,7 +75,7 @@ function loadingBar(x: number, begin: string): SVGRectElement {
   );
 }
 
-/** Plain-DOM version of `loading.svg.tsx`: three pulsing bars. */
+/** Three pulsing bars. */
 export function loadingIcon(): SVGSVGElement {
   return svg(
     'svg',

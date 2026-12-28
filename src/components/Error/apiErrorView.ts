@@ -1,17 +1,11 @@
 import { t } from '../../intl';
 import { el } from '../../_lib/dom';
 import { reportError } from '../../_lib/sentry';
-import { whenChanged } from '../../_lib/when_changed';
-import type { PlainView } from '../CalendarPage/formParts/keyedView';
 
 /** An error carrying several messages to display, such as CreateBookingError. */
 type ErrorWithMessages = Error & { messages: readonly string[] };
 
 export type ApiErrorSource = ErrorWithMessages | Error;
-
-export interface ApiErrorProps {
-  error: ApiErrorSource;
-}
 
 const reportedErrors = new WeakSet<object>();
 
@@ -64,19 +58,4 @@ export function createApiError(source: ApiErrorSource): HTMLElement {
       ...reportedMessages(source).map((message) => el('li', {}, message))
     )
   );
-}
-
-/** Mounts `createApiError`; another error replaces the one on screen. */
-export function mountApiError(
-  container: HTMLElement,
-  initial: ApiErrorProps
-): PlainView<ApiErrorProps> {
-  const whenErrorChanged = whenChanged();
-  const update = ({ error }: ApiErrorProps): void =>
-    whenErrorChanged([error], () =>
-      container.replaceChildren(createApiError(error))
-    );
-  update(initial);
-
-  return { update, destroy: () => container.replaceChildren() };
 }

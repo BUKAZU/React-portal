@@ -8,7 +8,8 @@ interface Props<P> {
 }
 
 /**
- * React host for a plain-TS page. It goes away when the app itself is plain.
+ * React host for the plain-TS portal. It goes away when the published entry
+ * point is no longer a React component.
  * A change of language is up to the view, which gets it with the props.
  *
  * No layout effects: React also cleans those up when it only hides the portal,

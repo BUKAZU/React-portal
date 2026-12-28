@@ -38,23 +38,3 @@ describe('createCrashError', () => {
     expect(node.textContent).not.toContain('x is undefined');
   });
 });
-
-describe('mountApiError', () => {
-  it('shows the error and replaces it only by another one', () => {
-    const container = document.createElement('div');
-    const error = new Error('Offline');
-    const view = mountApiError(container, { error });
-    const shown = container.firstChild;
-    expect(container.querySelector('li')!.textContent).toBe('Offline');
-
-    view.update({ error });
-    expect(container.firstChild).toBe(shown);
-
-    view.update({ error: new Error('Gone') });
-    expect(container.childNodes).toHaveLength(1);
-    expect(container.querySelector('li')!.textContent).toBe('Gone');
-
-    view.destroy();
-    expect(container.childNodes).toHaveLength(0);
-  });
-});

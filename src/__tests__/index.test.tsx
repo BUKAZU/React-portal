@@ -4,10 +4,13 @@ import Portal from '../index';
 import { initSentry, reportMessage, setSentryContext } from '../_lib/sentry';
 
 const mockApp = jest.fn();
-jest.mock('../components/App', () => (props: unknown) => {
-  mockApp(props);
-  return <div data-testid="app" />;
-});
+jest.mock('../components/appView', () => ({
+  mountApp: (node: HTMLElement, props: unknown) => {
+    mockApp(props);
+    node.innerHTML = '<div data-testid="app"></div>';
+    return { update: mockApp, destroy: () => node.replaceChildren() };
+  }
+}));
 jest.mock('../_lib/sentry', () => ({
   ...jest.requireActual('../_lib/sentry'),
   initSentry: jest.fn(),

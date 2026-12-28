@@ -1,10 +1,9 @@
 /**
- * Changing the language through App, with the real calendar page and booking
+ * Changing the language of the app, with the real calendar page and booking
  * form. Only the API and the months are replaced.
  */
-import React, { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import App from '../App';
+import { mountApp, type AppProps } from '../appView';
+import type { PlainView } from '../CalendarPage/formParts/keyedView';
 import { loadPortalSite } from '../loadPortalSite';
 import type { MonthsProps } from '../CalendarPage/CalendarParts/calendarView';
 import { fetchAccommodationDetail } from '../../_lib/accommodation';
@@ -15,7 +14,6 @@ import { reportError } from '../../_lib/sentry';
 import { article, quote } from '../../__mocks__/articleFixtures';
 import type { LocaleType } from '../../types';
 
-jest.mock('../icons/loading.svg', () => () => <svg data-testid="loading" />);
 jest.mock('../loadPortalSite', () => ({ loadPortalSite: jest.fn() }));
 jest.mock('../../_lib/accommodation', () => ({
   ...jest.requireActual('../../_lib/accommodation'),
@@ -69,10 +67,6 @@ jest.mock('../CalendarPage/CalendarParts/calendarView', () => ({
   }
 }));
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 const portalSite = () => ({
   portal_code: 'TEST',
   options: {
@@ -116,43 +110,41 @@ const booked = {
 };
 
 let container: HTMLDivElement;
-let root: Root;
+let app: PlainView<AppProps> | null;
 
-const flush = () =>
-  act(async () => {
-    for (let i = 0; i < 5; i++) {
-      await new Promise((resolve) => setTimeout(resolve));
+const flush = async () => {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+};
+const show = (locale: LocaleType, objectCode = 'HOUSE1') => {
+  const props: AppProps = {
+    config: {
+      locale,
+      portalCode: 'TEST',
+      objectCode,
+      apiUrl: 'https://api.test'
     }
-  });
+  };
+  if (app) app.update(props);
+  else app = mountApp(container, props);
+};
 const render = async (locale: LocaleType) => {
-  await act(async () =>
-    root.render(
-      <App
-        config={{
-          locale,
-          portalCode: 'TEST',
-          objectCode: 'HOUSE1',
-          apiUrl: 'https://api.test'
-        }}
-      />
-    )
-  );
+  show(locale);
   await flush();
 };
 const find = <T extends Element = HTMLElement>(selector: string) =>
   container.querySelector(selector) as T;
 const click = async (selector: string) => {
-  act(() => find(selector).click());
+  find(selector).click();
   await flush();
 };
 const nameField = () => find<HTMLInputElement>('[name="first_name"]');
 const submitButton = () => find<HTMLButtonElement>('.bu-calendar-button');
 const submit = async () => {
-  act(() => {
-    find('form.bu-booking').dispatchEvent(
-      new Event('submit', { cancelable: true })
-    );
-  });
+  find('form.bu-booking').dispatchEvent(
+    new Event('submit', { cancelable: true })
+  );
   await flush();
 };
 const fillIn = async () => {
@@ -160,10 +152,8 @@ const fillIn = async () => {
   await click('.arrival');
   await click('.departure');
   await click('.bu-stay-next');
-  act(() => {
-    nameField().value = 'Jane';
-    nameField().dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  nameField().value = 'Jane';
+  nameField().dispatchEvent(new Event('input', { bubbles: true }));
   await click('[data-focus="wood|toggle"]');
 };
 
@@ -184,11 +174,11 @@ beforeEach(() => {
   (createBooking as jest.Mock).mockReset().mockResolvedValue(booked);
   HTMLDialogElement.prototype.showModal = jest.fn();
   container = document.body.appendChild(document.createElement('div'));
-  root = createRoot(container);
+  app = null;
 });
 
 afterEach(() => {
-  act(() => root.unmount());
+  app?.destroy();
   container.remove();
 });
 
@@ -221,27 +211,18 @@ describe('changing the language while booking', () => {
 
     expect(nameField()).toBe(field);
     expect(window.__localeId__).toBe('en');
-    expect(find('[data-testid="loading"]')).toBeNull();
+    expect(find('svg animate')).toBeNull();
   });
 
   it('loads another accommodation in the new language only', async () => {
     await fillIn();
     (loadPortalSite as jest.Mock).mockReturnValue(new Promise(() => undefined));
-    const other = (locale: LocaleType) =>
-      act(async () =>
-        root.render(
-          <App
-            config={{
-              locale,
-              portalCode: 'TEST',
-              objectCode: 'HOUSE2',
-              apiUrl: 'https://api.test'
-            }}
-          />
-        )
-      );
+    const other = async (locale: LocaleType) => {
+      show(locale, 'HOUSE2');
+      await flush();
+    };
     await other('nl');
-    expect(find('[data-testid="loading"]')).not.toBeNull();
+    expect(find('svg animate')).not.toBeNull();
     expect(fetchAccommodationDetail).not.toHaveBeenCalledWith(
       expect.objectContaining({ objectCode: 'HOUSE2' })
     );
@@ -259,10 +240,8 @@ describe('changing the language while booking', () => {
     await click('.arrival');
     await click('.departure');
     const persons = () => find<HTMLSelectElement>('.calendar--picker--persons');
-    act(() => {
-      persons().value = '5';
-      persons().dispatchEvent(new Event('change'));
-    });
+    persons().value = '5';
+    persons().dispatchEvent(new Event('change'));
     await render('nl');
 
     expect(persons().value).toBe('5');
@@ -294,7 +273,7 @@ describe('changing the language while booking', () => {
     expect(createBooking).toHaveBeenCalledTimes(1);
 
     // The new form is the one that hears how it ended.
-    await act(async () => answer(booked));
+    answer(booked);
     await flush();
     expect(find('dialog')).not.toBeNull();
     expect(container.textContent).not.toContain('Creating booking...');
@@ -324,12 +303,10 @@ describe('changing the language while booking', () => {
     const [{ payload }] = (createBooking as jest.Mock).mock.calls[0];
     await render('nl');
 
-    await act(async () =>
-      refuse(
-        new CreateBookingError(422, ['Taken'], undefined, [
-          { code: 'wood', line: payload.articles[0] }
-        ])
-      )
+    refuse(
+      new CreateBookingError(422, ['Taken'], undefined, [
+        { code: 'wood', line: payload.articles[0] }
+      ])
     );
     await flush();
     expect(find('.bu-extras-notice').textContent).toContain('booking_not_made');
