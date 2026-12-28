@@ -27,20 +27,20 @@ export interface MapViewOptions {
   /** Any accommodation at the location whose map is shown. */
   objectCode: string;
   onBook: (selection: PitchSelection) => void;
-  /** What was chosen on the map that this one replaces. */
-  choice?: MapChoice;
 }
 
 /** What the visitor chose on the map. */
-export interface MapChoice {
+interface MapChoice {
   arrival: string;
   departure: string;
   persons: string;
   spotId: string | null;
 }
 
+/** For a map that replaces one, such as for another language. */
+const choices = new WeakMap<HTMLElement, { site: string; choice: MapChoice }>();
+
 export interface MapView {
-  getChoice: () => MapChoice;
   /** Prices are quoted in this currency; undefined for the portal default. */
   setCurrency: (currency?: string) => void;
   /** Ask for the availability again, e.g. after a booking. */
@@ -56,8 +56,11 @@ const PERSONS = Array.from({ length: 30 }, (_, index) => index + 1);
 
 export function mountMapView(
   container: HTMLElement,
-  { config, objectCode, onBook, choice }: MapViewOptions
+  { config, objectCode, onBook }: MapViewOptions
 ): MapView {
+  const site = JSON.stringify([config.apiUrl, config.portalCode, objectCode]);
+  const kept = choices.get(container);
+  const choice = kept?.site === site ? kept.choice : undefined;
   let map: CampingMap | null = null;
   let availability: Map<string, SpotAvailability> | null = null;
   let selected: MapSpot | null = null;
@@ -279,12 +282,6 @@ export function mountMapView(
   void load();
 
   return {
-    getChoice: () => ({
-      arrival: arrival.value,
-      departure: departure.value,
-      persons: persons.value,
-      spotId: selected?.id ?? chosenSpot
-    }),
     setCurrency(next) {
       if (next === currency) return;
       currency = next;
@@ -295,6 +292,15 @@ export function mountMapView(
     },
     destroy() {
       destroyed = true;
+      choices.set(container, {
+        site,
+        choice: {
+          arrival: arrival.value,
+          departure: departure.value,
+          persons: persons.value,
+          spotId: selected?.id ?? chosenSpot
+        }
+      });
       container.replaceChildren();
     }
   };

@@ -13,12 +13,12 @@ describe('createBookingSession', () => {
     expect(session.isSending()).toBe(true);
     session.finish(refused);
     expect(session.isSending()).toBe(false);
-    expect(session.booked()).toBeNull();
+    expect(session.booked()).toBe(false);
     expect(listener).toHaveBeenLastCalledWith(refused);
 
     unfollow();
     session.finish(booked);
-    expect(session.booked()).toBe(booked);
+    expect(session.booked()).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });

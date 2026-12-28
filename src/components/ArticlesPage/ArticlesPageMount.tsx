@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { mountArticlesPage } from './articlesPage';
-import type { CartLine } from '../../_lib/article_cart';
 import type { SettingsCurrencies } from '../../_lib/currencies';
 
 interface Props {
@@ -18,18 +17,15 @@ function ArticlesPageMount({
   currencies
 }: Props): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
-  // Of one portal; another language keeps what was added.
-  const cart = useMemo<CartLine[]>(() => [], [portalCode, apiUrl]);
 
   useEffect(
     () =>
       mountArticlesPage(
         containerRef.current!,
         { portalCode, apiUrl, locale },
-        currencies,
-        cart
+        currencies
       ),
-    [portalCode, apiUrl, locale, currencies, cart]
+    [portalCode, apiUrl, locale, currencies]
   );
 
   return <div className="bu-articles" ref={containerRef} />;

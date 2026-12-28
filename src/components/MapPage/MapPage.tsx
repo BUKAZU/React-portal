@@ -11,12 +11,7 @@ import type { AppPortalSite } from '../loadPortalSite';
 import { differenceInCalendarDays, Parse_EN_US } from '../../_lib/date_helper';
 import type { CurrencyChoice } from '../../_lib/currencies';
 import type { BuDate, PortalConfig } from '../../types';
-import {
-  mountMapView,
-  type MapChoice,
-  type MapView,
-  type PitchSelection
-} from './mapView';
+import { mountMapView, type MapView, type PitchSelection } from './mapView';
 
 interface Props {
   portalSite: AppPortalSite;
@@ -104,27 +99,20 @@ function MapPage({
   const containerRef = useRef<HTMLDivElement>(null);
   const view = useRef<MapView | null>(null);
 
-  // What was chosen on the map, and for which one; another language keeps it.
-  const site = JSON.stringify([apiUrl, portalCode, objectCode]);
-  const kept = useRef<{ site: string; choice: MapChoice } | null>(null);
-
   useEffect(() => {
     const mounted = mountMapView(containerRef.current!, {
       config: { apiUrl, portalCode, locale },
       objectCode,
-      onBook: setSelection,
-      choice: kept.current?.site === site ? kept.current.choice : undefined
+      onBook: setSelection
     });
     view.current = mounted;
-    return () => {
-      kept.current = { site, choice: mounted.getChoice() };
-      mounted.destroy();
-    };
+    return mounted.destroy;
   }, [apiUrl, portalCode, locale, objectCode]);
 
+  // Another language keeps the booking, another map does not.
   useEffect(() => {
     setSelection(null);
-  }, [site]);
+  }, [apiUrl, portalCode, objectCode]);
 
   useEffect(() => {
     view.current!.setCurrency(currency);

@@ -435,40 +435,47 @@ describe('mountMapView', () => {
   });
 });
 
-describe('mountMapView with an earlier choice', () => {
-  it('starts with the dates, persons and pitch of the map it replaces', async () => {
+describe('mountMapView in place of an earlier map', () => {
+  beforeEach(() => {
     loadMap.mockResolvedValue(map);
     loadAvailability.mockResolvedValue(free);
     container = document.body.appendChild(document.createElement('div'));
+  });
+  afterEach(() => container.remove());
+
+  const value = (name: string) =>
+    find<HTMLInputElement>(`[name="${name}"]`).value;
+
+  it('starts with its dates, persons and pitch', async () => {
     const first = mount();
     await flush();
     await chooseStay();
     choose('persons', '4');
     markers()[0].click();
-    const choice = first.getChoice();
-    expect(choice).toEqual({
-      arrival: '2027-07-01',
-      departure: '2027-07-08',
-      persons: '4',
-      spotId: 'a'
-    });
     first.destroy();
 
-    const second = mountMapView(container, {
-      config,
-      objectCode: 'H-a',
-      onBook,
-      choice
-    });
     // Also when it is replaced again before the map is in.
-    expect(second.getChoice()).toEqual(choice);
+    mount().destroy();
+    const last = mount();
     await flush();
     await flush();
-    expect(second.getChoice()).toEqual(choice);
+    expect(value('arrival')).toBe('2027-07-01');
+    expect(value('departure')).toBe('2027-07-08');
+    expect(value('persons')).toBe('4');
     expect(find<HTMLInputElement>('[name="departure"]').min).toBe('2027-07-02');
     expect(markers()[0].getAttribute('aria-pressed')).toBe('true');
     expect(detail()).toContain('84');
-    second.destroy();
-    container.remove();
+    last.destroy();
+  });
+
+  it('starts empty for another map', async () => {
+    const first = mount();
+    await flush();
+    await chooseStay();
+    first.destroy();
+
+    mountMapView(container, { config, objectCode: 'H-b', onBook });
+    expect(value('arrival')).toBe('');
+    expect(value('persons')).toBe('2');
   });
 });

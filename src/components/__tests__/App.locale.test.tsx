@@ -224,6 +224,50 @@ describe('changing the language while booking', () => {
     expect(find('[data-testid="loading"]')).toBeNull();
   });
 
+  it('loads another accommodation in the new language only', async () => {
+    await fillIn();
+    (loadPortalSite as jest.Mock).mockReturnValue(new Promise(() => undefined));
+    const other = (locale: LocaleType) =>
+      act(async () =>
+        root.render(
+          <App
+            config={{
+              locale,
+              portalCode: 'TEST',
+              objectCode: 'HOUSE2',
+              apiUrl: 'https://api.test'
+            }}
+          />
+        )
+      );
+    await other('nl');
+    expect(find('[data-testid="loading"]')).not.toBeNull();
+    expect(fetchAccommodationDetail).not.toHaveBeenCalledWith(
+      expect.objectContaining({ objectCode: 'HOUSE2' })
+    );
+
+    // Nothing of the new one is on screen, so a failure has to be shown.
+    (loadPortalSite as jest.Mock).mockRejectedValue(new Error('gone'));
+    await other('de');
+    await flush();
+    expect(find('.bukazu-error-message').textContent).toContain('gone');
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the number of persons chosen on the calendar', async () => {
+    await render('en');
+    await click('.arrival');
+    await click('.departure');
+    const persons = () => find<HTMLSelectElement>('.calendar--picker--persons');
+    act(() => {
+      persons().value = '5';
+      persons().dispatchEvent(new Event('change'));
+    });
+    await render('nl');
+
+    expect(persons().value).toBe('5');
+  });
+
   it('keeps the page when the new language fails to load', async () => {
     await fillIn();
     (loadPortalSite as jest.Mock).mockRejectedValue(new Error('offline'));
@@ -257,10 +301,12 @@ describe('changing the language while booking', () => {
     expect(submitButton().disabled).toBe(true);
   });
 
-  it('does not book the same stay twice', async () => {
+  it('does not book the same stay twice, or price it again', async () => {
     await fillIn();
     await submit();
+    const asked = (fetchPrice as jest.Mock).mock.calls.length;
     await render('nl');
+    expect(fetchPrice).toHaveBeenCalledTimes(asked);
 
     expect(submitButton().disabled).toBe(true);
     expect(find('dialog')).not.toBeNull();

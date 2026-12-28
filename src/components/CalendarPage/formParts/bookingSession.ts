@@ -5,7 +5,7 @@ import {
 } from '../../ArticlesPage/extrasView';
 import type { BookingFailure } from './submitBooking';
 
-/** How sending the booking ended. */
+/** How sending a booking ended. */
 export interface Outcome {
   result: CreateBookingResponse | BookingFailure;
   /** The guest is on the way to another page. */
@@ -20,8 +20,8 @@ export interface BookingSession {
   /** The articles the guest added. */
   readonly extras: ExtrasMemory;
   isSending: () => boolean;
-  /** How the booking ended, once the stay is booked. */
-  booked: () => Outcome | null;
+  /** Whether the stay is booked. */
+  booked: () => boolean;
   startSending: () => void;
   /** Ends the sending and tells whoever follows. */
   finish: (outcome: Outcome) => void;
@@ -32,7 +32,7 @@ export interface BookingSession {
 export function createBookingSession(): BookingSession {
   const listeners = new Set<(outcome: Outcome) => void>();
   let sending = false;
-  let booked: Outcome | null = null;
+  let booked = false;
 
   return {
     extras: createExtrasMemory(),
@@ -43,7 +43,7 @@ export function createBookingSession(): BookingSession {
     },
     finish(outcome) {
       sending = false;
-      if (!('refusal' in outcome.result)) booked = outcome;
+      if (!('refusal' in outcome.result)) booked = true;
       listeners.forEach((listener) => listener(outcome));
     },
     follow(listener) {

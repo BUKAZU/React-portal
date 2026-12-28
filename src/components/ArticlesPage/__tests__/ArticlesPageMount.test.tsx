@@ -28,18 +28,8 @@ describe('ArticlesPageMount', () => {
         apiUrl: 'https://a.test',
         locale: 'en'
       },
-      undefined,
-      []
+      undefined
     );
-    const cart = (mountArticlesPage as jest.Mock).mock.calls[0][3];
-
-    // Another language builds the page anew, with what was added.
-    act(() =>
-      root.render(
-        <ArticlesPageMount portalCode="P" apiUrl="https://a.test" locale="nl" />
-      )
-    );
-    expect((mountArticlesPage as jest.Mock).mock.calls[1][3]).toBe(cart);
 
     act(() => root.unmount());
     expect(unmount).toHaveBeenCalled();

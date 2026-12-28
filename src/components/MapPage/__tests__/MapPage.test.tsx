@@ -25,8 +25,7 @@ jest.mock('../../CalendarPage/bookingPageView', () => ({
 const view = {
   setCurrency: jest.fn(),
   refresh: jest.fn(),
-  destroy: jest.fn(),
-  getChoice: jest.fn()
+  destroy: jest.fn()
 };
 
 describe('MapPage', () => {
@@ -109,10 +108,8 @@ describe('MapPage', () => {
 });
 
 describe('MapPage in another language', () => {
-  it('keeps the booking and the choice on the map', () => {
+  it('keeps the booking', () => {
     jest.clearAllMocks();
-    const choice = { arrival: '2027-07-01' };
-    view.getChoice.mockReturnValue(choice);
     (mountMapView as jest.Mock).mockReturnValue(view);
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -152,13 +149,11 @@ describe('MapPage in another language', () => {
     );
 
     render('nl');
-    expect(options().choice).toBe(choice);
     expect(container.querySelector('.back')).not.toBeNull();
     expect(mockSeen.mock.lastCall![0].config.locale).toBe('nl');
 
     // Another map starts empty.
     render('nl', 'C');
-    expect(options().choice).toBeUndefined();
     expect(container.querySelector('.back')).toBeNull();
     act(() => root.unmount());
   });

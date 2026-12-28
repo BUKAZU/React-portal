@@ -71,10 +71,12 @@ function mountCalendar(
       house,
       arrivalDate,
       departureDate,
-      persons,
+      persons: booking.chosenPersons ?? persons,
       config,
       currency,
       onReset: () => dispatch({ type: 'reset' }),
+      onPersons: (chosen) =>
+        dispatch({ type: 'choose_persons', persons: chosen }),
       onStart: (chosen) => dispatch({ type: 'start', persons: chosen })
     };
   };

@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => container.remove());
 
 /** The field on a form that keeps the code. */
-function renderDiscountCode() {
+function renderDiscountCode(entered = '') {
   const form = (code: string): FormState => ({
     values: { discount_code: code } as unknown as FormState['values'],
     errors: {},
@@ -35,7 +35,7 @@ function renderDiscountCode() {
       field.sync(state);
     }
   });
-  let state = form('');
+  let state = form(entered);
   const field = createDiscountCodeField(
     () => state,
     () => ({
@@ -324,4 +324,13 @@ describe('createDiscountCodeField – incomplete results', () => {
       );
     }
   );
+});
+
+describe('createDiscountCodeField with a code from an earlier view', () => {
+  it('looks it up right away', async () => {
+    renderDiscountCode('SUMMER');
+    await settle();
+
+    expect(container.querySelector('.bu_discount_code')).not.toBeNull();
+  });
 });

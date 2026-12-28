@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Loading from './icons/loading.svg';
 
 import SearchPage from './SearchPage/SearchPage';
@@ -15,7 +15,7 @@ import { FiltersType } from './SearchPage/filters/filter_types';
 import type { ColorsType, PortalConfig } from '../types';
 import { loadPortalSite, type AppPortalSite } from './loadPortalSite';
 import { loadTranslations } from '../intl';
-import { reportError } from '../_lib/sentry';
+import { reportedMessages } from './Error/apiErrorView';
 import type { LocaleType } from '../types';
 
 interface Props {
@@ -55,7 +55,7 @@ function PortalPage({
 
   if (pageType === 'articles') {
     return (
-      <ErrorBoundary key="articles">
+      <ErrorBoundary key="articles" resetKey={locale}>
         <ArticlesPageMount
           portalCode={portalCode}
           apiUrl={apiUrl}
@@ -68,7 +68,7 @@ function PortalPage({
 
   if (pageType === 'map') {
     return (
-      <ErrorBoundary key="map" resetKey={objectCode}>
+      <ErrorBoundary key="map" resetKey={`${objectCode} ${locale}`}>
         <MapPage portalSite={portalSite} config={config} currency={currency} />
         <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
       </ErrorBoundary>
@@ -77,7 +77,7 @@ function PortalPage({
 
   if (!objectCode) {
     return (
-      <ErrorBoundary key="search">
+      <ErrorBoundary key="search" resetKey={locale}>
         <SearchPage
           PortalSite={portalSite}
           config={config}
@@ -91,7 +91,7 @@ function PortalPage({
 
   if (pageType === 'reviews') {
     return (
-      <ErrorBoundary key="reviews" resetKey={objectCode}>
+      <ErrorBoundary key="reviews" resetKey={`${objectCode} ${locale}`}>
         <ReviewsPageMount
           objectCode={objectCode}
           portalCode={portalCode}
@@ -103,7 +103,7 @@ function PortalPage({
   }
 
   return (
-    <ErrorBoundary key="calendar" resetKey={objectCode}>
+    <ErrorBoundary key="calendar" resetKey={`${objectCode} ${locale}`}>
       <PlainViewHost
         mount={mountCalendarPage}
         props={{ portalSite, config, currency }}
@@ -134,10 +134,17 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
   ]);
   const request = JSON.stringify([page, locale]);
 
+  // In another language, only the same accommodation and page stay on screen:
+  // anything else would first be shown in the old language.
+  const subject = JSON.stringify([objectCode, pageType]);
+  const onScreen = useRef<string | null>(null);
+
   useEffect(() => {
     let isMounted = true;
     const isShown = (shown: AppState): boolean =>
-      shown.status === 'ready' && shown.page === page;
+      shown.status === 'ready' &&
+      shown.page === page &&
+      onScreen.current !== null;
     setState((shown) => (isShown(shown) ? shown : { status: 'loading' }));
 
     const translationsPromise = loadTranslations(locale);
@@ -173,7 +180,8 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
           window.__localeId__ = locale;
           return { status: 'error', page, request, error: wrappedError };
         });
-        reportError(wrappedError);
+        // Once per error, also when `ApiError` shows it.
+        reportedMessages(wrappedError);
       });
 
     return () => {
@@ -185,9 +193,15 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
     return <ApiError errors={state.error} />;
   }
 
-  if (state.status !== 'ready' || state.page !== page) {
+  if (
+    state.status !== 'ready' ||
+    state.page !== page ||
+    (state.locale !== locale && onScreen.current !== subject)
+  ) {
+    onScreen.current = null;
     return <Loading />;
   }
+  onScreen.current = subject;
 
   const portalSite = state.portalSite;
 

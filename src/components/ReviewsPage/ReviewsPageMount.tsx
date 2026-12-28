@@ -50,6 +50,11 @@ function ReviewsPageMount({
   locale
 }: Props): JSX.Element {
   const [state, setState] = useState<ReviewsPageState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  // A failed request is tried again in another language.
+  useEffect(() => {
+    if (state.status === 'error') setAttempt((previous) => previous + 1);
+  }, [locale]);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -83,7 +88,7 @@ function ReviewsPageMount({
     return () => {
       isMounted = false;
     };
-  }, [portalCode, objectCode, apiUrl]);
+  }, [portalCode, objectCode, apiUrl, attempt]);
 
   function handleLoadMore() {
     if (state.status !== 'ready') return;

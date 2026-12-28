@@ -328,17 +328,21 @@ function buildForm(
       'refusal' in result
         ? null
         : pageAfterBooking(result, portalSite.bookingFormConfiguration, locale);
-    // Also when the guest left the form: the booking is there to be paid.
-    if (page) redirectTo(page);
-    // This view may have been replaced, so whichever follows now shows it.
-    session.finish({ result, redirecting: !!page });
+    try {
+      // Also when the guest left the form: the booking is there to be paid.
+      if (page) redirectTo(page);
+    } finally {
+      // This view may have been replaced, so whichever follows now shows it.
+      session.finish({ result, redirecting: !!page });
+    }
   }
 
   function showOutcome(outcome: Outcome): void {
-    const { result } = outcome;
+    const { result, redirecting } = outcome;
     apply();
     if (!('refusal' in result)) {
-      showBooked(outcome);
+      openDialog(createSuccessMessage(!!props.pitch));
+      if (!redirecting) returnTimer = setTimeout(goBack, RETURN_AFTER);
       return;
     }
     if (result.refusal) extras.refuse(result.refusal);
@@ -346,11 +350,6 @@ function buildForm(
     if (result.error) {
       errorDialog = openDialog(createApiError(result.error), closeError);
     }
-  }
-
-  function showBooked({ redirecting }: Outcome): void {
-    openDialog(createSuccessMessage(!!props.pitch));
-    if (!redirecting) returnTimer = setTimeout(goBack, RETURN_AFTER);
   }
 
   // --- The elements ---
@@ -675,8 +674,6 @@ function buildForm(
   cleanups.push(store.subscribe(() => apply()));
   cleanups.push(session.follow(showOutcome));
   apply();
-  const booked = session.booked();
-  if (booked) showBooked(booked);
 
   return (next) => {
     const { portalSite } = props;

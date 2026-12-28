@@ -508,6 +508,29 @@ describe('ReviewsPage requests that fail or arrive late', () => {
     mockedLoadReviewsHouse.mockReset();
   });
 
+  it('tries a failed request again in another language', async () => {
+    mockedLoadReviewsHouse
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(morePages);
+    const render = (locale: string) =>
+      act(async () => {
+        root.render(
+          <ReviewsPageMount
+            objectCode="HOUSE1"
+            portalCode="PORTAL1"
+            locale={locale}
+          />
+        );
+      });
+    await render('en');
+    await settle();
+    await render('nl');
+    await settle();
+
+    expect(container.querySelector('[data-testid="error"]')).toBeNull();
+    expect(mockedLoadReviewsHouse).toHaveBeenCalledTimes(2);
+  });
+
   it('shows an error for a rejection that is not an Error', async () => {
     mockedLoadReviewsHouse.mockRejectedValue('boom');
     await renderPage();

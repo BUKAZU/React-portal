@@ -231,6 +231,9 @@ export function mountBookingPage(
   }
 
   function sync(): void {
+    // The stay is taken by now, so asking its price again could only fail: the
+    // booked form stays as it is.
+    if (store?.session.booked()) return;
     const { config, currency, booking } = props;
     const next = JSON.stringify([
       config.apiUrl,

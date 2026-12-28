@@ -83,6 +83,9 @@ export function createDiscountCodeField(
     }
   };
   input.addEventListener('blur', () => lookUp(input.value.trim()));
+  // A code entered in an earlier view shows again whether it is any good.
+  const entered = form().values.discount_code;
+  if (entered) void lookUp(entered.trim());
 
   return { node, sync: bindControl(input, 'discount_code', form) };
 }
