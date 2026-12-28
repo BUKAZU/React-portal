@@ -1,7 +1,10 @@
 import type { LocaleType } from '../../../types';
 import type { BookingPageProps } from '../../CalendarPage/bookingPageView';
+import { reportError } from '../../../_lib/sentry';
 import { mountMapPage, type MapPageProps } from '../mapPageView';
 import type { MapViewOptions } from '../mapView';
+
+jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
 
 // The map and the form have tests of their own; here they only show which one
 // is on.
@@ -169,6 +172,15 @@ describe('booking a pitch', () => {
     }
   );
 
+  it('closes the form of an earlier pick', () => {
+    pickPitch();
+
+    expect(mockForm.mount).toHaveBeenCalledTimes(2);
+    expect(mockForm.destroy).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll('form')).toHaveLength(1);
+    expect(mapScreen().hidden).toBe(true);
+  });
+
   it('keeps the form when something else changes in the booking', () => {
     formProps().dispatch({ type: 'choose_persons', persons: 5 });
 
@@ -200,6 +212,32 @@ describe('booking a pitch', () => {
     expect(mapScreen().hidden).toBe(false);
     expect(mapOptions().objectCode).toBe('C');
     expect(mockForm.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('a form that does not open', () => {
+  const error = new Error('broken form');
+  const alert = () => container.querySelector('[role="alert"]');
+
+  beforeEach(() => {
+    mockForm.mount.mockImplementationOnce(() => {
+      throw error;
+    });
+    pickPitch();
+  });
+
+  it('is reported, and leaves the map there with a message', () => {
+    expect(reportError).toHaveBeenCalledWith(error);
+    expect(mapScreen().hidden).toBe(false);
+    expect(alert()!.textContent).toMatch(/something went wrong/i);
+  });
+
+  it('can be tried again', () => {
+    pickPitch();
+
+    expect(alert()).toBeNull();
+    expect(form()).not.toBeNull();
+    expect(mapScreen().hidden).toBe(true);
   });
 });
 

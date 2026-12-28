@@ -1,7 +1,9 @@
 import type { CurrencyChoice } from '../../_lib/currencies';
 import { differenceInCalendarDays, Parse_EN_US } from '../../_lib/date_helper';
 import { el } from '../../_lib/dom';
+import { reportError } from '../../_lib/sentry';
 import { whenChanged } from '../../_lib/when_changed';
+import { t } from '../../intl';
 import type { BuDate, PortalConfig } from '../../types';
 import {
   mountBookingPage,
@@ -114,16 +116,31 @@ export function mountMapPage(
   function closeBooking(): void {
     booking?.destroy();
     booking = null;
+    // Also takes away the message of a form that did not open.
+    bookingHost.replaceChildren();
     mapScreen.hidden = false;
   }
 
   function book(selection: PitchSelection): void {
-    mapScreen.hidden = true;
-    booking = mountPitchBooking(bookingHost, props, selection, () => {
-      closeBooking();
-      // The pitch may be taken by now.
-      map?.refresh();
-    });
+    closeBooking();
+    try {
+      booking = mountPitchBooking(bookingHost, props, selection, () => {
+        closeBooking();
+        // The pitch may be taken by now.
+        map?.refresh();
+      });
+      mapScreen.hidden = true;
+    } catch (error) {
+      // No error boundary sees an error from a click, so the map stays.
+      reportError(error as Error);
+      bookingHost.replaceChildren(
+        el(
+          'p',
+          { class: 'bukazu-error-message', role: 'alert' },
+          t('something_went_wrong_please_try_again')
+        )
+      );
+    }
   }
 
   function sync(): void {
