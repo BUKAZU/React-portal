@@ -27,9 +27,11 @@ jest.mock('../CalendarPage/calendarPageView', () => ({
     return { update: mockCalendarPage, destroy: () => node.replaceChildren() };
   }
 }));
-jest.mock('../ReviewsPage/ReviewsPageMount', () => () => (
-  <div data-testid="reviews-page" />
-));
+const mockReviewsPage = jest.fn();
+jest.mock('../ReviewsPage/ReviewsPageMount', () => (props: unknown) => {
+  mockReviewsPage(props);
+  return <div data-testid="reviews-page" />;
+});
 jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
@@ -367,6 +369,43 @@ describe('App page routing', () => {
     await renderApp('OBJ1', 'map');
     expect(container.querySelector('[data-testid="map-page"]')).not.toBeNull();
     consoleError.mockRestore();
+  });
+
+  it.each([
+    ['calendar', undefined, mockCalendarPage, 'calendar-page'],
+    ['map', 'map', mockMapPage, 'map-page'],
+    ['reviews', 'reviews', mockReviewsPage, 'reviews-page']
+  ])(
+    'shows the %s of the next accommodation after a crash',
+    async (_name, pageType, page, testId) => {
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      page.mockImplementation(() => {
+        throw new Error('broken page');
+      });
+      await renderApp('OBJ1', pageType);
+      expect(container.textContent).toContain('Something went wrong');
+
+      page.mockReset();
+      await renderApp('OBJ2', pageType);
+      expect(
+        container.querySelector(`[data-testid="${testId}"]`)
+      ).not.toBeNull();
+      consoleError.mockRestore();
+    }
+  );
+
+  it('keeps a working calendar mounted for the next accommodation', async () => {
+    await renderApp('OBJ1');
+    const calendar = container.querySelector('[data-testid="calendar-page"]');
+
+    await renderApp('OBJ2');
+
+    expect(container.querySelector('[data-testid="calendar-page"]')).toBe(
+      calendar
+    );
+    expect(mockCalendarPage.mock.lastCall![0].config.objectCode).toBe('OBJ2');
   });
 
   it('waits for the settings of the search before showing it', async () => {

@@ -32,6 +32,32 @@ describe('search storage', () => {
     }
   );
 
+  it('leaves out stored values of the wrong type', () => {
+    window.localStorage.setItem(
+      'bukazuFilters',
+      JSON.stringify({
+        countries: 12,
+        regions: ['5', 6, null, {}],
+        cities: [],
+        properties: 5,
+        arrival_date: ['2026-07-01'],
+        persons_min: null,
+        extra_search: { a: 1 },
+        category_3: '8'
+      })
+    );
+    expect(readStoredFilters()).toEqual({
+      countries: '12',
+      regions: ['5', 6],
+      category_3: '8'
+    });
+  });
+
+  it('keeps a list of properties', () => {
+    storeFilters({ properties: ['1', '2'] });
+    expect(readStoredFilters()).toEqual({ properties: ['1', '2'] });
+  });
+
   it.each(['nonsense', '-2'])('ignores a page it cannot use: %s', (stored) => {
     window.localStorage.setItem('bukazuActivePage', stored);
     expect(readStoredPage()).toBe(0);

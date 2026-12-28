@@ -29,7 +29,8 @@ type AppState =
 
 /**
  * The page that was asked for, once the portal settings are in. Each boundary
- * has a key, so a page that crashed does not take the next one down with it.
+ * has a key, so a page that crashed does not take the next one down with it,
+ * and neither does one accommodation the next.
  */
 function PortalPage({
   pageType,
@@ -56,7 +57,7 @@ function PortalPage({
 
   if (pageType === 'map') {
     return (
-      <ErrorBoundary key="map">
+      <ErrorBoundary key="map" resetKey={objectCode}>
         <MapPage portalSite={portalSite} config={config} currency={currency} />
         <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
       </ErrorBoundary>
@@ -79,16 +80,18 @@ function PortalPage({
 
   if (pageType === 'reviews') {
     return (
-      <ReviewsPageMount
-        objectCode={objectCode}
-        portalCode={portalCode}
-        apiUrl={apiUrl}
-      />
+      <ErrorBoundary key="reviews" resetKey={objectCode}>
+        <ReviewsPageMount
+          objectCode={objectCode}
+          portalCode={portalCode}
+          apiUrl={apiUrl}
+        />
+      </ErrorBoundary>
     );
   }
 
   return (
-    <ErrorBoundary key="calendar">
+    <ErrorBoundary key="calendar" resetKey={objectCode}>
       <PlainViewHost
         mount={mountCalendarPage}
         props={{ portalSite, config, currency }}

@@ -117,6 +117,18 @@ function Results({
         if (controller.signal.aborted) {
           return;
         }
+        // A remembered page can be past the end by now. Without results there
+        // may be no page buttons either, so go to the last page there is.
+        const { total_count } = response.meta;
+        const lastPage = Math.ceil(total_count / limit) - 1;
+        if (
+          response.items.length === 0 &&
+          total_count > 0 &&
+          lastPage < activePage
+        ) {
+          onPageChange(lastPage);
+          return;
+        }
         setState({ status: 'ready', response });
         resultCount.current = response.meta.total_count;
         trackSettledSearch();
