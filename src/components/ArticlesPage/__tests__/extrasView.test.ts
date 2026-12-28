@@ -120,7 +120,22 @@ describe('extras section of the booking form', () => {
     expect(few.codes()).toEqual(['boat']);
   });
 
+  it('words the deposit of a pay-on-site article as paid there', async () => {
+    price.mockResolvedValue(
+      quote({ deposit_total: '50', pay_on_site: true, due_online: '0' })
+    );
+    const { item, click } = create();
+    click(item('boat'), 'Add');
+    await flush();
+
+    expect(item('boat').textContent).toContain('To pay on site');
+    expect(item('boat').textContent).toContain(
+      'A deposit of €50.00 is paid on'
+    );
+  });
+
   it('adds a rental for a day of the stay and can change it', async () => {
+    price.mockResolvedValue(quote({ deposit_total: '50' }));
     const { item, click, lines, incomplete, codes } = create();
     click(item('boat'), 'Add');
     expect(incomplete()).toEqual(['boat']);

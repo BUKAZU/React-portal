@@ -93,12 +93,16 @@ describe('article order view', () => {
   });
 
   it('shows price, deposit and country list for the chosen period', async () => {
+    price.mockResolvedValue(
+      quote({ deposit_total: '50', total: '75', due_online: '75' })
+    );
     const { view, submit, chip, $, onBack } = create();
     await flush();
 
     expect(submit().disabled).toBe(false);
     expect(view.textContent).toContain('€25.00');
-    expect(view.textContent).toContain('A deposit of €50.00');
+    expect(view.textContent).toContain('A deposit of €50.00 is part of');
+    expect(view.textContent).toContain('Pay now€75.00');
     expect(chip('11:00').getAttribute('aria-pressed')).toBe('true');
     expect($('option[value=NL]')).not.toBeNull();
     $<HTMLButtonElement>('.bu-link-button').click();
@@ -379,10 +383,14 @@ describe('article order view', () => {
       amount: 10,
       currency: 'EUR',
       deposit: 5,
-      depositCurrency: 'EUR',
+      dueOnline: 15,
+      dueOnSite: 0,
       terms: 'Dry only'
     };
     const cart = [earlier, { ...earlier, id: '2', period: 'Fri' }];
+    price.mockResolvedValue(
+      quote({ deposit_total: '50', total: '75', due_online: '75' })
+    );
     const onAdd = jest.fn();
     const view = createOrderView({
       config,
@@ -402,7 +410,9 @@ describe('article order view', () => {
     });
     await flush();
     const summary = view.querySelector('.bu-article-summary')!;
+    // Prices 10 + 10 + 25, and with the deposits on top what is paid now.
     expect(summary.textContent).toContain('€45.00');
+    expect(summary.textContent).toContain('Pay now€105.00');
     expect(summary.textContent).toContain('A deposit of €60.00');
     expect(view.querySelector('.bu-article-bar')!.textContent).toContain(
       '3 articles'
@@ -411,6 +421,7 @@ describe('article order view', () => {
 
     summary.querySelector<HTMLButtonElement>('.bu-link-button')!.click();
     expect(summary.textContent).toContain('€35.00');
+    expect(summary.textContent).toContain('Pay now€90.00');
 
     summary.querySelector<HTMLButtonElement>('.bu-extra-secondary')!.click();
     expect(onAdd).toHaveBeenCalledWith(
@@ -434,7 +445,8 @@ describe('article order view', () => {
       amount: 10,
       currency: 'EUR',
       deposit: 5,
-      depositCurrency: 'EUR',
+      dueOnline: 15,
+      dueOnSite: 0,
       terms: null
     };
     const cart = [line];
@@ -488,7 +500,13 @@ describe('article order view', () => {
     expect(view.textContent).not.toContain('Duration');
   });
 
-  it('adds up deposits per currency', async () => {
+  const summaryRows = (view: HTMLElement) =>
+    Array.from(
+      view.querySelectorAll('.bu-article-totals .bu-article-total'),
+      (row) => Array.from(row.children, (cell) => cell.textContent)
+    );
+
+  it('shows what is paid now and what on site', async () => {
     const line = {
       id: '1',
       code: 'a',
@@ -498,21 +516,79 @@ describe('article order view', () => {
       amount: 10,
       currency: 'EUR',
       deposit: 20,
-      depositCurrency: 'GBP',
+      dueOnline: 30,
+      dueOnSite: 0,
       terms: null
+    };
+    const onSite = {
+      ...line,
+      id: '2',
+      title: 'B',
+      deposit: 50,
+      dueOnline: 0,
+      dueOnSite: 60
     };
     const view = createOrderView({
       config,
       isActive: () => true,
       choice: { date: tomorrow, time: '11:00', minutes: 120, quantity: 1 },
-      cart: [line, { ...line, id: '2', depositCurrency: 'EUR', deposit: 50 }],
+      cart: [line, onSite],
       onAdd: jest.fn(),
       onRemove: jest.fn(),
       onBack: jest.fn(),
       onPlaced: jest.fn()
     });
     await flush();
-    expect(view.textContent).toContain('£20.00 + €50.00');
+    expect(summaryRows(view)).toEqual([
+      ['Price (incl. VAT)', '€20.00'],
+      ['Deposit', '€70.00'],
+      ['To pay on site', '€60.00'],
+      ['Pay now', '€30.00']
+    ]);
+    expect(view.textContent).toContain(
+      'A deposit of €20.00 is part of the payment'
+    );
+    expect(view.textContent).toContain('A deposit of €50.00 is paid on site');
+    expect(view.querySelector('.bu-article-bar strong')?.textContent).toBe(
+      'Pay now €30.00 · To pay on site €60.00'
+    );
+    const added = view.querySelectorAll('.bu-article-lines > div');
+    expect(added[0].textContent).not.toContain('To pay on site');
+    expect(added[1].textContent).toContain('To pay on site');
+  });
+
+  it('keeps a pay-on-site article out of what is paid now', async () => {
+    price.mockResolvedValue(
+      quote({
+        total: '25',
+        pay_on_site: true,
+        due_online: '0',
+        due_on_site: '25'
+      })
+    );
+    const { view } = create();
+    await flush();
+    expect(summaryRows(view)).toEqual([
+      ['Price (incl. VAT)', '€25.00'],
+      ['To pay on site', '€25.00'],
+      ['Pay now', '€0.00']
+    ]);
+    expect(view.querySelector('.bu-article-bar strong')?.textContent).toBe(
+      'Pay now €0.00 · To pay on site €25.00'
+    );
+    // Nothing to pay online, so the buttons do not promise a payment.
+    expect(
+      Array.from(
+        view.querySelectorAll('[type=submit]'),
+        (button) => button.textContent
+      )
+    ).toEqual(['Order', 'Order']);
+  });
+
+  it('shows one total without a deposit or on-site amount', async () => {
+    const { view } = create();
+    await flush();
+    expect(summaryRows(view)).toEqual([['Total (incl. VAT)', '€25.00']]);
   });
 });
 
@@ -528,7 +604,8 @@ describe('article order view with the same rental in the order', () => {
     amount: 25,
     currency: 'EUR',
     deposit: 0,
-    depositCurrency: 'EUR',
+    dueOnline: 0,
+    dueOnSite: 0,
     terms: null
   });
 

@@ -60,10 +60,43 @@ function lineRow(
       {},
       `${line.quantity} × ${line.name}`,
       when ? el('br') : null,
-      when
+      when,
+      line.on_site ? el('br') : null,
+      line.on_site
+        ? el('span', { class: 'bu-article-muted' }, t('to_pay_on_site'))
+        : null
     ),
     el('span', {}, money(line.sub_total, order.currency))
   );
+}
+
+/** What is paid online and on site, each with the deposit that is part of it. */
+function totalRows(order: Order): HTMLElement[] {
+  const row = (
+    label: string,
+    amount: number | string,
+    tag: 'span' | 'strong'
+  ) =>
+    el(
+      'div',
+      { class: 'bu-article-total' },
+      el(tag, {}, t(label)),
+      el(tag, {}, money(amount, order.currency))
+    );
+  const depositRow = (onSite: boolean): HTMLElement[] => {
+    const held = order.lines
+      .filter((line) => line.line_type === 'deposit' && line.on_site === onSite)
+      .reduce((sum, line) => sum + Number(line.sub_total), 0);
+    return held > 0 ? [row('of_which_deposit', held, 'span')] : [];
+  };
+  const onSite = Number(order.on_site_total) > 0;
+  const split = onSite || Number(order.deposit_total) > 0;
+  return [
+    row(split ? 'total_online' : 'total_incl_vat', order.total, 'strong'),
+    ...depositRow(false),
+    ...(onSite ? [row('to_pay_on_site', order.on_site_total, 'strong')] : []),
+    ...depositRow(true)
+  ];
 }
 
 export function createStatusView({
@@ -125,12 +158,7 @@ export function createStatusView({
         {},
         el('strong', {}, t('order_number', { number: order.order_nr })),
         ...order.lines.map((line) => lineRow(order, line, known)),
-        el(
-          'div',
-          { class: 'bu-article-total' },
-          el('strong', {}, t('total_incl_vat')),
-          el('strong', {}, money(order.total, order.currency))
-        )
+        ...totalRows(order)
       ),
       ...(state === 'pending' && Number(order.balance_due) > 0 ? [pay] : []),
       done(t('order_something_else'))

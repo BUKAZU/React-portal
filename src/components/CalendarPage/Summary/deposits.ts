@@ -14,6 +14,16 @@ function depositsIn(costs: CostType[], totals: CostType[]): CostType[] {
   return rows;
 }
 
+/** Article lines that are paid with the booking, or those paid at the location. */
+export function articleCosts(
+  prices: PricesType,
+  onSite: boolean
+): NonNullable<PricesType['article_costs']> {
+  return (prices.article_costs ?? []).filter(
+    (cost) => Boolean(cost.on_site) === onSite
+  );
+}
+
 /** Deposit rows with a positive amount, required costs before optional ones. */
 export function depositRows(prices: PricesType): CostType[] {
   const { required_costs, optional_costs } = prices.total_costs;
@@ -42,6 +52,8 @@ export function finalTotal(prices: PricesType): FinalTotal | null {
   return {
     amount,
     includesDeposit:
-      prices.amount_due !== undefined && depositRows(prices).length > 0
+      prices.amount_due !== undefined &&
+      (depositRows(prices).length > 0 ||
+        articleCosts(prices, false).some((cost) => cost.deposit > 0))
   };
 }

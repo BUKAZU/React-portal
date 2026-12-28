@@ -97,6 +97,60 @@ describe('order status view', () => {
     expect(view.querySelectorAll('br')).toHaveLength(1);
   });
 
+  it('marks on-site lines and splits the deposit over both totals', async () => {
+    const [line] = order().lines;
+    const held = {
+      ...line,
+      name: 'Deposit: Boat',
+      line_type: 'deposit' as const,
+      sub_total: '50',
+      starts_at: null,
+      ends_at: null
+    };
+    read.mockResolvedValue(
+      order({
+        total: '75',
+        deposit_total: '100',
+        on_site_total: '75',
+        lines: [
+          line,
+          held,
+          { ...line, on_site: true },
+          { ...held, on_site: true }
+        ]
+      })
+    );
+    const { view } = create();
+    await flush();
+    const rows = Array.from(view.querySelectorAll('.bu-article-total'));
+    expect(
+      rows.map((row) => row.querySelector('.bu-article-muted')?.textContent)
+    ).toEqual([
+      undefined,
+      undefined,
+      'To pay on site',
+      'To pay on site',
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    ]);
+    expect(rows.slice(4).map((row) => row.textContent)).toEqual([
+      'Total to pay online€75.00',
+      'Of which deposit€50.00',
+      'To pay on site€75.00',
+      'Of which deposit€50.00'
+    ]);
+  });
+
+  it('shows only the total without a deposit or on-site amount', async () => {
+    const { view } = create();
+    await flush();
+    const rows = view.querySelectorAll('.bu-article-total');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].textContent).toBe('Total (incl. VAT)€25.00');
+  });
+
   it('polls a pending order until it is confirmed', async () => {
     read.mockResolvedValueOnce(pending).mockResolvedValueOnce(pending);
     const { view } = create();

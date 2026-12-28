@@ -34,6 +34,7 @@ import { el } from '../../_lib/dom';
 import {
   chips,
   dateLabel,
+  depositNote,
   durationLabel,
   errorMessage,
   field,
@@ -816,7 +817,7 @@ export function createExtrasView({
             })
           : t('for_whole_stay');
     }
-    const deposit = Number(article.deposit_amount) * pick.quantity;
+    const deposit = Number(pick.quote?.deposit_total);
     const problem = problemOf(pick, { bookable, earlier });
 
     return el(
@@ -881,13 +882,14 @@ export function createExtrasView({
             )
           : null
       ),
+      pick.quote?.pay_on_site
+        ? el('span', { class: 'bu-article-muted' }, t('to_pay_on_site'))
+        : null,
       deposit > 0
         ? el(
             'span',
             { class: 'bu-article-muted' },
-            t('article_deposit_note', {
-              amount: money(deposit, article.currency)
-            })
+            depositNote(deposit, pick.quote!.currency, pick.quote!.pay_on_site)
           )
         : null
     );

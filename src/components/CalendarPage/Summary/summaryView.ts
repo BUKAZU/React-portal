@@ -20,7 +20,7 @@ import { calendarIcon, imageIcon, infoIcon } from '../../icons/plain';
 import type { HouseType } from '../../../types';
 import type { PossibleValues } from '../formParts/form_types';
 import type { PricesType } from './cost_types';
-import { finalTotal } from './deposits';
+import { articleCosts, finalTotal } from './deposits';
 import {
   depositRows,
   insuranceAndRequiredRows,
@@ -88,15 +88,8 @@ export function costSection(rows: Node[], heading?: string): HTMLDivElement {
   );
 }
 
-function rowsSection(
-  rows: CostRowData[],
-  currency: string,
-  heading?: string
-): HTMLDivElement {
-  return costSection(
-    rows.map((row) => costRow(row, currency)),
-    heading
-  );
+function rowsSection(rows: CostRowData[], currency: string): HTMLDivElement {
+  return costSection(rows.map((row) => costRow(row, currency)));
 }
 
 /** What an article line covers: its times, or the whole stay. */
@@ -135,27 +128,61 @@ function articlePeriod(
   );
 }
 
-/** The articles booked with the stay, or null when there are none. */
+function articleRows(
+  costs: ArticleCost[],
+  prices: PricesType,
+  articles: Article[]
+): HTMLElement[] {
+  return costs.map((cost) =>
+    el(
+      'tr',
+      {},
+      el(
+        'td',
+        {},
+        `${cost.quantity} × ${cost.name}`,
+        articlePeriod(cost, prices, articles)
+      ),
+      el('td', { class: 'price' }, money(cost.amount, prices.currency))
+    )
+  );
+}
+
+/** The deposits of article lines, named after the line they belong to. */
+function articleDepositRows(costs: ArticleCost[]): CostRowData[] {
+  return costs
+    .filter((cost) => cost.deposit > 0)
+    .map((cost) => ({
+      name: `${t('deposit')}: ${cost.quantity} × ${cost.name}`,
+      amount: cost.deposit
+    }));
+}
+
+/**
+ * The articles paid with the booking, or null when there are none. Those paid
+ * at the location are listed with the other costs on site.
+ */
 export function articleCostsSection(
   prices: PricesType,
   articles: Article[] = []
 ): HTMLDivElement | null {
-  if (!prices.article_costs?.length) return null;
-  return costSection(
-    prices.article_costs.map((cost) =>
-      el(
-        'tr',
-        {},
-        el(
-          'td',
-          {},
-          `${cost.quantity} × ${cost.name}`,
-          articlePeriod(cost, prices, articles)
-        ),
-        el('td', { class: 'price' }, money(cost.amount, prices.currency))
-      )
-    )
-  );
+  const costs = articleCosts(prices, false);
+  if (!costs.length) return null;
+  return costSection(articleRows(costs, prices, articles));
+}
+
+/** The costs paid at the location, articles and their deposits included. */
+function onSiteSection(
+  prices: PricesType,
+  articles: Article[]
+): HTMLDivElement | null {
+  const costs = articleCosts(prices, true);
+  const rows = [
+    ...onSiteCostRows(prices).map((row) => costRow(row, prices.currency)),
+    ...articleRows(costs, prices, articles),
+    ...articleDepositRows(costs).map((row) => costRow(row, prices.currency))
+  ];
+  return rows.length ? costSection(rows, t('costs_on_site')) : null;
 }
 
 /**
@@ -164,7 +191,10 @@ export function articleCostsSection(
  */
 export function totalsSections(prices: PricesType): HTMLDivElement[] {
   const { currency } = prices;
-  const deposits = depositRows(prices);
+  const deposits = [
+    ...depositRows(prices),
+    ...articleDepositRows(articleCosts(prices, false))
+  ];
   const final = finalTotal(prices);
   const label = (id: string): HTMLElement =>
     el('th', { style: TOTAL_LABEL_STYLE }, t(id));
@@ -204,7 +234,6 @@ export function createCostBreakdown(
   articles: Article[] = []
 ): DocumentFragment {
   const { currency } = prices;
-  const onSite = onSiteCostRows(prices);
   const fragment = document.createDocumentFragment();
   fragment.append(
     ...[
@@ -212,9 +241,7 @@ export function createCostBreakdown(
       rowsSection(insuranceAndRequiredRows(prices), currency),
       rowsSection(optionalNotOnSiteRows(prices), currency),
       articleCostsSection(prices, articles),
-      onSite.length > 0
-        ? rowsSection(onSite, currency, t('costs_on_site'))
-        : null,
+      onSiteSection(prices, articles),
       ...totalsSections(prices)
     ].filter((node): node is HTMLDivElement => node !== null)
   );

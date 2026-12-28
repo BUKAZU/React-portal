@@ -39,7 +39,11 @@ export type PricesType = {
     code: string;
     name: string;
     quantity: number;
+    /** The price, without the deposit. */
     amount: number;
+    deposit: number;
+    /** Price and deposit are paid at the location. */
+    on_site: boolean;
     /** One unit; for a whole-stay article, one unit for the whole stay. */
     unit_price?: number;
     /** Null for products. */

@@ -70,6 +70,18 @@ describe('article search view', () => {
     });
   });
 
+  it('announces a deposit only for a rental', async () => {
+    list.mockResolvedValue([
+      article(),
+      article({ code: 'tour', article_type: 'service' })
+    ]);
+    const { cards } = create();
+    await flush();
+
+    expect(cards()[0].textContent).toContain('Deposit €50.00 per item');
+    expect(cards()[1].textContent).not.toContain('Deposit');
+  });
+
   it('shows every article with its availability', async () => {
     const { cards, onOrder } = create();
     await flush();
@@ -288,11 +300,11 @@ describe('article search view', () => {
       currencies: [],
       onChoice: jest.fn(),
       onOrder: jest.fn(),
-      cart: [{ amount: 10, currency: 'EUR' } as CartLine],
+      cart: [{ dueOnline: 60, dueOnSite: 0, currency: 'EUR' } as CartLine],
       onCheckout
     });
     const basket = view.querySelector('.bu-article-cart')!;
-    expect(basket.textContent).toContain('1 in your order · €10.00');
+    expect(basket.textContent).toContain('1 in your order · €60.00');
     basket.querySelector('button')!.click();
     expect(onCheckout).toHaveBeenCalled();
   });
