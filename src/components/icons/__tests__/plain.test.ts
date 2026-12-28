@@ -10,6 +10,7 @@ import {
   imageIcon,
   infoIcon,
   loadingIcon,
+  slidersIcon,
   viewListIcon
 } from '../plain';
 
@@ -109,5 +110,19 @@ describe('plain icons', () => {
     expect(viewListIcon().querySelector('path')?.getAttribute('d')).toBe(
       'M3 5h14M3 10h14M3 15h14'
     );
+  });
+
+  it('draws the sliders icon, 20px by default', () => {
+    expect(slidersIcon().getAttribute('width')).toBe('20');
+    expect(slidersIcon(16).getAttribute('height')).toBe('16');
+    expect(
+      Array.from(slidersIcon().querySelectorAll('circle'), (knob) => [
+        knob.getAttribute('cx'),
+        knob.getAttribute('cy')
+      ])
+    ).toEqual([
+      ['13', '6'],
+      ['7', '14']
+    ]);
   });
 });

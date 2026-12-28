@@ -5,7 +5,7 @@ import {
   type RefusedLine
 } from '../../_lib/article_extras';
 import { buildBookingPayload } from '../../_lib/booking_payload';
-import { el } from '../../_lib/dom';
+import { el, setText } from '../../_lib/dom';
 import type { CreateBookingResponse } from '../../_lib/create_booking';
 import { redirectTo } from '../../_lib/navigation';
 import { getSessionIdentifier } from '../../_lib/Tracking';
@@ -110,10 +110,6 @@ const slot = (): HTMLElement => el('div', { style: 'display: contents;' });
 function toggle(place: HTMLElement, node: HTMLElement, shown: boolean): void {
   if (shown && node.parentNode !== place) place.append(node);
   else if (!shown) node.remove();
-}
-
-function setText(node: Node, text: string): void {
-  if (node.textContent !== text) node.textContent = text;
 }
 
 function actionButton(

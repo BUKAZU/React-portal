@@ -1,6 +1,6 @@
 import { t } from '../../intl';
 import type { ActiveFilter } from '../../_lib/active_filters';
-import { el } from '../../_lib/dom';
+import { el, setText } from '../../_lib/dom';
 import { keyedChildren, type KeyedChild } from '../../_lib/keyed_children';
 import type { PlainView } from '../CalendarPage/formParts/keyedView';
 import { closeIcon } from '../icons/plain';
@@ -33,7 +33,7 @@ export function mountActiveFilters(
     return {
       node,
       sync(item) {
-        text.textContent = item.text;
+        setText(text, item.text);
         node.setAttribute(
           'aria-label',
           t('remove_filter', { filter: item.text })
@@ -64,8 +64,8 @@ export function mountActiveFilters(
       root.remove();
       return;
     }
-    count.textContent = t('active_filters', { count: items.length });
-    clear.textContent = t('clear_all');
+    setText(count, t('active_filters', { count: items.length }));
+    setText(clear, t('clear_all'));
     // Only when it is not there yet: adding it again would take the focus away.
     if (!root.parentNode) container.append(root);
   }

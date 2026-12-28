@@ -1,4 +1,4 @@
-import { el } from '../../../_lib/dom';
+import { el, setText } from '../../../_lib/dom';
 import { keyedChildren, type KeyedChild } from '../../../_lib/keyed_children';
 import type { PlainView } from '../../CalendarPage/formParts/keyedView';
 import type { FieldProps } from './filter_types';
@@ -36,7 +36,7 @@ export function mountListFilter(
       sync(option) {
         const hidden =
           dependsOnCountry && isOutsideCountries(option, props.filters);
-        node.textContent = option.name;
+        setText(node, option.name);
         node.classList.toggle('bu-disabled', hidden);
         node.disabled = hidden;
         node.setAttribute('aria-pressed', String(props.value === id));

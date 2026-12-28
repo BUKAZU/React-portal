@@ -101,7 +101,7 @@ export function editIcon(size = 14): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 16h3l9-9-3-3-9 9z' }));
 }
 
-/** Plain-DOM version of `Close.svg.tsx`: a cross, 14px by default. */
+/** A cross, 14px by default. */
 export function closeIcon(size = 14): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M5 5l10 10M15 5L5 15' }));
 }
@@ -131,5 +131,16 @@ export function viewListIcon(size = 18): SVGSVGElement {
     'svg',
     outline(size),
     svg('path', { d: 'M3 5h14M3 10h14M3 15h14' })
+  );
+}
+
+/** Two sliders, 20px by default. */
+export function slidersIcon(size = 20): SVGSVGElement {
+  return svg(
+    'svg',
+    outline(size),
+    svg('path', { d: 'M3 6h9M15 6h2M3 14h3M9 14h8' }),
+    svg('circle', { cx: 13, cy: 6, r: 2 }),
+    svg('circle', { cx: 7, cy: 14, r: 2 })
   );
 }

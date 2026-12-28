@@ -12,19 +12,32 @@ import type { CurrencyChoice } from '../../../_lib/currencies';
 import { TrackEvent } from '../../../_lib/Tracking';
 
 // Mock child components so we don't need Apollo and other heavy deps
-jest.mock(
-  '../Filters',
-  () => (props: { filters: object; onFilterChange: (f: object) => void }) => (
-    <div data-testid="filters">
-      {JSON.stringify(props.filters)}
-      <button
-        type="button"
-        data-testid="set-country"
-        onClick={() => props.onFilterChange({ countries: '12' })}
-      />
-    </div>
-  )
-);
+function mockMountFilters(
+  host: HTMLElement,
+  initial: { filters: object; onFilterChange: (f: object) => void }
+) {
+  let props = initial;
+  const text = document.createElement('div');
+  text.dataset.testid = 'filters';
+  const button = document.createElement('button');
+  button.dataset.testid = 'set-country';
+  button.addEventListener('click', () =>
+    props.onFilterChange({ countries: '12' })
+  );
+  const show = () => {
+    text.textContent = JSON.stringify(props.filters);
+  };
+  show();
+  host.replaceChildren(text, button);
+  return {
+    update: (next: typeof initial) => {
+      props = next;
+      show();
+    },
+    destroy: () => host.replaceChildren()
+  };
+}
+jest.mock('../filtersView', () => ({ mountFilters: mockMountFilters }));
 const mockResults = jest.fn();
 jest.mock(
   '../Results',
