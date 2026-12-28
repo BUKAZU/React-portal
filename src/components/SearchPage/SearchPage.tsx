@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
-import Filters from './Filters';
+import PlainViewHost from '../PlainViewHost';
+import { mountFilters } from './filtersView';
 import Results from './Results';
 import type { PortalConfig, PortalOptions } from '../../types';
 import { FiltersType } from './filters/filter_types';
@@ -125,11 +126,14 @@ class SearchPage extends Component<MyProps, MyState> {
               : ''
         }
       >
-        <Filters
-          PortalSite={PortalSite}
-          filters={filters}
-          onFilterChange={this.onFilterChange}
-          options={options}
+        <PlainViewHost
+          mount={mountFilters}
+          props={{
+            PortalSite,
+            filters,
+            onFilterChange: this.onFilterChange,
+            options
+          }}
         />
         <Results
           PortalSite={PortalSite}

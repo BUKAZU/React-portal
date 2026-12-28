@@ -1,22 +1,17 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import Filters from '../Filters';
+import { mountFilters, type FiltersProps } from '../filtersView';
+import type { AppPortalSite } from '../../loadPortalSite';
+import type { PlainView } from '../../CalendarPage/formParts/keyedView';
 import { PortalOptions, PortalSiteType } from '../../../types';
 
-// Mock SVG and child components
-jest.mock('../../icons/Close.svg', () => () => (
-  <svg data-testid="close-icon" />
-));
+// The controls have their own tests.
 jest.mock('../fieldView', () => ({ mountField: jest.fn() }));
 
 import { mountField } from '../fieldView';
 import type { FieldProps } from '../filters/filter_types';
 
 const mountFieldMock = mountField as jest.Mock;
+let destroyedFields: string[] = [];
 let lastFieldHandler: FieldProps['onChange'] | undefined;
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mockPortalSite: PortalSiteType = {
   options: {
@@ -78,22 +73,28 @@ const locationSearchFields = [
 ];
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let view: PlainView<FiltersProps> | null;
 
-function renderFilters(
-  props: Partial<React.ComponentProps<typeof Filters>> = {}
-) {
-  act(() => {
-    root.render(
-      <Filters
-        filters={{}}
-        onFilterChange={jest.fn()}
-        PortalSite={mockPortalSite}
-        options={{ ...mockOptions, searchFields: defaultSearchFields } as any}
-        {...props}
-      />
-    );
-  });
+type SearchFields = NonNullable<PortalOptions['searchFields']>;
+
+function withFields(searchFields: SearchFields): PortalOptions {
+  return { ...mockOptions, searchFields };
+}
+
+function filtersProps(props: Partial<FiltersProps> = {}): FiltersProps {
+  return {
+    filters: {},
+    onFilterChange: jest.fn(),
+    PortalSite: mockPortalSite as unknown as AppPortalSite,
+    options: withFields(defaultSearchFields),
+    ...props
+  };
+}
+
+/** Mounts the panel, or updates the one that is there. */
+function renderFilters(props?: Partial<FiltersProps>) {
+  if (view) view.update(filtersProps(props));
+  else view = mountFilters(container, filtersProps(props));
 }
 
 function renderedFieldIds(): string[] {
@@ -105,6 +106,7 @@ function renderedFieldIds(): string[] {
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   lastFieldHandler = undefined;
+  destroyedFields = [];
   mountFieldMock.mockReset();
   mountFieldMock.mockImplementation((host: HTMLElement, props: FieldProps) => {
     lastFieldHandler = props.onChange;
@@ -116,20 +118,19 @@ beforeEach(() => {
       update: (next: FieldProps) => {
         lastFieldHandler = next.onChange;
       },
-      destroy: () => host.replaceChildren()
+      destroy: () => {
+        destroyedFields.push(props.field.id);
+        host.replaceChildren();
+      }
     };
   });
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  view = null;
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  view?.destroy();
   container.remove();
 });
 
@@ -202,9 +203,7 @@ describe('Filters', () => {
     expect(filtersDiv.className).not.toContain('showOnMobile');
     expect(filtersButton.getAttribute('aria-expanded')).toBe('false');
 
-    act(() => {
-      filtersButton.click();
-    });
+    filtersButton.click();
 
     expect(filtersDiv.className).toContain('showOnMobile');
     expect(filtersButton.getAttribute('aria-expanded')).toBe('true');
@@ -213,12 +212,8 @@ describe('Filters', () => {
   it('should close the panel with the close button', () => {
     renderFilters();
 
-    act(() => {
-      (container.querySelector('.filters-button') as HTMLElement).click();
-    });
-    act(() => {
-      (container.querySelector('.filters-close') as HTMLElement).click();
-    });
+    (container.querySelector('.filters-button') as HTMLElement).click();
+    (container.querySelector('.filters-close') as HTMLElement).click();
 
     expect(container.querySelector('.filters')?.className).not.toContain(
       'showOnMobile'
@@ -250,13 +245,9 @@ describe('Filters', () => {
       const onFilterChange = jest.fn();
       renderFilters({ filters, onFilterChange });
 
-      act(() => {
-        (
-          container.querySelector(
-            '[data-filter-key="countries"]'
-          ) as HTMLElement
-        ).click();
-      });
+      (
+        container.querySelector('[data-filter-key="countries"]') as HTMLElement
+      ).click();
 
       expect(onFilterChange).toHaveBeenCalledWith({ persons_min: '4' });
       expect('countries' in onFilterChange.mock.calls[0][0]).toBe(false);
@@ -266,9 +257,7 @@ describe('Filters', () => {
       const onFilterChange = jest.fn();
       renderFilters({ filters, onFilterChange });
 
-      act(() => {
-        (container.querySelector('.bu-link-button') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-link-button') as HTMLElement).click();
 
       expect(onFilterChange).toHaveBeenCalledWith({});
     });
@@ -280,9 +269,7 @@ describe('Filters', () => {
       const onFilterChange = jest.fn();
       renderFilters({ filters: { countries: '12' }, onFilterChange });
 
-      act(() => {
-        lastFieldHandler?.('persons_min', '4');
-      });
+      lastFieldHandler?.('persons_min', '4');
 
       expect(onFilterChange).toHaveBeenCalledWith({
         countries: '12',
@@ -297,9 +284,7 @@ describe('Filters', () => {
         onFilterChange
       });
 
-      act(() => {
-        lastFieldHandler?.('cities', null);
-      });
+      lastFieldHandler?.('cities', null);
 
       expect(onFilterChange).toHaveBeenCalledWith({ countries: '12' });
     });
@@ -321,9 +306,7 @@ describe('Filters', () => {
       const onFilterChange = jest.fn();
       renderLocationFilters({}, onFilterChange);
 
-      act(() => {
-        lastFieldHandler?.('cities', 'NER');
-      });
+      lastFieldHandler?.('cities', 'NER');
 
       expect(onFilterChange).toHaveBeenCalledWith({
         cities: 'NER',
@@ -356,13 +339,9 @@ describe('Filters', () => {
         onFilterChange
       );
 
-      act(() => {
-        (
-          container.querySelector(
-            '[data-filter-key="countries"]'
-          ) as HTMLElement
-        ).click();
-      });
+      (
+        container.querySelector('[data-filter-key="countries"]') as HTMLElement
+      ).click();
 
       expect(onFilterChange).toHaveBeenCalledWith({});
     });
@@ -374,11 +353,9 @@ describe('Filters', () => {
         onFilterChange
       );
 
-      act(() => {
-        (
-          container.querySelector('[data-filter-key="regions"]') as HTMLElement
-        ).click();
-      });
+      (
+        container.querySelector('[data-filter-key="regions"]') as HTMLElement
+      ).click();
 
       expect(onFilterChange).toHaveBeenCalledWith({ countries: '12' });
     });
@@ -463,9 +440,7 @@ describe('Filters', () => {
         container.querySelector('[data-testid="filters-backdrop"]')
       ).toBeNull();
 
-      act(() => {
-        (container.querySelector('.bu-filters-fab') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-filters-fab') as HTMLElement).click();
 
       expect(panel().className).toContain('showOnMobile');
       expect(
@@ -484,13 +459,9 @@ describe('Filters', () => {
       ['the show-results button', '.bu-filters-apply']
     ])('should close the sheet from %s', (_what, selector) => {
       renderFixed();
-      act(() => {
-        (container.querySelector('.bu-filters-fab') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-filters-fab') as HTMLElement).click();
 
-      act(() => {
-        (container.querySelector(selector) as HTMLElement).click();
-      });
+      (container.querySelector(selector) as HTMLElement).click();
 
       expect(panel().className).not.toContain('showOnMobile');
       expect(
@@ -500,30 +471,22 @@ describe('Filters', () => {
 
     it('should close the sheet on Escape', () => {
       renderFixed();
-      act(() => {
-        (container.querySelector('.bu-filters-fab') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-filters-fab') as HTMLElement).click();
 
-      act(() => {
-        panel().dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
-        );
-      });
+      panel().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      );
 
       expect(panel().className).not.toContain('showOnMobile');
     });
 
     it('should ignore other keys', () => {
       renderFixed();
-      act(() => {
-        (container.querySelector('.bu-filters-fab') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-filters-fab') as HTMLElement).click();
 
-      act(() => {
-        panel().dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
-        );
-      });
+      panel().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      );
 
       expect(panel().className).toContain('showOnMobile');
     });
@@ -535,5 +498,109 @@ describe('Filters', () => {
         'Show results'
       );
     });
+  });
+
+  describe('when the props change', () => {
+    const field = (id: string) => container.querySelector(`#field-${id}`);
+
+    it('keeps the elements that stay, and the focus', () => {
+      renderFilters();
+      const cities = field('cities');
+      const button = container.querySelector(
+        '.filters-button'
+      ) as HTMLButtonElement;
+      button.click();
+      button.focus();
+
+      renderFilters({ filters: { countries: '12' } });
+
+      expect(document.activeElement).toBe(button);
+      expect(button.textContent).toBe('Filters1');
+      expect(field('cities')).toBe(cities);
+      expect(field('countries')).toBeNull();
+      expect(container.querySelector('.filters')?.className).toContain(
+        'showOnMobile'
+      );
+
+      renderFilters();
+
+      expect(button.textContent).toBe('Filters');
+      expect(renderedFieldIds()).toEqual([
+        'countries',
+        'cities',
+        'persons_min'
+      ]);
+      expect(field('cities')).toBe(cities);
+    });
+
+    it('saves a value along with the latest filters', () => {
+      const onFilterChange = jest.fn();
+      renderFilters();
+      renderFilters({ filters: { persons_min: '4' }, onFilterChange });
+
+      lastFieldHandler?.('countries', '12');
+
+      expect(onFilterChange).toHaveBeenCalledWith({
+        countries: '12',
+        persons_min: '4'
+      });
+    });
+
+    it('follows the type and label of a field', () => {
+      const searchFields = (type: string, label: string | null) =>
+        withFields([{ id: 'x', type, label }]);
+      renderFilters({ options: searchFields('select', 'Before') });
+      const label = container.querySelector('.bu-field label');
+      expect(label?.getAttribute('for')).toBe('x');
+
+      renderFilters({ options: searchFields('list', 'After') });
+      expect(label?.getAttribute('for')).toBeNull();
+      expect(label?.textContent).toBe('After');
+
+      renderFilters({ options: searchFields('list', null) });
+      expect(label?.textContent).toBe('');
+    });
+  });
+
+  it('shows a field that is configured twice once, as it comes first', () => {
+    const field = (id: string, label: string) => ({ id, type: 'text', label });
+    renderFilters({
+      options: withFields([
+        field('a', 'First'),
+        field('a', 'Second'),
+        field('b', 'Other')
+      ])
+    });
+
+    expect(renderedFieldIds()).toEqual(['a', 'b']);
+    expect(
+      Array.from(
+        container.querySelectorAll('.bu-field label'),
+        (label) => label.textContent
+      )
+    ).toEqual(['First', 'Other']);
+  });
+
+  it('cleans up the control of a field that leaves, and the rest at the end', () => {
+    renderFilters();
+
+    renderFilters({ filters: { countries: '12' } });
+    expect(destroyedFields).toEqual(['countries']);
+
+    view?.destroy();
+    expect(destroyedFields).toEqual(['countries', 'cities', 'persons_min']);
+  });
+
+  it('leaves nothing behind', () => {
+    renderFilters();
+    (container.querySelector('.filters-button') as HTMLElement).click();
+    const panel = container.querySelector('.filters');
+
+    view?.destroy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(container.innerHTML).toBe('');
+    // Still open: nothing listened to the key any more.
+    expect(panel?.className).toContain('showOnMobile');
   });
 });
