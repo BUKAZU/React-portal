@@ -1,5 +1,5 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
-import CurrencySelector from '../CurrencySelector';
+import { mountCurrencySelector } from '../currencySelectorView';
 import PlainViewHost from '../PlainViewHost';
 import { mountBookingPage } from '../CalendarPage/bookingPageView';
 import {
@@ -128,7 +128,7 @@ function MapPage({
     <>
       {/* The map stays mounted so the chosen dates survive a booking. */}
       <div hidden={!!selection}>
-        <CurrencySelector {...choice} />
+        <PlainViewHost mount={mountCurrencySelector} props={choice} />
         <div className="bu-map" ref={containerRef} />
       </div>
       {selection && (

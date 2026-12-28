@@ -36,6 +36,16 @@ export function reportedMessages(source: ApiErrorSource): readonly string[] {
   return messages;
 }
 
+/** For something that broke here: its message means nothing to the visitor. */
+export function createCrashError(reason: unknown): HTMLElement {
+  reportError(reason as Error);
+  return el(
+    'div',
+    { class: 'bukazu-error-message' },
+    el('h2', {}, t('something_went_wrong_please_try_again'))
+  );
+}
+
 /** What went wrong, with the messages of the API. */
 export function createApiError(source: ApiErrorSource): HTMLElement {
   return el(

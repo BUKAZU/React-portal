@@ -1,5 +1,5 @@
 import { reportError } from '../../../_lib/sentry';
-import { createApiError } from '../apiErrorView';
+import { createApiError, createCrashError } from '../apiErrorView';
 
 jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
 
@@ -17,5 +17,17 @@ describe('createApiError', () => {
       Array.from(node.querySelectorAll('li'), (item) => item.textContent)
     ).toEqual(['First', '<b>Second</b>']);
     expect(reportError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createCrashError', () => {
+  it('reports the error without showing its message', () => {
+    const error = new Error('x is undefined');
+    const node = createCrashError(error);
+
+    expect(reportError).toHaveBeenCalledWith(error);
+    expect(node.className).toBe('bukazu-error-message');
+    expect(node.querySelector('h2')!.textContent).not.toBe('');
+    expect(node.textContent).not.toContain('x is undefined');
   });
 });

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Loading from './icons/loading.svg';
 
-import SearchPage from './SearchPage/SearchPage';
+import { mountSearchPage } from './SearchPage/searchPageView';
 import { mountCalendarPage } from './CalendarPage/calendarPageView';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
@@ -78,12 +78,15 @@ function PortalPage({
   if (!objectCode) {
     return (
       <ErrorBoundary key="search" resetKey={locale}>
-        <SearchPage
-          PortalSite={portalSite}
-          config={config}
-          currency={currency}
-          options={portalSite.options}
-          filters={filters}
+        <PlainViewHost
+          mount={mountSearchPage}
+          props={{
+            PortalSite: portalSite,
+            config,
+            currency,
+            options: portalSite.options,
+            filters
+          }}
         />
       </ErrorBoundary>
     );

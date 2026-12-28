@@ -1,9 +1,5 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import Results from '../Results';
-import { useCurrencyChoice } from '../../useCurrencyChoice';
-import type { SettingsCurrencies } from '../../../_lib/currencies';
+import { mountResults, type ResultsProps } from '../resultsView';
+import type { PlainView } from '../../CalendarPage/formParts/keyedView';
 import { PortalSiteType } from '../../../types';
 import { FiltersType } from '../filters/filter_types';
 import type {
@@ -20,22 +16,17 @@ jest.mock('../../../_lib/Tracking', () => ({
   TrackEvent: jest.fn()
 }));
 
-jest.mock(
-  '../SingleResult',
-  () => () => '<div data-testid="single-result"></div>'
-);
-jest.mock('../../icons/loading.svg', () => () => <svg data-testid="loading" />);
-jest.mock('../../Error', () => ({
-  ApiError: () => <div data-testid="api-error" />
-}));
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
+jest.mock('../SingleResult', () => jest.fn());
 
 import { fetchAccommodations } from '../../../_lib/accommodations';
+import { reportError } from '../../../_lib/sentry';
 import { TrackEvent } from '../../../_lib/Tracking';
+import SingleResult from '../SingleResult';
 
 const mockFetch = fetchAccommodations as jest.Mock;
 const mockTrackEvent = TrackEvent as jest.Mock;
+const mockSingleResult = SingleResult as jest.Mock;
 
 const mockPortalSite: PortalSiteType = {
   options: {
@@ -126,7 +117,7 @@ function responseWith(items: AccommodationResult[]): AccommodationsResponse {
   };
 }
 
-const defaultProps: React.ComponentProps<typeof Results> = {
+const defaultProps: ResultsProps = {
   filters: baseFilters,
   PortalSite: mockPortalSite,
   config: {
@@ -144,49 +135,67 @@ const defaultProps: React.ComponentProps<typeof Results> = {
   limit: 10,
   skip: 0,
   onPageChange: jest.fn(),
-  activePage: 1
+  activePage: 1,
+  viewMode: 'grid',
+  onViewModeChange: jest.fn()
 };
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let view: PlainView<ResultsProps> | null = null;
 
+const $ = <T extends Element = HTMLElement>(selector: string) =>
+  container.querySelector(selector) as T;
+const results = () =>
+  Array.from(container.querySelectorAll('[data-testid="single-result"]'));
+const loading = () => $('.bu-results-status > svg');
+const errorMessage = () => $('.bu-results-status .bukazu-error-message');
+
+/** Lets the answers to the requests come in; works with fake timers too. */
+async function settle() {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
+/** Mounts the results, or updates them when they are there already. */
 function renderResults(props = defaultProps) {
-  act(() => {
-    root.render(<Results {...props} />);
-  });
+  if (view) view.update(props);
+  else view = mountResults(container, props);
 }
 
 async function renderResultsAndSettle(props = defaultProps) {
   renderResults(props);
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await settle();
+}
+
+function unmount() {
+  view?.destroy();
+  view = null;
 }
 
 beforeEach(() => {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  (window as { __localeId__?: string }).__localeId__ = 'en';
+  container = document.body.appendChild(document.createElement('div'));
   jest.clearAllMocks();
-  mockFetch.mockResolvedValue(responseWith([]));
+  mockFetch.mockReset().mockResolvedValue(responseWith([]));
+  mockSingleResult
+    .mockReset()
+    .mockImplementation(
+      ({ result, currency }) =>
+        `<div data-testid="single-result">${result.name} ${currency}</div>`
+    );
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  unmount();
   container.remove();
 });
 
-describe('Results', () => {
+describe('mountResults', () => {
   it('should render loading indicator while the request is in flight', () => {
     mockFetch.mockReturnValue(new Promise(() => {}));
 
     renderResults();
 
-    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(loading()).not.toBeNull();
   });
 
   it('should render error component when the request fails', async () => {
@@ -194,7 +203,8 @@ describe('Results', () => {
 
     await renderResultsAndSettle();
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(errorMessage().textContent).toContain('Search request failed (500)');
+    expect(loading()).toBeNull();
   });
 
   it('should wrap a non-Error rejection in an Error', async () => {
@@ -202,7 +212,7 @@ describe('Results', () => {
 
     await renderResultsAndSettle();
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(errorMessage().textContent).toContain('A search request failed');
   });
 
   it('should ignore a response or failure that lands after unmount', async () => {
@@ -217,32 +227,16 @@ describe('Results', () => {
       );
 
     renderResults();
-    act(() => {
-      root.unmount();
-    });
-    await act(async () => {
-      resolveFirst(responseWith([mockHouse]));
-      await Promise.resolve();
-    });
-
-    act(() => {
-      root = createRoot(container);
-    });
+    unmount();
+    resolveFirst(responseWith([mockHouse]));
+    await settle();
     renderResults();
-    act(() => {
-      root.unmount();
-    });
-    await act(async () => {
-      rejectSecond(new Error('late'));
-      await Promise.resolve();
-    });
+    unmount();
+    rejectSecond(new Error('late'));
+    await settle();
 
-    // Nothing rendered into an unmounted root; recreate for afterEach.
-    expect(container.querySelector('[data-testid="single-result"]')).toBeNull();
-    expect(container.querySelector('[data-testid="api-error"]')).toBeNull();
-    act(() => {
-      root = createRoot(container);
-    });
+    expect(container.innerHTML).toBe('');
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it('should show no-results message when no accommodation matches', async () => {
@@ -334,7 +328,7 @@ describe('Results', () => {
 
     expect(onPageChange.mock.calls).toEqual([[1]]);
     expect(container.querySelector('.bu-noresults')).toBeNull();
-    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(loading()).not.toBeNull();
   });
 
   it('should stay on the last page when that has no results either', async () => {
@@ -372,83 +366,74 @@ describe('Results', () => {
     });
 
     await renderResultsAndSettle({ ...defaultProps, onPageChange });
-    act(() => {
-      container
-        .querySelectorAll<HTMLButtonElement>('[data-page-button]')[2]
-        .click();
-    });
+    container
+      .querySelectorAll<HTMLButtonElement>('[data-page-button]')[2]
+      .click();
 
     expect(onPageChange).toHaveBeenCalledWith(2);
   });
 
   describe('with a multi-currency portal', () => {
-    const currencies: SettingsCurrencies = {
-      multi_currency: true,
-      default: 'EUR',
-      allowed: ['EUR', 'USD']
+    const inCurrency = (currency: string): ResultsProps => ({
+      ...defaultProps,
+      currency: {
+        currency,
+        // As the app does it: the choice comes back with the props.
+        setCurrency: (next) => renderResults(inCurrency(next)),
+        allowed: ['EUR', 'USD'],
+        multiCurrency: true
+      }
+    });
+    const choose = (currency: string) => {
+      const select = $<HTMLSelectElement>('select');
+      select.value = currency;
+      select.dispatchEvent(new Event('change'));
     };
 
-    function ResultsWithCurrencies(props: typeof defaultProps) {
-      return <Results {...props} currency={useCurrencyChoice(currencies)} />;
-    }
-
-    async function renderWithCurrencies(props = defaultProps) {
-      act(() => {
-        root.render(<ResultsWithCurrencies {...props} />);
-      });
-      await act(async () => {
-        await Promise.resolve();
-      });
-    }
-
-    afterEach(() => {
-      window.localStorage.clear();
-    });
-
-    it('renders the currency selector', async () => {
-      await renderWithCurrencies();
-
-      expect(container.querySelector('.bu-currency-selector')).not.toBeNull();
-    });
-
     it('keeps the same currency selector while loading and after a failure', async () => {
-      await renderWithCurrencies();
-      const select = container.querySelector('select')!;
+      await renderResultsAndSettle(inCurrency('EUR'));
+      const select = $('select');
+      select.focus();
       let fail: (reason: Error) => void = () => {};
       mockFetch.mockReturnValue(new Promise((_, reject) => (fail = reject)));
 
-      act(() => {
-        select.value = 'USD';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
-      expect(container.querySelector('select')).toBe(select);
+      choose('USD');
+      expect(loading()).not.toBeNull();
+      expect($('select')).toBe(select);
 
-      await act(async () => fail(new Error('no prices in USD')));
-      expect(
-        container.querySelector('[data-testid="api-error"]')
-      ).not.toBeNull();
-      expect(container.querySelector('select')).toBe(select);
+      fail(new Error('no prices in USD'));
+      await settle();
+      expect(errorMessage()).not.toBeNull();
+      expect($('select')).toBe(select);
+      expect(document.activeElement).toBe(select);
     });
 
     it('requests the search with the selected currency and refetches on change', async () => {
-      await renderWithCurrencies();
-
+      mockFetch.mockResolvedValue(responseWith([mockHouse]));
+      await renderResultsAndSettle(inCurrency('EUR'));
       expect(mockFetch.mock.calls[0][0].params).toMatchObject({
         currency: 'EUR'
       });
 
-      await act(async () => {
-        const select = container.querySelector('select')!;
-        select.value = 'USD';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        await Promise.resolve();
-      });
+      choose('USD');
+      await settle();
 
       expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(mockFetch.mock.calls[1][0].params).toMatchObject({
         currency: 'USD'
       });
+      expect(results()[0].textContent).toBe('Test House USD');
+    });
+
+    it('shows the prices in the currency of the answer', async () => {
+      const answer = responseWith([mockHouse]);
+      mockFetch.mockResolvedValue({
+        ...answer,
+        meta: { ...answer.meta, currency: 'GBP' }
+      });
+      await renderResultsAndSettle(inCurrency('EUR'));
+
+      expect(results()[0].textContent).toBe('Test House GBP');
     });
   });
 
@@ -459,7 +444,7 @@ describe('Results', () => {
     expect(container.querySelector('.bu-currency-selector')).toBeNull();
   });
 
-  it('should prefer the viewMode prop and render the toggle when it can change', async () => {
+  it('should show the view mode and pass on another one', async () => {
     const onViewModeChange = jest.fn();
     await renderResultsAndSettle({
       ...defaultProps,
@@ -474,38 +459,102 @@ describe('Results', () => {
     ) as HTMLButtonElement;
     expect(gridButton.getAttribute('aria-pressed')).toBe('false');
 
-    act(() => {
-      gridButton.click();
-    });
+    gridButton.click();
 
     expect(onViewModeChange).toHaveBeenCalledWith('grid');
   });
 
-  it('should render no toggle when the mode cannot change', async () => {
-    await renderResultsAndSettle();
+  describe('updating in place', () => {
+    const twoHouses = () =>
+      responseWith([mockHouse, { ...mockHouse, id: 2, name: 'Other' }]);
 
-    expect(container.querySelector('.bu-view-toggle')).toBeNull();
-  });
+    it('keeps the elements when only the view mode changes', async () => {
+      mockFetch.mockResolvedValue({
+        ...twoHouses(),
+        meta: { total_count: 30, limit: 10, skip: 10 }
+      });
+      await renderResultsAndSettle();
+      const before = results();
+      const button = $<HTMLButtonElement>('[data-page-button]');
+      button.focus();
 
-  it('should apply the mode from PortalSite options as a CSS class on #results', async () => {
-    const listPortalSite = {
-      ...mockPortalSite,
-      options: {
-        ...mockPortalSite.options,
-        filtersForm: {
-          ...mockPortalSite.options.filtersForm,
-          mode: 'list' as const
-        }
-      }
-    };
+      await renderResultsAndSettle({ ...defaultProps, viewMode: 'list' });
 
-    await renderResultsAndSettle({
-      ...defaultProps,
-      PortalSite: listPortalSite
+      expect($('#results').className).toBe('list');
+      expect(results()).toEqual(before);
+      results().forEach((node, index) => expect(node).toBe(before[index]));
+      expect(document.activeElement).toBe(button);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
-    const resultsDiv = container.querySelector('#results');
-    expect(resultsDiv?.className).toBe('list');
+    it('keeps results that are also in the next answer, in the new order', async () => {
+      mockFetch.mockResolvedValue(twoHouses());
+      await renderResultsAndSettle();
+      const [first, second] = results();
+
+      const answer = twoHouses();
+      mockFetch.mockResolvedValue({
+        ...answer,
+        items: [...answer.items].reverse()
+      });
+      await renderResultsAndSettle({
+        ...defaultProps,
+        filters: { persons_min: '4' }
+      });
+
+      expect(results()[0]).toBe(second);
+      expect(results()[1]).toBe(first);
+    });
+
+    it('replaces the results by the spinner while loading', async () => {
+      mockFetch.mockResolvedValue(twoHouses());
+      await renderResultsAndSettle();
+      mockFetch.mockReturnValue(new Promise(() => {}));
+
+      renderResults({ ...defaultProps, filters: { persons_min: '4' } });
+      const spinner = loading();
+      expect(spinner).not.toBeNull();
+      expect(results()).toHaveLength(0);
+      expect($('.bu-paginator')).toBeNull();
+
+      renderResults({ ...defaultProps, filters: { persons_min: '5' } });
+      expect(loading()).toBe(spinner);
+    });
+
+    it('shows a result once when the answer has it twice', async () => {
+      mockFetch.mockResolvedValue(responseWith([mockHouse, mockHouse]));
+      await renderResultsAndSettle();
+
+      expect(results()).toHaveLength(1);
+    });
+  });
+
+  it('should ask again in another language', async () => {
+    await renderResultsAndSettle();
+    await renderResultsAndSettle({
+      ...defaultProps,
+      config: { ...defaultProps.config, locale: 'nl' }
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[1][0].locale).toBe('nl');
+  });
+
+  it('should report an answer it cannot draw, without its message', async () => {
+    const broken = new Error('x is undefined');
+    mockFetch.mockResolvedValue(responseWith([mockHouse]));
+    mockSingleResult.mockImplementation(() => {
+      throw broken;
+    });
+    await renderResultsAndSettle();
+
+    expect(reportError).toHaveBeenCalledWith(broken);
+    expect(errorMessage().textContent).not.toContain('x is undefined');
+    expect(results()).toHaveLength(0);
+
+    // The toolbar still works.
+    renderResults({ ...defaultProps, viewMode: 'list' });
+    expect($('#results').className).toBe('list');
   });
 
   describe('search tracking', () => {
@@ -530,9 +579,7 @@ describe('Results', () => {
     });
 
     function waitForDebounce() {
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
+      jest.advanceTimersByTime(1000);
     }
 
     it('tracks a search once its filters have settled for a second', async () => {
@@ -598,9 +645,7 @@ describe('Results', () => {
 
     it('keeps the debounce running while paging', async () => {
       await renderResultsAndSettle({ ...defaultProps, filters: searched });
-      act(() => {
-        jest.advanceTimersByTime(600);
-      });
+      jest.advanceTimersByTime(600);
       mockFetch.mockResolvedValue({
         items: [mockHouse],
         meta: { total_count: 43, limit: 10, skip: 10 }
@@ -611,9 +656,7 @@ describe('Results', () => {
         skip: 10,
         activePage: 2
       });
-      act(() => {
-        jest.advanceTimersByTime(400);
-      });
+      jest.advanceTimersByTime(400);
 
       expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(mockTrackEvent).toHaveBeenCalledTimes(1);
@@ -630,17 +673,24 @@ describe('Results', () => {
       waitForDebounce();
       expect(mockTrackEvent).not.toHaveBeenCalled();
 
-      await act(async () => {
-        resolve({
-          items: [mockHouse],
-          meta: { total_count: 7, limit: 10, skip: 0 }
-        });
+      resolve({
+        items: [mockHouse],
+        meta: { total_count: 7, limit: 10, skip: 0 }
       });
+      await settle();
 
       expect(mockTrackEvent).toHaveBeenCalledTimes(1);
       expect(
         mockTrackEvent.mock.calls[0][0].interaction_info.result_count
       ).toBe(7);
+    });
+
+    it('does not track a search that was left within a second', async () => {
+      await renderResultsAndSettle({ ...defaultProps, filters: searched });
+      unmount();
+      waitForDebounce();
+
+      expect(mockTrackEvent).not.toHaveBeenCalled();
     });
 
     it('does not track a failed search', async () => {
