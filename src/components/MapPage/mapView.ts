@@ -29,6 +29,17 @@ export interface MapViewOptions {
   onBook: (selection: PitchSelection) => void;
 }
 
+/** What the visitor chose on the map. */
+interface MapChoice {
+  arrival: string;
+  departure: string;
+  persons: string;
+  spotId: string | null;
+}
+
+/** For a map that replaces one, such as for another language. */
+const choices = new WeakMap<HTMLElement, { site: string; choice: MapChoice }>();
+
 export interface MapView {
   /** Prices are quoted in this currency; undefined for the portal default. */
   setCurrency: (currency?: string) => void;
@@ -47,6 +58,9 @@ export function mountMapView(
   container: HTMLElement,
   { config, objectCode, onBook }: MapViewOptions
 ): MapView {
+  const site = JSON.stringify([config.apiUrl, config.portalCode, objectCode]);
+  const kept = choices.get(container);
+  const choice = kept?.site === site ? kept.choice : undefined;
   let map: CampingMap | null = null;
   let availability: Map<string, SpotAvailability> | null = null;
   let selected: MapSpot | null = null;
@@ -70,7 +84,11 @@ export function mountMapView(
       el('option', { value: String(value) }, String(value))
     )
   );
-  persons.value = '2';
+  persons.value = choice?.persons ?? '2';
+  arrival.value = choice?.arrival ?? '';
+  departure.value = choice?.departure ?? '';
+  if (arrival.value) departure.min = addDays(Parse_EN_US(arrival.value), 1);
+  const chosenSpot = choice?.spotId ?? null;
 
   const field = (label: string, control: HTMLElement) =>
     el('label', { class: 'bu-map-field' }, el('span', {}, label), control);
@@ -240,6 +258,7 @@ export function mountMapView(
       const loaded = await fetchCampingMap(config, objectCode);
       if (destroyed) return;
       map = loaded;
+      selected = map.spots.find((spot) => spot.id === chosenSpot) ?? null;
       draw();
       void check();
     } catch (error) {
@@ -273,6 +292,15 @@ export function mountMapView(
     },
     destroy() {
       destroyed = true;
+      choices.set(container, {
+        site,
+        choice: {
+          arrival: arrival.value,
+          departure: departure.value,
+          persons: persons.value,
+          spotId: selected?.id ?? chosenSpot
+        }
+      });
       container.replaceChildren();
     }
   };

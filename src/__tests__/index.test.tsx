@@ -58,7 +58,8 @@ describe('Portal', () => {
         apiUrl: 'https://api.test'
       }
     });
-    expect(window.__localeId__).toBe('en');
+    // App changes it, together with what is on screen.
+    expect(window.__localeId__).toBeUndefined();
   });
 
   it('uses the production API unless told otherwise', async () => {

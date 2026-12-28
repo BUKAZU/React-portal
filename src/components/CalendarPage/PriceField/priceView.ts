@@ -145,6 +145,8 @@ export interface StayBarProps {
   currency: CurrencyChoice;
   /** Clears the chosen dates. */
   onReset: () => void;
+  /** Tells about a number of persons picked on the bar. */
+  onPersons?: (persons: number) => void;
   /** Starts the booking with the chosen number of persons. */
   onStart: (persons: number) => void;
 }
@@ -218,6 +220,7 @@ export function mountStayBar(
 
   select.addEventListener('change', () => {
     persons = Number(select.value);
+    props.onPersons?.(persons);
     syncPrice();
   });
   clear.addEventListener('click', () => props.onReset());

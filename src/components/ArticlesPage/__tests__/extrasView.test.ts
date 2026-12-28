@@ -3,7 +3,7 @@ import {
   fetchQuote,
   type Article
 } from '../../../_lib/articles';
-import { createExtrasView } from '../extrasView';
+import { createExtrasMemory, createExtrasView } from '../extrasView';
 import {
   article,
   change,
@@ -1472,5 +1472,68 @@ describe('extras section of the booking form', () => {
       await flush();
       expect(lines()).toHaveLength(1);
     });
+  });
+});
+
+describe('createExtrasView with what was added to an earlier view', () => {
+  const build = (memory = createExtrasMemory()) => {
+    const onChange = jest.fn();
+    const view = createExtrasView({
+      config,
+      objectCode: 'NL1',
+      articles: [wood],
+      currency: 'EUR',
+      onChange,
+      memory
+    });
+    document.body.replaceChildren(view.element);
+    const lines = () => onChange.mock.lastCall![0];
+    return { view, lines, memory };
+  };
+  const addWood = (element: HTMLElement) =>
+    element
+      .querySelector<HTMLButtonElement>('[data-focus="wood|toggle"]')!
+      .click();
+
+  beforeEach(() => price.mockReset().mockResolvedValue(quote()));
+
+  it('has the same lines, and takes a refusal of what was sent', async () => {
+    const first = build();
+    first.view.setStay('2026-07-10', '2026-07-12');
+    addWood(first.view.element);
+    await flush();
+    const [sent] = first.lines();
+    first.view.dispose();
+
+    const second = build(first.memory);
+    second.view.setStay('2026-07-10', '2026-07-12');
+    await flush();
+    expect(second.lines()[0]).toBe(sent);
+
+    second.view.refuse([{ code: 'wood', line: sent }]);
+    expect(
+      second.view.element.querySelector('[role="alert"]')!.textContent
+    ).toContain('Your booking has not been made yet');
+  });
+
+  it('checks the lines again for another stay', async () => {
+    const first = build();
+    first.view.setStay('2026-07-10', '2026-07-12');
+    addWood(first.view.element);
+    await flush();
+    const [sent] = first.lines();
+
+    const second = build(first.memory);
+    second.view.setStay('2026-07-10', '2026-07-13');
+    await flush();
+    expect(second.lines()).toEqual([sent]);
+    expect(second.lines()[0]).not.toBe(sent);
+  });
+
+  it('shows other texts of the same articles', () => {
+    const { view } = build();
+    view.setStay('2026-07-10', '2026-07-12');
+    view.setArticles([{ ...wood, name: 'Brandhout' }]);
+    expect(view.element.textContent).toContain('Brandhout');
   });
 });

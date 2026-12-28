@@ -21,6 +21,7 @@ export type CalendarAction =
   | { type: 'hover'; date: Date; valid: boolean }
   | { type: 'unhover' }
   | { type: 'reset' }
+  | { type: 'choose_persons'; persons: number }
   | { type: 'start'; persons: number }
   | { type: 'return' }
   | { type: 'set_dates'; arrivalDate: BuDate; departureDate: BuDate };
@@ -90,13 +91,20 @@ export function calendarReducer(
       };
     }
     case 'reset': {
-      return initialBooking;
+      // The stay bar keeps showing the chosen number.
+      return bookingState.chosenPersons
+        ? { ...initialBooking, chosenPersons: bookingState.chosenPersons }
+        : initialBooking;
+    }
+    case 'choose_persons': {
+      return { ...bookingState, chosenPersons: action.persons };
     }
     case 'start': {
       return {
         ...bookingState,
         bookingStarted: true,
-        persons: action.persons
+        persons: action.persons,
+        chosenPersons: action.persons
       };
     }
     case 'return': {

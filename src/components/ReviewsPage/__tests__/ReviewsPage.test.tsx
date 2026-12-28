@@ -468,3 +468,124 @@ describe('ReviewsPage', () => {
     expect(container.querySelector('[data-testid="error"]')).not.toBeNull();
   });
 });
+
+describe('ReviewsPage in another language', () => {
+  it('builds the view again without asking for the reviews again', async () => {
+    mockedCreateReviewsPageView.mockImplementation(() =>
+      document.createElement('div')
+    );
+    mockedLoadReviewsHouse.mockResolvedValue(mockResult);
+    const render = (locale: string) =>
+      act(async () => {
+        root.render(
+          <ReviewsPageMount
+            objectCode="HOUSE1"
+            portalCode="PORTAL1"
+            locale={locale}
+          />
+        );
+      });
+
+    await render('en');
+    await render('nl');
+
+    expect(mockedCreateReviewsPageView).toHaveBeenCalledTimes(2);
+    expect(mockedLoadReviewsHouse).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ReviewsPage requests that fail or arrive late', () => {
+  const morePages = {
+    house: mockHouse,
+    pageInfo: { ...mockPageInfo, has_next_page: true, end_cursor: null }
+  };
+  const settle = () => act(async () => Promise.resolve());
+
+  beforeEach(() => {
+    mockedCreateReviewsPageView.mockImplementation(() =>
+      document.createElement('div')
+    );
+    mockedLoadReviewsHouse.mockReset();
+  });
+
+  it('tries a failed request again in another language', async () => {
+    mockedLoadReviewsHouse
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(morePages);
+    const render = (locale: string) =>
+      act(async () => {
+        root.render(
+          <ReviewsPageMount
+            objectCode="HOUSE1"
+            portalCode="PORTAL1"
+            locale={locale}
+          />
+        );
+      });
+    await render('en');
+    await settle();
+    await render('nl');
+    await settle();
+
+    expect(container.querySelector('[data-testid="error"]')).toBeNull();
+    expect(mockedLoadReviewsHouse).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an error for a rejection that is not an Error', async () => {
+    mockedLoadReviewsHouse.mockRejectedValue('boom');
+    await renderPage();
+    await settle();
+
+    expect(container.querySelector('[data-testid="error"]')).not.toBeNull();
+  });
+
+  it.each([new Error('boom'), 'boom'])(
+    'shows an error when more reviews fail with %p',
+    async (reason) => {
+      mockedLoadReviewsHouse
+        .mockResolvedValueOnce(morePages)
+        .mockRejectedValueOnce(reason);
+      await renderPage();
+      await settle();
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('.bu_load_more')!.click()
+      );
+
+      expect(container.querySelector('[data-testid="error"]')).not.toBeNull();
+    }
+  );
+
+  it.each(['success', 'failure'])(
+    'ignores a late %s of the first and of a next page after unmounting',
+    async (outcome) => {
+      for (const next of [false, true]) {
+        let finish: () => void = () => undefined;
+        const late = new Promise((resolve, reject) => {
+          finish = () =>
+            outcome === 'success'
+              ? resolve(morePages)
+              : reject(new Error('late'));
+        });
+        if (next) mockedLoadReviewsHouse.mockResolvedValueOnce(morePages);
+        mockedLoadReviewsHouse.mockReturnValueOnce(late);
+        const element = document.createElement('div');
+        const other = createRoot(element);
+        await act(async () =>
+          other.render(
+            <ReviewsPageMount objectCode="HOUSE1" portalCode="PORTAL1" />
+          )
+        );
+        await settle();
+        if (next) {
+          await act(async () =>
+            element.querySelector<HTMLButtonElement>('.bu_load_more')!.click()
+          );
+        }
+        act(() => other.unmount());
+        await act(async () => finish());
+
+        expect(element.innerHTML).toBe('');
+      }
+    }
+  );
+});

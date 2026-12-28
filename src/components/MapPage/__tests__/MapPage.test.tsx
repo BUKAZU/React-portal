@@ -106,3 +106,55 @@ describe('MapPage', () => {
     expect(view.destroy).toHaveBeenCalled();
   });
 });
+
+describe('MapPage in another language', () => {
+  it('keeps the booking', () => {
+    jest.clearAllMocks();
+    (mountMapView as jest.Mock).mockReturnValue(view);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const render = (locale: 'en' | 'nl', objectCode = 'A') =>
+      act(() =>
+        root.render(
+          <MapPage
+            portalSite={{} as never}
+            config={{
+              portalCode: 'P',
+              objectCode,
+              apiUrl: 'https://a.test',
+              locale
+            }}
+            currency={{
+              currency: 'EUR',
+              setCurrency: jest.fn(),
+              allowed: ['EUR'],
+              multiCurrency: false
+            }}
+          />
+        )
+      );
+    const options = () => (mountMapView as jest.Mock).mock.lastCall![1];
+
+    render('en');
+    act(() =>
+      options().onBook({
+        objectCode: 'B',
+        instanceId: 3,
+        name: 'Pitch 3',
+        houseType: 'camping_place',
+        arrival: '2027-07-01',
+        departure: '2027-07-08',
+        persons: 4
+      })
+    );
+
+    render('nl');
+    expect(container.querySelector('.back')).not.toBeNull();
+    expect(mockSeen.mock.lastCall![0].config.locale).toBe('nl');
+
+    // Another map starts empty.
+    render('nl', 'C');
+    expect(container.querySelector('.back')).toBeNull();
+    act(() => root.unmount());
+  });
+});

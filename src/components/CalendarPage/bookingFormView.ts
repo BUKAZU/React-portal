@@ -46,6 +46,7 @@ import {
   unexpectedFailure,
   type BookingFailure
 } from './formParts/submitBooking';
+import type { Outcome } from './formParts/bookingSession';
 
 /** The pitch picked on the campground map that is being booked. */
 export interface Pitch {
@@ -157,10 +158,7 @@ function buildForm(
     normalizeBookingField
   );
   const { store } = initial;
-
-  let submitting = false;
-  /** Once booked, the form cannot be sent again. */
-  let booked = false;
+  const { session } = store;
   /** On phones the summary is a sheet behind the pinned total. */
   let summaryOpen = false;
   let popover: DatePopover | null = null;
@@ -237,7 +235,7 @@ function buildForm(
   // dates are picked there too. That closes the form, so ask first.
   function openDates(): void {
     // What is being booked, or has been, is for the dates as they are.
-    if (submitting || booked) return;
+    if (session.isSending() || session.booked()) return;
     if (!props.pitch) {
       popover ??= mountDatePopover(popoverSlot, popoverProps());
     } else if (
@@ -250,7 +248,7 @@ function buildForm(
 
   // Once the stay is booked nobody can choose it again, so it is cleared.
   function goBack(): void {
-    props.dispatch({ type: booked ? 'reset' : 'return' });
+    props.dispatch({ type: session.booked() ? 'reset' : 'return' });
   }
 
   // --- Booking ---
@@ -273,7 +271,8 @@ function buildForm(
   }
 
   async function submit(): Promise<void> {
-    if (submitting || booked || awaitingPrice()) return;
+    // Once booked, the form cannot be sent again.
+    if (session.isSending() || session.booked() || awaitingPrice()) return;
     // The summary sheet would cover whatever the guest has to solve.
     closeSummary();
     const { config, pitch, portalSite } = props;
@@ -299,7 +298,7 @@ function buildForm(
     closeError();
     closeDates();
     apply(() => {
-      submitting = true;
+      session.startSending();
       store.setServerErrors({});
     });
     let result: CreateBookingResponse | BookingFailure;
@@ -325,31 +324,32 @@ function buildForm(
     } catch (error) {
       result = unexpectedFailure(error);
     }
-    apply(() => {
-      submitting = false;
-      booked = !('refusal' in result);
-    });
+    const page =
+      'refusal' in result
+        ? null
+        : pageAfterBooking(result, portalSite.bookingFormConfiguration, locale);
+    try {
+      // Also when the guest left the form: the booking is there to be paid.
+      if (page) redirectTo(page);
+    } finally {
+      // This view may have been replaced, so whichever follows now shows it.
+      session.finish({ result, redirecting: !!page });
+    }
+  }
 
-    if ('refusal' in result) {
-      if (destroyed) return;
-      if (result.refusal) extras.refuse(result.refusal);
-      if (result.fieldErrors) store.setServerErrors(result.fieldErrors);
-      if (result.error) {
-        errorDialog = openDialog(createApiError(result.error), closeError);
-      }
+  function showOutcome(outcome: Outcome): void {
+    const { result, redirecting } = outcome;
+    apply();
+    if (!('refusal' in result)) {
+      openDialog(createSuccessMessage(!!props.pitch));
+      if (!redirecting) returnTimer = setTimeout(goBack, RETURN_AFTER);
       return;
     }
-
-    const page = pageAfterBooking(
-      result,
-      portalSite.bookingFormConfiguration,
-      locale
-    );
-    // Also when the guest left the form: the booking is there to be paid.
-    if (page) redirectTo(page);
-    if (destroyed) return;
-    openDialog(createSuccessMessage(!!pitch));
-    if (!page) returnTimer = setTimeout(goBack, RETURN_AFTER);
+    if (result.refusal) extras.refuse(result.refusal);
+    if (result.fieldErrors) store.setServerErrors(result.fieldErrors);
+    if (result.error) {
+      errorDialog = openDialog(createApiError(result.error), closeError);
+    }
   }
 
   // --- The elements ---
@@ -536,6 +536,7 @@ function buildForm(
       arrival: arrivalDate.date,
       departure: departureDate.date,
       currency: props.currency,
+      memory: session.extras,
       onChange: changeArticles
     };
   };
@@ -586,7 +587,7 @@ function buildForm(
     const { values, errors } = store.getState();
     const { arrivalDate, departureDate } = booking;
 
-    toggle(busySlot, busy, submitting);
+    toggle(busySlot, busy, session.isSending());
     setText(back, t(pitch ? 'return_to_map' : 'return_to_calendar'));
     setText(pitchName, pitch?.name ?? '');
     toggle(pitchSlot, pitchName, !!pitch);
@@ -640,7 +641,7 @@ function buildForm(
     submitButtons.forEach((button) => {
       // A portal without its own button text still gets a readable CTA.
       setText(button, portalSite.form_submit_button_text || t('book'));
-      button.disabled = submitting || booked || waiting;
+      button.disabled = session.isSending() || !!session.booked() || waiting;
     });
     setText(
       amount,
@@ -671,6 +672,7 @@ function buildForm(
   const summary = part(mountBookingSummary(summarySlot, summaryProps()));
   updating = false;
   cleanups.push(store.subscribe(() => apply()));
+  cleanups.push(session.follow(showOutcome));
   apply();
 
   return (next) => {

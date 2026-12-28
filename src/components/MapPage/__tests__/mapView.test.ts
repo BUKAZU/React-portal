@@ -434,3 +434,48 @@ describe('mountMapView', () => {
     expect(container.childNodes).toHaveLength(0);
   });
 });
+
+describe('mountMapView in place of an earlier map', () => {
+  beforeEach(() => {
+    loadMap.mockResolvedValue(map);
+    loadAvailability.mockResolvedValue(free);
+    container = document.body.appendChild(document.createElement('div'));
+  });
+  afterEach(() => container.remove());
+
+  const value = (name: string) =>
+    find<HTMLInputElement>(`[name="${name}"]`).value;
+
+  it('starts with its dates, persons and pitch', async () => {
+    const first = mount();
+    await flush();
+    await chooseStay();
+    choose('persons', '4');
+    markers()[0].click();
+    first.destroy();
+
+    // Also when it is replaced again before the map is in.
+    mount().destroy();
+    const last = mount();
+    await flush();
+    await flush();
+    expect(value('arrival')).toBe('2027-07-01');
+    expect(value('departure')).toBe('2027-07-08');
+    expect(value('persons')).toBe('4');
+    expect(find<HTMLInputElement>('[name="departure"]').min).toBe('2027-07-02');
+    expect(markers()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(detail()).toContain('84');
+    last.destroy();
+  });
+
+  it('starts empty for another map', async () => {
+    const first = mount();
+    await flush();
+    await chooseStay();
+    first.destroy();
+
+    mountMapView(container, { config, objectCode: 'H-b', onBook });
+    expect(value('arrival')).toBe('');
+    expect(value('persons')).toBe('2');
+  });
+});

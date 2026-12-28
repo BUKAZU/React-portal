@@ -9,6 +9,8 @@ interface Props {
   objectCode: string;
   portalCode: string;
   apiUrl?: string;
+  /** The language the view is built in. */
+  locale?: string;
 }
 
 type ReviewsPageState =
@@ -22,18 +24,21 @@ type ReviewsPageState =
     }
   | { status: 'loading_more'; house: ReviewsHouse; endCursor: string | null };
 
-function ReviewsPageDom({ house }: { house: ReviewsHouse }): JSX.Element {
+function ReviewsPageDom({
+  house,
+  locale
+}: {
+  house: ReviewsHouse;
+  locale?: string;
+}): JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current) {
-      return;
-    }
-
-    return mountPlainNode(containerRef.current, () =>
+    return mountPlainNode(containerRef.current!, () =>
       createReviewsPageView(house)
     );
-  }, [house]);
+    // The texts are translated when the view is built.
+  }, [house, locale]);
 
   return <div ref={containerRef} />;
 }
@@ -41,9 +46,15 @@ function ReviewsPageDom({ house }: { house: ReviewsHouse }): JSX.Element {
 function ReviewsPageMount({
   objectCode,
   portalCode,
-  apiUrl
+  apiUrl,
+  locale
 }: Props): JSX.Element {
   const [state, setState] = useState<ReviewsPageState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  // A failed request is tried again in another language.
+  useEffect(() => {
+    if (state.status === 'error') setAttempt((previous) => previous + 1);
+  }, [locale]);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -77,10 +88,10 @@ function ReviewsPageMount({
     return () => {
       isMounted = false;
     };
-  }, [portalCode, objectCode, apiUrl]);
+  }, [portalCode, objectCode, apiUrl, attempt]);
 
   function handleLoadMore() {
-    if (state.status !== 'ready' || !state.hasNextPage) return;
+    if (state.status !== 'ready') return;
     const currentHouse = state.house;
     const cursor = state.endCursor;
     setState({
@@ -138,7 +149,7 @@ function ReviewsPageMount({
 
   return (
     <>
-      <ReviewsPageDom house={house} />
+      <ReviewsPageDom house={house} locale={locale} />
       {isLoadingMore && (
         <div>
           <Loading />

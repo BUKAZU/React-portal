@@ -49,7 +49,6 @@ function Portal({
   }, [sentryDsn, portalCode, objectCode, resolvedLocale]);
 
   useEffect(() => {
-    window.__localeId__ = resolvedLocale;
     void loadLocale(resolvedLocale);
   }, [resolvedLocale]);
 

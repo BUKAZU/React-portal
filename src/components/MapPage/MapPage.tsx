@@ -106,9 +106,13 @@ function MapPage({
       onBook: setSelection
     });
     view.current = mounted;
-    setSelection(null);
     return mounted.destroy;
   }, [apiUrl, portalCode, locale, objectCode]);
+
+  // Another language keeps the booking, another map does not.
+  useEffect(() => {
+    setSelection(null);
+  }, [apiUrl, portalCode, objectCode]);
 
   useEffect(() => {
     view.current!.setCurrency(currency);

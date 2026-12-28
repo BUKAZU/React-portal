@@ -43,7 +43,28 @@ import {
   select
 } from './shared';
 
+/**
+ * What the guest added. It outlives the view, so that a view built anew, such
+ * as for another language, starts with it.
+ */
+export interface ExtrasMemory {
+  picks: Map<string, Pick[]>;
+  /** The line of each article that is open for editing. */
+  opened: Map<string, number>;
+  lastId: number;
+  /** The stay the lines are for. */
+  stay: StayDates;
+}
+
+export const createExtrasMemory = (): ExtrasMemory => ({
+  picks: new Map(),
+  opened: new Map(),
+  lastId: 0,
+  stay: { arrival_date: '', departure_date: '' }
+});
+
 interface ExtrasOptions {
+  memory?: ExtrasMemory;
   config: ApiConfig;
   objectCode: string;
   articles: Article[];
@@ -54,6 +75,8 @@ interface ExtrasOptions {
 
 export interface ExtrasView {
   element: HTMLElement;
+  /** The same articles with other texts. */
+  setArticles: (articles: Article[]) => void;
   setStay: (arrival: string, departure: string) => void;
   /** The booking was refused: points the guest at the lines in its way. */
   refuse: (refused: RefusedLine[]) => void;
@@ -109,20 +132,18 @@ const LOW_STOCK = 5;
 export function createExtrasView({
   config,
   objectCode,
-  articles,
+  articles: offered,
   currency,
-  onChange
+  onChange,
+  memory = createExtrasMemory()
 }: ExtrasOptions): ExtrasView {
-  const picks = new Map<string, Pick[]>();
-  /** The line of each article that is open for editing. */
-  const opened = new Map<string, number>();
+  let articles = offered;
+  const { picks, opened } = memory;
   /** Free windows per `code|date|quantity`. */
   const freeWindows = new Map<string, TimeWindow[]>();
   const fetching = new Map<string, Promise<void>>();
-  let lastId = 0;
   const searchable = articles.length >= SEARCH_FROM;
   let days: string[] = [];
-  let stay: StayDates = { arrival_date: '', departure_date: '' };
   let query = '';
   let type = '';
   let category = '';
@@ -629,7 +650,7 @@ export function createExtrasView({
           window,
           currency,
           objectCode,
-          isWholeStay(article) ? stay : undefined
+          isWholeStay(article) ? memory.stay : undefined
         );
         if (stale()) return;
         pick.quote = quote;
@@ -684,7 +705,7 @@ export function createExtrasView({
     const last = lines[lines.length - 1];
     const taken = lines.map((line) => line.date);
     const pick: Pick = {
-      id: ++lastId,
+      id: ++memory.lastId,
       date: day || (days.find((value) => !taken.includes(value)) ?? days[0]),
       minutes: last?.minutes ?? durationOptions(article)[0],
       time: time || (last?.time ?? null),
@@ -800,7 +821,10 @@ export function createExtrasView({
       });
     }
     if (isWholeStay(article) && bookable) {
-      const nights = stayNights(stay.arrival_date, stay.departure_date);
+      const nights = stayNights(
+        memory.stay.arrival_date,
+        memory.stay.departure_date
+      );
       ends =
         article.stay_price_basis === 'per_night'
           ? t('stay_nights_times', {
@@ -1233,9 +1257,19 @@ export function createExtrasView({
 
   return {
     element,
+    setArticles(next) {
+      articles = next;
+      render();
+      renderNotice();
+    },
     setStay(arrival, departure) {
+      // Lines from an earlier view of this stay are taken as they were.
+      const restored =
+        !days.length &&
+        memory.stay.arrival_date === arrival &&
+        memory.stay.departure_date === departure;
       days = stayDays(arrival, departure);
-      stay = { arrival_date: arrival, departure_date: departure };
+      memory.stay = { arrival_date: arrival, departure_date: departure };
       forgetWindows();
       if (!days.includes(day)) day = '';
       daySelect.replaceChildren(
@@ -1262,11 +1296,16 @@ export function createExtrasView({
         if (kept.length) picks.set(article.code, kept);
         else picks.delete(article.code);
         kept.forEach((pick) => {
-          Object.assign(pick, { refused: false, sent: null });
+          // A refusal can still come in for what the earlier view sent.
+          if (!restored) Object.assign(pick, { refused: false, sent: null });
+          else if (pick.sent) sentBy.set(pick.sent, pick);
           void reload(article, pick);
         });
       });
-      showNotice(...dropped.map((name) => t('extra_outside_stay', { name })));
+      // Showing a notice stops naming the lines in the way.
+      if (!restored) {
+        showNotice(...dropped.map((name) => t('extra_outside_stay', { name })));
+      }
       update();
     },
     refuse(refused) {

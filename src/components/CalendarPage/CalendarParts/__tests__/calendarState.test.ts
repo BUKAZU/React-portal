@@ -300,3 +300,17 @@ describe('calendarReducer', () => {
     });
   });
 });
+
+describe('calendarReducer and the chosen persons', () => {
+  it('keeps them through a reset, to match the stay bar', () => {
+    const chosen = calendarReducer(initialBooking, {
+      type: 'choose_persons',
+      persons: 5
+    });
+
+    expect(calendarReducer(chosen, { type: 'reset' }).chosenPersons).toBe(5);
+    expect(
+      calendarReducer(initialBooking, { type: 'reset' }).chosenPersons
+    ).toBeUndefined();
+  });
+});

@@ -20,7 +20,7 @@ jest.mock('../../../_lib/Tracking', () => ({
 }));
 
 jest.mock('../bookingFormView', () => ({
-  createBookingStore: () => ({}),
+  createBookingStore: () => ({ session: { booked: () => false } }),
   mountBookingForm: (node: HTMLElement) => {
     const update = ({
       house,
