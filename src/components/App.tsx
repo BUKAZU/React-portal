@@ -6,7 +6,7 @@ import { mountCalendarPage } from './CalendarPage/calendarPageView';
 import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
 import SafeBooking from './SafeBooking';
 import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
-import MapPage from './MapPage/MapPage';
+import { mountMapPage } from './MapPage/mapPageView';
 import PlainViewHost from './PlainViewHost';
 import { ApiError } from './Error';
 import ErrorBoundary from './ErrorBoundary';
@@ -69,7 +69,10 @@ function PortalPage({
   if (pageType === 'map') {
     return (
       <ErrorBoundary key="map" resetKey={`${objectCode} ${locale}`}>
-        <MapPage portalSite={portalSite} config={config} currency={currency} />
+        <PlainViewHost
+          mount={mountMapPage}
+          props={{ portalSite, config, currency }}
+        />
         <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
       </ErrorBoundary>
     );

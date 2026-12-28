@@ -409,6 +409,23 @@ describe('mountMapView', () => {
     expect(status()).toBe('There is no map for this site.');
   });
 
+  it('loads the map again on a refresh after it failed', async () => {
+    loadMap.mockRejectedValueOnce(new Error('offline'));
+    const view = mount();
+    await flush();
+    expect(markers()).toHaveLength(0);
+
+    view.refresh();
+    await flush();
+    expect(markers()).toHaveLength(2);
+    expect(status()).toBe('Choose your arrival and departure date.');
+
+    // From here on only the availability is asked again.
+    view.refresh();
+    await flush();
+    expect(loadMap).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores answers after it is removed', async () => {
     mount().destroy();
     await flush();

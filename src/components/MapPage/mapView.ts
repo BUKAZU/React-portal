@@ -68,6 +68,8 @@ export function mountMapView(
   let run = 0;
   /** The last availability request failed. */
   let failed = false;
+  /** The map itself could not be shown. */
+  let mapFailed = false;
   let destroyed = false;
   const markers = new Map<string, HTMLButtonElement>();
 
@@ -253,6 +255,7 @@ export function mountMapView(
   }
 
   async function load(): Promise<void> {
+    mapFailed = false;
     say(t('loading'));
     try {
       const loaded = await fetchCampingMap(config, objectCode);
@@ -262,7 +265,9 @@ export function mountMapView(
       draw();
       void check();
     } catch (error) {
-      if (!destroyed) fail(error);
+      if (destroyed) return;
+      mapFailed = true;
+      fail(error);
     }
   }
 
@@ -288,7 +293,9 @@ export function mountMapView(
       void check();
     },
     refresh() {
-      void check();
+      // Without its map there is nothing to check yet.
+      if (mapFailed) void load();
+      else void check();
     },
     destroy() {
       destroyed = true;
