@@ -1,17 +1,22 @@
 import { article } from '../../../../__mocks__/articleFixtures';
-import { createExtrasView } from '../../../ArticlesPage/extrasView';
+import {
+  createExtrasMemory,
+  createExtrasView
+} from '../../../ArticlesPage/extrasView';
 import {
   mountArticleExtras,
   type ArticleExtrasProps
 } from '../articleExtrasView';
 
 jest.mock('../../../ArticlesPage/extrasView', () => ({
+  ...jest.requireActual('../../../ArticlesPage/extrasView'),
   createExtrasView: jest.fn()
 }));
 const mockCreate = createExtrasView as jest.Mock;
 
 const createView = () => ({
   element: document.createElement('section'),
+  setArticles: jest.fn(),
   setStay: jest.fn(),
   refuse: jest.fn(),
   refusePrice: jest.fn(),
@@ -80,6 +85,28 @@ describe('mountArticleExtras', () => {
     expect(props.onChange).toHaveBeenCalledWith([], []);
     expect(container.querySelector('section')).toBe(next.element);
     expect(next.setStay).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets what was added only when the offer of this form changes', () => {
+    const memory = createExtrasMemory();
+    memory.picks.set('boat', []);
+    const { props, section } = setup({ memory });
+    expect(memory.picks.size).toBe(1);
+
+    section.update({ ...props, articles: [article({ code: 'other' })] });
+    expect(memory.picks.size).toBe(0);
+  });
+
+  it('takes other texts and another order without starting anew', () => {
+    const bike = article({ code: 'bike' });
+    const { view, props, section } = setup({
+      articles: [article(), bike]
+    });
+    const renamed = [bike, article({ name: 'Boot' })];
+    section.update({ ...props, articles: renamed });
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(view.setArticles).toHaveBeenLastCalledWith(renamed);
   });
 
   it('passes each refusal on', () => {

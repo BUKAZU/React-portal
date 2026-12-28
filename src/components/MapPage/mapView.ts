@@ -27,9 +27,20 @@ export interface MapViewOptions {
   /** Any accommodation at the location whose map is shown. */
   objectCode: string;
   onBook: (selection: PitchSelection) => void;
+  /** What was chosen on the map that this one replaces. */
+  choice?: MapChoice;
+}
+
+/** What the visitor chose on the map. */
+export interface MapChoice {
+  arrival: string;
+  departure: string;
+  persons: string;
+  spotId: string | null;
 }
 
 export interface MapView {
+  getChoice: () => MapChoice;
   /** Prices are quoted in this currency; undefined for the portal default. */
   setCurrency: (currency?: string) => void;
   /** Ask for the availability again, e.g. after a booking. */
@@ -45,7 +56,7 @@ const PERSONS = Array.from({ length: 30 }, (_, index) => index + 1);
 
 export function mountMapView(
   container: HTMLElement,
-  { config, objectCode, onBook }: MapViewOptions
+  { config, objectCode, onBook, choice }: MapViewOptions
 ): MapView {
   let map: CampingMap | null = null;
   let availability: Map<string, SpotAvailability> | null = null;
@@ -70,7 +81,11 @@ export function mountMapView(
       el('option', { value: String(value) }, String(value))
     )
   );
-  persons.value = '2';
+  persons.value = choice?.persons ?? '2';
+  arrival.value = choice?.arrival ?? '';
+  departure.value = choice?.departure ?? '';
+  if (arrival.value) departure.min = addDays(Parse_EN_US(arrival.value), 1);
+  const chosenSpot = choice?.spotId ?? null;
 
   const field = (label: string, control: HTMLElement) =>
     el('label', { class: 'bu-map-field' }, el('span', {}, label), control);
@@ -240,6 +255,7 @@ export function mountMapView(
       const loaded = await fetchCampingMap(config, objectCode);
       if (destroyed) return;
       map = loaded;
+      selected = map.spots.find((spot) => spot.id === chosenSpot) ?? null;
       draw();
       void check();
     } catch (error) {
@@ -263,6 +279,12 @@ export function mountMapView(
   void load();
 
   return {
+    getChoice: () => ({
+      arrival: arrival.value,
+      departure: departure.value,
+      persons: persons.value,
+      spotId: selected?.id ?? chosenSpot
+    }),
     setCurrency(next) {
       if (next === currency) return;
       currency = next;

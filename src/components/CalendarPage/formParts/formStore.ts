@@ -1,5 +1,6 @@
 import type { BuDate, HouseType } from '../../../types';
 import { isInt } from '../../../_lib/utils';
+import { createBookingSession, type BookingSession } from './bookingSession';
 import {
   calculatePersons,
   initializeBookingFields,
@@ -29,6 +30,8 @@ export interface FormStart extends FormSubject {
 }
 
 export interface FormStore {
+  /** What else has to outlive the view. */
+  readonly session: BookingSession;
   /** The current state; a new object after every change. */
   getState: () => FormState;
   /**
@@ -172,6 +175,7 @@ export function createFormStore(start: FormStart): FormStore {
   }
 
   return {
+    session: createBookingSession(),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

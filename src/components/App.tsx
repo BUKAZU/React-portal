@@ -15,6 +15,8 @@ import { FiltersType } from './SearchPage/filters/filter_types';
 import type { ColorsType, PortalConfig } from '../types';
 import { loadPortalSite, type AppPortalSite } from './loadPortalSite';
 import { loadTranslations } from '../intl';
+import { reportError } from '../_lib/sentry';
+import type { LocaleType } from '../types';
 
 interface Props {
   pageType?: string;
@@ -22,10 +24,19 @@ interface Props {
   config: PortalConfig;
 }
 
+/**
+ * `page` says which settings these are apart from their language, `request`
+ * includes it.
+ */
 type AppState =
   | { status: 'loading' }
-  | { status: 'error'; request: string; error: Error }
-  | { status: 'ready'; request: string; portalSite: AppPortalSite };
+  | { status: 'error'; page: string; request: string; error: Error }
+  | {
+      status: 'ready';
+      page: string;
+      locale: LocaleType;
+      portalSite: AppPortalSite;
+    };
 
 /**
  * The page that was asked for, once the portal settings are in. Each boundary
@@ -85,6 +96,7 @@ function PortalPage({
           objectCode={objectCode}
           portalCode={portalCode}
           apiUrl={apiUrl}
+          locale={locale}
         />
       </ErrorBoundary>
     );
@@ -112,18 +124,21 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
 
   // Says which settings were loaded: those of an earlier request must not show
   // the page that is asked for now, not even for the one render before the
-  // effect below runs.
-  const request = JSON.stringify([
+  // effect below runs. Only another language keeps the page on screen, so that
+  // what the visitor chose and entered survives it.
+  const page = JSON.stringify([
     portalCode,
     isSearchPage,
     isBookingPage,
-    apiUrl,
-    locale
+    apiUrl
   ]);
+  const request = JSON.stringify([page, locale]);
 
   useEffect(() => {
     let isMounted = true;
-    setState({ status: 'loading' });
+    const isShown = (shown: AppState): boolean =>
+      shown.status === 'ready' && shown.page === page;
+    setState((shown) => (isShown(shown) ? shown : { status: 'loading' }));
 
     const translationsPromise = loadTranslations(locale);
 
@@ -139,7 +154,9 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
         if (!isMounted) {
           return;
         }
-        setState({ status: 'ready', request, portalSite });
+        // Read by `t()`, so it changes together with what is on screen.
+        window.__localeId__ = locale;
+        setState({ status: 'ready', page, locale, portalSite });
       })
       .catch(async (error: unknown) => {
         await translationsPromise;
@@ -150,7 +167,13 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
           error instanceof Error
             ? error
             : new Error('A portal settings request failed');
-        setState({ status: 'error', request, error: wrappedError });
+        setState((shown) => {
+          // A page that is there in another language is better than an error.
+          if (isShown(shown)) return shown;
+          window.__localeId__ = locale;
+          return { status: 'error', page, request, error: wrappedError };
+        });
+        reportError(wrappedError);
       });
 
     return () => {
@@ -158,12 +181,12 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
     };
   }, [request]);
 
-  if (state.status === 'loading' || state.request !== request) {
-    return <Loading />;
+  if (state.status === 'error' && state.request === request) {
+    return <ApiError errors={state.error} />;
   }
 
-  if (state.status === 'error') {
-    return <ApiError errors={state.error} />;
+  if (state.status !== 'ready' || state.page !== page) {
+    return <Loading />;
   }
 
   const portalSite = state.portalSite;
@@ -183,7 +206,7 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
     <PortalPage
       pageType={pageType}
       filters={filters}
-      config={config}
+      config={{ ...config, locale: state.locale }}
       portalSite={portalSite}
     />
   );

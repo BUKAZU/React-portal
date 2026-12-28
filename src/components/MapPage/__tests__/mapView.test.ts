@@ -434,3 +434,41 @@ describe('mountMapView', () => {
     expect(container.childNodes).toHaveLength(0);
   });
 });
+
+describe('mountMapView with an earlier choice', () => {
+  it('starts with the dates, persons and pitch of the map it replaces', async () => {
+    loadMap.mockResolvedValue(map);
+    loadAvailability.mockResolvedValue(free);
+    container = document.body.appendChild(document.createElement('div'));
+    const first = mount();
+    await flush();
+    await chooseStay();
+    choose('persons', '4');
+    markers()[0].click();
+    const choice = first.getChoice();
+    expect(choice).toEqual({
+      arrival: '2027-07-01',
+      departure: '2027-07-08',
+      persons: '4',
+      spotId: 'a'
+    });
+    first.destroy();
+
+    const second = mountMapView(container, {
+      config,
+      objectCode: 'H-a',
+      onBook,
+      choice
+    });
+    // Also when it is replaced again before the map is in.
+    expect(second.getChoice()).toEqual(choice);
+    await flush();
+    await flush();
+    expect(second.getChoice()).toEqual(choice);
+    expect(find<HTMLInputElement>('[name="departure"]').min).toBe('2027-07-02');
+    expect(markers()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(detail()).toContain('84');
+    second.destroy();
+    container.remove();
+  });
+});

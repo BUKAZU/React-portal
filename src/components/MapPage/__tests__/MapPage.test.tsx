@@ -25,7 +25,8 @@ jest.mock('../../CalendarPage/bookingPageView', () => ({
 const view = {
   setCurrency: jest.fn(),
   refresh: jest.fn(),
-  destroy: jest.fn()
+  destroy: jest.fn(),
+  getChoice: jest.fn()
 };
 
 describe('MapPage', () => {
@@ -104,5 +105,61 @@ describe('MapPage', () => {
 
     act(() => root.unmount());
     expect(view.destroy).toHaveBeenCalled();
+  });
+});
+
+describe('MapPage in another language', () => {
+  it('keeps the booking and the choice on the map', () => {
+    jest.clearAllMocks();
+    const choice = { arrival: '2027-07-01' };
+    view.getChoice.mockReturnValue(choice);
+    (mountMapView as jest.Mock).mockReturnValue(view);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const render = (locale: 'en' | 'nl', objectCode = 'A') =>
+      act(() =>
+        root.render(
+          <MapPage
+            portalSite={{} as never}
+            config={{
+              portalCode: 'P',
+              objectCode,
+              apiUrl: 'https://a.test',
+              locale
+            }}
+            currency={{
+              currency: 'EUR',
+              setCurrency: jest.fn(),
+              allowed: ['EUR'],
+              multiCurrency: false
+            }}
+          />
+        )
+      );
+    const options = () => (mountMapView as jest.Mock).mock.lastCall![1];
+
+    render('en');
+    act(() =>
+      options().onBook({
+        objectCode: 'B',
+        instanceId: 3,
+        name: 'Pitch 3',
+        houseType: 'camping_place',
+        arrival: '2027-07-01',
+        departure: '2027-07-08',
+        persons: 4
+      })
+    );
+
+    render('nl');
+    expect(options().choice).toBe(choice);
+    expect(container.querySelector('.back')).not.toBeNull();
+    expect(mockSeen.mock.lastCall![0].config.locale).toBe('nl');
+
+    // Another map starts empty.
+    render('nl', 'C');
+    expect(options().choice).toBeUndefined();
+    expect(container.querySelector('.back')).toBeNull();
+    act(() => root.unmount());
   });
 });

@@ -19,10 +19,11 @@ import type { Choice } from './shared';
 export function mountArticlesPage(
   container: HTMLElement,
   config: ApiConfig,
-  currencies?: SettingsCurrencies
+  currencies?: SettingsCurrencies,
+  /** Passed in by a caller that keeps it while the page is built anew. */
+  cart: CartLine[] = []
 ): () => void {
   let view = 0;
-  const cart: CartLine[] = [];
   const allowed =
     currencies?.multi_currency && currencies.allowed.length > 1
       ? currencies.allowed
