@@ -50,11 +50,6 @@ jest.mock('../MapPage/mapPageView', () => ({
   }
 }));
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
-jest.mock('../Error', () => ({
-  ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
-    <div data-testid="api-error">{errors?.[0]?.message}</div>
-  )
-}));
 jest.mock('../../_lib/sentry', () => ({ reportError: jest.fn() }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -229,7 +224,9 @@ describe('App loading and error states', () => {
       await Promise.resolve();
     });
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(
+      container.querySelector('.bukazu-error-message li')!.textContent
+    ).toBe('A portal settings request failed');
   });
 
   it.each(['success', 'failure'])(
@@ -260,7 +257,7 @@ describe('App loading and error states', () => {
     }
   );
 
-  it('renders ApiError when the query fails', async () => {
+  it('shows the error when the query fails', async () => {
     mockedLoadPortalSite.mockRejectedValue(new Error('Network error'));
 
     await act(async () => {
@@ -271,7 +268,9 @@ describe('App loading and error states', () => {
       await Promise.resolve();
     });
 
-    expect(container.querySelector('[data-testid="api-error"]')).not.toBeNull();
+    expect(
+      container.querySelector('.bukazu-error-message li')!.textContent
+    ).toBe('Network error');
   });
 });
 
@@ -374,7 +373,7 @@ describe('App page routing', () => {
       throw new Error('broken calendar');
     });
     await renderApp('OBJ1');
-    expect(container.textContent).toContain('Something went wrong');
+    expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
 
     await renderApp('OBJ1', 'map');
     expect(container.querySelector('[data-testid="map-page"]')).not.toBeNull();
@@ -395,7 +394,7 @@ describe('App page routing', () => {
         throw new Error('broken page');
       });
       await renderApp('OBJ1', pageType);
-      expect(container.textContent).toContain('Something went wrong');
+      expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
 
       page.mockReset();
       await renderApp('OBJ2', pageType);
