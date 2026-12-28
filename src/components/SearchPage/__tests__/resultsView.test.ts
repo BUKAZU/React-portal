@@ -540,6 +540,18 @@ describe('mountResults', () => {
     expect(mockFetch.mock.calls[1][0].locale).toBe('nl');
   });
 
+  it.each([[''], [{}], [{ items: [] }], [{ meta: { total_count: 0 } }]])(
+    'should show and report an answer that is not complete: %j',
+    async (answer) => {
+      mockFetch.mockResolvedValue(answer);
+      await renderResultsAndSettle();
+
+      expect(errorMessage()).not.toBeNull();
+      expect(loading()).toBeNull();
+      expect(reportError).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it('should report an answer it cannot draw, without its message', async () => {
     const broken = new Error('x is undefined');
     mockFetch.mockResolvedValue(responseWith([mockHouse]));

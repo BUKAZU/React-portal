@@ -8,6 +8,16 @@ const PAGE_KEY = 'bukazuActivePage';
  * iframes). Remembering a search is a convenience, so that never breaks it.
  */
 
+/**
+ * A search belongs to the filters its page was preset with: another search page
+ * on the same site has its own. Pages without a preset share the plain key.
+ */
+function scopedKey(key: string, preset: FiltersType): string {
+  return Object.keys(preset).length > 0
+    ? `${key}:${JSON.stringify(preset)}`
+    : key;
+}
+
 function read(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -48,9 +58,13 @@ function usableValue(
  * The filters of the previous visit, or null if there are none. Values of the
  * wrong type are left out: they would break the page again on every visit.
  */
-export function readStoredFilters(): FiltersType | null {
+export function readStoredFilters(
+  preset: FiltersType = {}
+): FiltersType | null {
   try {
-    const stored: unknown = JSON.parse(read(FILTERS_KEY) ?? 'null');
+    const stored: unknown = JSON.parse(
+      read(scopedKey(FILTERS_KEY, preset)) ?? 'null'
+    );
     if (typeof stored !== 'object' || !stored || Array.isArray(stored)) {
       return null;
     }
@@ -65,15 +79,21 @@ export function readStoredFilters(): FiltersType | null {
   }
 }
 
-export function storeFilters(filters: FiltersType): void {
-  store(FILTERS_KEY, JSON.stringify(filters));
+export function storeFilters(
+  filters: FiltersType,
+  preset: FiltersType = {}
+): void {
+  store(scopedKey(FILTERS_KEY, preset), JSON.stringify(filters));
 }
 
 /** The page of the previous visit, counted from 0; the first by default. */
-export function readStoredPage(): number {
-  return Math.max(0, parseInt(read(PAGE_KEY) ?? '', 10) || 0);
+export function readStoredPage(preset: FiltersType = {}): number {
+  return Math.max(
+    0,
+    parseInt(read(scopedKey(PAGE_KEY, preset)) ?? '', 10) || 0
+  );
 }
 
-export function storePage(page: number): void {
-  store(PAGE_KEY, page.toString());
+export function storePage(page: number, preset: FiltersType = {}): void {
+  store(scopedKey(PAGE_KEY, preset), page.toString());
 }

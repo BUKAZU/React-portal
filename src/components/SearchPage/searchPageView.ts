@@ -34,11 +34,17 @@ const LOCATION_CLASSES: Record<string, string> = {
   top: 'bu-column'
 };
 
-/** The filters and the page (counted from 0) to start with. */
-function initialSearch({ options, filters }: SearchPageProps): {
+interface InitialSearch {
   filters: FiltersType;
+  /** Counted from 0. */
   activePage: number;
-} {
+  fromUrl: boolean;
+}
+
+function initialSearch(
+  { options }: SearchPageProps,
+  preset: FiltersType
+): InitialSearch {
   const prefillFromUrl = options.filtersForm.prefill_filters_from_url ?? true;
   const urlFilters = prefillFromUrl
     ? parseFiltersFromUrl(window.location.search)
@@ -46,11 +52,17 @@ function initialSearch({ options, filters }: SearchPageProps): {
   // Filters on the URL are an explicit deep link and beat any state
   // remembered from a previous visit.
   if (Object.keys(urlFilters).length > 0) {
-    return { filters: { ...filters, ...urlFilters }, activePage: 0 };
+    return {
+      filters: { ...preset, ...urlFilters },
+      activePage: 0,
+      fromUrl: true
+    };
   }
-  const activePage = readStoredPage();
-  storePage(activePage);
-  return { filters: readStoredFilters() ?? { ...filters }, activePage };
+  return {
+    filters: readStoredFilters(preset) ?? preset,
+    activePage: readStoredPage(preset),
+    fromUrl: false
+  };
 }
 
 /**
@@ -62,7 +74,12 @@ export function mountSearchPage(
   initial: SearchPageProps
 ): PlainView<SearchPageProps> {
   let props = initial;
-  let { filters, activePage } = initialSearch(initial);
+  const preset = initial.filters ?? {};
+  const start = initialSearch(initial, preset);
+  let { filters, activePage } = start;
+  // Filters from the URL are not stored, so neither is their page: it would
+  // later be applied to another search. A change by the visitor stores both.
+  let remembered = !start.fromUrl;
   const { filtersForm } = initial.options;
   const limit = Number(filtersForm.no_results);
   // The visitor's remembered layout beats the portal's configured default.
@@ -70,12 +87,13 @@ export function mountSearchPage(
 
   function goToPage(page: number): void {
     activePage = page;
-    storePage(page);
+    if (remembered) storePage(page, preset);
   }
 
   function onFilterChange(next: FiltersType): void {
     filters = next;
-    storeFilters(next);
+    remembered = true;
+    storeFilters(next, preset);
     goToPage(0);
     sync();
   }

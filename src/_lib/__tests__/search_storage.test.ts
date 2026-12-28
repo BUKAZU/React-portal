@@ -19,6 +19,18 @@ describe('search storage', () => {
     expect(readStoredPage()).toBe(3);
   });
 
+  it('keeps the search of each preset apart', () => {
+    storeFilters({ persons_min: '4' }, { countries: '1' });
+    storePage(3, { countries: '1' });
+
+    expect(readStoredFilters({ countries: '1' })).toEqual({ persons_min: '4' });
+    expect(readStoredPage({ countries: '1' })).toBe(3);
+    for (const preset of [{ countries: '2' }, {}, undefined]) {
+      expect(readStoredFilters(preset)).toBeNull();
+      expect(readStoredPage(preset)).toBe(0);
+    }
+  });
+
   it('starts without filters on the first page', () => {
     expect(readStoredFilters()).toBeNull();
     expect(readStoredPage()).toBe(0);

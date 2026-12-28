@@ -91,7 +91,14 @@ const mockPortalSite: PortalSiteType = {
   max_weekprice: 5000
 };
 
-const mockOptions: PortalOptions = mockPortalSite.options as any;
+const mockOptions = mockPortalSite.options;
+
+const optionsWith = (
+  filtersForm: Partial<PortalOptions['filtersForm']>
+): PortalOptions => ({
+  ...mockOptions,
+  filtersForm: { ...mockOptions.filtersForm, ...filtersForm }
+});
 
 const config: PortalConfig = {
   locale: 'en',
@@ -152,10 +159,7 @@ describe('mountSearchPage', () => {
   });
 
   it('should apply bu-reverse class when location is right', () => {
-    const optionsRight: PortalOptions = {
-      ...mockOptions,
-      filtersForm: { ...mockOptions.filtersForm, location: 'right' }
-    } as any;
+    const optionsRight = optionsWith({ location: 'right' });
 
     render({ options: optionsRight });
 
@@ -164,10 +168,7 @@ describe('mountSearchPage', () => {
   });
 
   it('should apply bu-column class when location is top', () => {
-    const optionsTop: PortalOptions = {
-      ...mockOptions,
-      filtersForm: { ...mockOptions.filtersForm, location: 'top' }
-    } as any;
+    const optionsTop = optionsWith({ location: 'top' });
 
     render({ options: optionsTop });
 
@@ -216,13 +217,9 @@ describe('mountSearchPage', () => {
     localStorage.setItem('bukazuFilters', JSON.stringify({ countries: 'NL' }));
     window.history.replaceState({}, '', '/?persons_min=6');
 
-    const optionsWithoutPrefill: PortalOptions = {
-      ...mockOptions,
-      filtersForm: {
-        ...mockOptions.filtersForm,
-        prefill_filters_from_url: false
-      }
-    } as any;
+    const optionsWithoutPrefill = optionsWith({
+      prefill_filters_from_url: false
+    });
 
     render({ options: optionsWithoutPrefill });
 
@@ -271,7 +268,7 @@ describe('mountSearchPage', () => {
 
     render();
 
-    expect(localStorage.getItem('bukazuActivePage')).toBe('0');
+    expect(resultsProps()).toMatchObject({ activePage: 0, skip: 0 });
   });
 
   it('should store changed filters and reset to the first page', () => {
@@ -312,10 +309,7 @@ describe('mountSearchPage', () => {
     });
 
     it('should fall back to grid when the portal sends no mode', () => {
-      const optionsWithoutMode: PortalOptions = {
-        ...mockOptions,
-        filtersForm: { ...mockOptions.filtersForm, mode: undefined }
-      } as any;
+      const optionsWithoutMode = optionsWith({ mode: undefined });
 
       render({ options: optionsWithoutMode });
 
@@ -333,10 +327,7 @@ describe('mountSearchPage', () => {
   });
 
   it('should use no_results from options as limit', () => {
-    const optionsWithLimit: PortalOptions = {
-      ...mockOptions,
-      filtersForm: { ...mockOptions.filtersForm, no_results: 10 }
-    } as any;
+    const optionsWithLimit = optionsWith({ no_results: 10 });
 
     render({ options: optionsWithLimit });
 
@@ -374,10 +365,7 @@ describe('mountSearchPage', () => {
     view.update({
       ...defaultProps,
       filters: { countries: '99' },
-      options: {
-        ...mockOptions,
-        filtersForm: { ...mockOptions.filtersForm, location: 'right' }
-      } as any
+      options: optionsWith({ location: 'right' })
     });
 
     expect(container.querySelector('#search-page')).toBe(page);
@@ -394,6 +382,47 @@ describe('mountSearchPage', () => {
 
     expect(resultsProps()).toMatchObject({ activePage: 2, skip: 40 });
     expect(localStorage.getItem('bukazuActivePage')).toBe('2');
+  });
+
+  it('does not remember the page of filters from the URL', () => {
+    window.history.replaceState({}, '', '/?persons_min=6');
+    render();
+    resultsProps().onPageChange(2);
+
+    expect(resultsProps().activePage).toBe(2);
+    expect(localStorage).toHaveLength(0);
+
+    // Once the visitor changes a filter, both are remembered.
+    filtersProps().onFilterChange({ persons_min: '6', countries: '12' });
+    resultsProps().onPageChange(1);
+    view.destroy();
+    window.history.replaceState({}, '', '/');
+    render();
+
+    expect(resultsProps()).toMatchObject({
+      filters: { persons_min: '6', countries: '12' },
+      activePage: 1
+    });
+  });
+
+  it('remembers the search of each preset apart', () => {
+    render({ filters: { countries: '1' } });
+    filtersProps().onFilterChange({ countries: '1', persons_min: '4' });
+    resultsProps().onPageChange(2);
+    view.destroy();
+
+    render({ filters: { countries: '2' } });
+    expect(resultsProps()).toMatchObject({
+      filters: { countries: '2' },
+      activePage: 0
+    });
+    view.destroy();
+
+    render({ filters: { countries: '1' } });
+    expect(resultsProps()).toMatchObject({
+      filters: { countries: '1', persons_min: '4' },
+      activePage: 2
+    });
   });
 
   it('cleans up its parts', () => {

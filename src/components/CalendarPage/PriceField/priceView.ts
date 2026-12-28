@@ -359,6 +359,7 @@ export function mountStayBar(
     destroy() {
       stopPrice?.();
       stopPrice = null;
+      currencySelector.destroy();
       container.replaceChildren();
     }
   };

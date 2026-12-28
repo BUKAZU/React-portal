@@ -195,7 +195,7 @@ export function mountResults(
     );
   }
 
-  function showResponse(next: AccommodationsResponse): void {
+  function drawResponse(next: AccommodationsResponse): void {
     const { activePage, limit, onPageChange } = props;
     // A remembered page can be past the end by now. Without results there may
     // be no page buttons either, so go to the last page there is.
@@ -207,14 +207,7 @@ export function mountResults(
     }
 
     response = next;
-    try {
-      syncResults(next);
-    } catch (reason) {
-      // An answer the results cannot be drawn from. No error boundary sees
-      // this one, and its message means nothing to the visitor.
-      showStatus(createCrashError(reason));
-      return;
-    }
+    syncResults(next);
     const noResults = el('div', { class: 'bu-noresults' }, t('no_results'));
     show(
       topHost,
@@ -223,6 +216,16 @@ export function mountResults(
       bottomHost
     );
     tracker.setCount(total_count);
+  }
+
+  function showResponse(next: AccommodationsResponse): void {
+    try {
+      drawResponse(next);
+    } catch (reason) {
+      // An answer the results cannot be drawn from. No error boundary sees
+      // this one, and its message means nothing to the visitor.
+      showStatus(createCrashError(reason));
+    }
   }
 
   function load(params: Record<string, string>): void {
