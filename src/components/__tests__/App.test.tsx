@@ -39,10 +39,13 @@ jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
 const mockMapPage = jest.fn();
-jest.mock('../MapPage/MapPage', () => (props: { currency: CurrencyChoice }) => {
-  mockMapPage(props);
-  return <div data-testid="map-page">{props.currency.currency}</div>;
-});
+jest.mock('../MapPage/mapPageView', () => ({
+  mountMapPage: (node: HTMLElement, props: { currency: CurrencyChoice }) => {
+    mockMapPage(props);
+    node.innerHTML = '<div data-testid="map-page"></div>';
+    return { update: mockMapPage, destroy: () => node.replaceChildren() };
+  }
+}));
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../Error', () => ({
   ApiError: ({ errors }: { errors?: Array<{ message: string }> }) => (
@@ -344,9 +347,7 @@ describe('App page routing', () => {
     expect(currency().currency).toBe('USD');
 
     await show('map');
-    expect(
-      container.querySelector('[data-testid="map-page"]')!.textContent
-    ).toBe('USD');
+    expect(mockMapPage.mock.lastCall![0].currency.currency).toBe('USD');
     window.localStorage.clear();
   });
 
