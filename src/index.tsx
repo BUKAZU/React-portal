@@ -56,7 +56,8 @@ function Portal({
     portalCode,
     objectCode,
     pageType,
-    locale: resolvedLocale,
+    // As it was given: the resolved one is always supported.
+    locale,
     filters
   });
 

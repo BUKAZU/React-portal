@@ -84,6 +84,20 @@ describe('Portal', () => {
     expect(initSentry).toHaveBeenCalledWith('https://key@sentry.test/1');
   });
 
+  it.each([
+    ['pt-BR', "Locale 'pt-BR' is not supported, defaulting to English"],
+    [undefined, 'No locale is set; defaulting to English.']
+  ])('warns that the locale %s becomes English', async (locale, warning) => {
+    const consoleWarn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    await render({ locale });
+
+    expect(consoleWarn).toHaveBeenCalledWith(warning);
+    expect(mockApp.mock.lastCall![0].config.locale).toBe('en');
+    consoleWarn.mockRestore();
+  });
+
   it('shows the integration error instead of the app', async () => {
     const message = 'No portal code is specified, so portal is not working';
     const consoleError = jest
