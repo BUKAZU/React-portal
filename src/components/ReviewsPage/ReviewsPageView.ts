@@ -204,15 +204,17 @@ export function createReviewsPageView(house: ReviewsHouse): HTMLElement {
 /**
  * Adds the next reviews to a view of `createReviewsPageView`, leaving the cards
  * that are there alone. `house` has all reviews, as the averages in the header
- * can rest on them.
+ * can rest on them. Gives the new cards.
  */
 export function appendReviews(
   view: HTMLElement,
   house: ReviewsHouse,
   added: Review[]
-): void {
+): HTMLElement[] {
   const header = createHeader(house);
   const current = view.firstElementChild!;
   if (!header.isEqualNode(current)) current.replaceWith(header);
-  view.append(...added.map(createReviewCard));
+  const cards = added.map(createReviewCard);
+  view.append(...cards);
+  return cards;
 }

@@ -130,7 +130,9 @@ describe('mountReviewsPage', () => {
       container.querySelector('.bu-criteria-average-value')!.textContent;
     expect(average()).toBe('8');
 
-    load.mockResolvedValueOnce(answer([review('Bob', 9)], { cursor: null }));
+    load.mockResolvedValueOnce(
+      answer([review('Bob', 9)], { cursor: 'cursor3' })
+    );
     moreButton()!.click();
     await settle();
 
@@ -139,12 +141,11 @@ describe('mountReviewsPage', () => {
     expect(container.querySelector('.bu_single_review')).toBe(card);
     expect(average()).toBe('8.5');
 
-    // Without a cursor.
     load.mockResolvedValueOnce(answer([review('Carol')]));
     moreButton()!.click();
     await settle();
 
-    expect(load.mock.lastCall![0].after).toBeUndefined();
+    expect(load.mock.lastCall![0].after).toBe('cursor3');
     expect(names()).toEqual(['Alice', 'Bob', 'Carol']);
     expect(moreButton()).toBeNull();
   });
@@ -171,21 +172,79 @@ describe('mountReviewsPage', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('shows an error when the first or the next reviews fail', async () => {
-    load.mockRejectedValueOnce(new Error('offline'));
+  it('has no button when the next page comes without a cursor', async () => {
+    load.mockResolvedValueOnce(answer([review('Alice')], { cursor: null }));
     await mount();
-    expect(error()!.textContent).toBe(
-      'en:something_went_wrong_please_try_again'
-    );
-    expect(container.children).toHaveLength(1);
+    expect(names()).toEqual(['Alice']);
+    expect(moreButton()).toBeNull();
+  });
 
+  it('moves the focus to the first new review when the button goes', async () => {
     load.mockResolvedValueOnce(firstPage());
     await mount();
+    load.mockResolvedValueOnce(answer([review('Bob'), review('Carol')]));
+    moreButton()!.focus();
+    moreButton()!.click();
+    await settle();
+
+    expect(moreButton()).toBeNull();
+    expect(document.activeElement).toBe(
+      container.querySelectorAll('.bu_single_review')[1]
+    );
+  });
+
+  it('has nothing to focus when the last page is empty', async () => {
+    load.mockResolvedValueOnce(firstPage());
+    await mount();
+    load.mockResolvedValueOnce(answer([]));
+    moreButton()!.focus();
+    moreButton()!.click();
+    await settle();
+
+    expect(names()).toEqual(['Alice']);
+    expect(moreButton()).toBeNull();
+  });
+
+  it.each([new Error('offline'), 'offline'])(
+    'shows and reports an error when the first reviews fail with %p',
+    async (reason) => {
+      load.mockRejectedValueOnce(reason);
+      await mount();
+
+      expect(error()!.textContent).toBe(
+        'en:something_went_wrong_please_try_again'
+      );
+      expect(container.children).toHaveLength(1);
+      expect(reportError).toHaveBeenCalledTimes(1);
+      expect(reportError).toHaveBeenCalledWith(new Error('offline'));
+    }
+  );
+
+  it('keeps the reviews when the next ones fail, to try again', async () => {
+    load.mockResolvedValueOnce(firstPage());
+    const view = await mount();
     load.mockRejectedValueOnce(new Error('offline'));
     moreButton()!.click();
     await settle();
-    expect(error()).not.toBeNull();
-    expect(container.children).toHaveLength(1);
+
+    expect(names()).toEqual(['Alice']);
+    expect(spinner()).toBeNull();
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    mockLanguage = 'nl';
+    view.update({ config: { ...config, locale: 'nl' } });
+    expect(error()!.textContent).toBe(
+      'nl:something_went_wrong_please_try_again'
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+
+    load.mockResolvedValueOnce(answer([review('Bob')]));
+    moreButton()!.click();
+    expect(error()).toBeNull();
+    await settle();
+
+    expect(load.mock.lastCall![0].after).toBe('cursor2');
+    expect(names()).toEqual(['Alice', 'Bob']);
   });
 
   it('shows and reports an error for reviews it cannot draw', async () => {

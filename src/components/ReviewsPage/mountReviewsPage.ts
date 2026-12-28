@@ -3,7 +3,7 @@ import { whenChanged } from '../../_lib/when_changed';
 import { t } from '../../intl';
 import type { PortalConfig } from '../../types';
 import type { PlainView } from '../CalendarPage/formParts/keyedView';
-import { createCrashError } from '../Error/apiErrorView';
+import { createCrashError, reportedMessages } from '../Error/apiErrorView';
 import { loadingIcon } from '../icons/plain';
 import createNote from './note';
 import {
@@ -36,7 +36,8 @@ export function mountReviewsPage(
   /** Null while the first reviews load and after a failure. */
   let shown: ShownReviews | null = null;
   let failed = false;
-  let endCursor: string | null = null;
+  /** Where the next reviews start; undefined when there are none. */
+  let nextCursor: string | undefined;
   let loadingMore = false;
   /** Counts the requests; the answer to an earlier one is ignored. */
   let run = 0;
@@ -49,10 +50,13 @@ export function mountReviewsPage(
     class: 'bu_load_more bu-button-ghost'
   });
   const more = el('div', { class: 'bu-reviews-more' }, button);
+  /** Shown above the button when the next reviews did not load. */
+  const moreError = el('div', { class: 'bukazu-error-message', role: 'alert' });
 
   /** The button stays while more reviews load, so that it keeps the focus. */
   function setLoadingMore(loading: boolean): void {
     loadingMore = loading;
+    moreError.remove();
     if (loading) {
       button.setAttribute('aria-disabled', 'true');
       more.before(spinner);
@@ -64,18 +68,27 @@ export function mountReviewsPage(
 
   function showReviews({ house, pageInfo }: LoadReviewsResult): void {
     setLoadingMore(false);
+    let added: HTMLElement[] = [];
     if (shown) {
       shown.house = {
         ...shown.house,
         reviews: [...shown.house.reviews, ...house.reviews]
       };
-      appendReviews(shown.view, shown.house, house.reviews);
+      added = appendReviews(shown.view, shown.house, house.reviews);
     } else {
       shown = { house, view: createReviewsPageView(house), note: createNote() };
       container.replaceChildren(shown.view, more, shown.note);
     }
-    endCursor = pageInfo.end_cursor;
-    if (!pageInfo.has_next_page) more.remove();
+    // Without a cursor the first reviews would be loaded again.
+    nextCursor = (pageInfo.has_next_page && pageInfo.end_cursor) || undefined;
+    if (nextCursor) return;
+    const hadFocus = document.activeElement === button;
+    more.remove();
+    // Otherwise a keyboard user starts again at the top of the website.
+    if (hadFocus && added.length > 0) {
+      added[0].tabIndex = -1;
+      added[0].focus();
+    }
   }
 
   function showError(error: HTMLElement): void {
@@ -97,8 +110,18 @@ export function mountReviewsPage(
           showError(createCrashError(reason));
         }
       },
-      () => {
+      (reason: unknown) => {
         if (mine !== run) return;
+        reportedMessages(
+          reason instanceof Error ? reason : new Error(String(reason))
+        );
+        if (shown) {
+          // The reviews that are there stay, and the button tries again.
+          setLoadingMore(false);
+          moreError.textContent = t('something_went_wrong_please_try_again');
+          more.before(moreError);
+          return;
+        }
         showError(
           el(
             'div',
@@ -121,6 +144,7 @@ export function mountReviewsPage(
   /** The reviews do not depend on the language, only the texts around them. */
   function translate(): void {
     setText(button, t('load_more_reviews'));
+    setText(moreError, t('something_went_wrong_please_try_again'));
     if (!shown) return;
     const view = createReviewsPageView(shown.house);
     const note = createNote();
@@ -142,7 +166,7 @@ export function mountReviewsPage(
   button.addEventListener('click', () => {
     if (loadingMore) return;
     setLoadingMore(true);
-    request(endCursor ?? undefined);
+    request(nextCursor);
   });
   sync();
 

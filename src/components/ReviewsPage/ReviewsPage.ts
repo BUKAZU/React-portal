@@ -14,7 +14,8 @@ type RestReview = {
   review_at: string;
   name: string;
   source_name: string;
-  review: string;
+  /** Null for a review that only has scores. */
+  review: string | null;
   score: number;
   review_criteria: RestReviewCriterium[];
   review_responses: RestReviewResponse[];
@@ -101,7 +102,7 @@ export async function loadReviewsHouse({
         reviews: data.items.map((r) => ({
           id: '',
           name: r.name,
-          review: r.review,
+          review: r.review ?? '',
           score: Number(r.score),
           createdAt: r.created_at,
           sourceName: r.source_name ?? '',
