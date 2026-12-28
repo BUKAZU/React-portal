@@ -3,7 +3,7 @@ import Loading from './icons/loading.svg';
 
 import { mountSearchPage } from './SearchPage/searchPageView';
 import { mountCalendarPage } from './CalendarPage/calendarPageView';
-import ReviewsPageMount from './ReviewsPage/ReviewsPageMount';
+import { mountReviewsPage } from './ReviewsPage/mountReviewsPage';
 import SafeBooking from './SafeBooking';
 import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
 import { mountMapPage } from './MapPage/mapPageView';
@@ -98,12 +98,7 @@ function PortalPage({
   if (pageType === 'reviews') {
     return (
       <ErrorBoundary key="reviews" resetKey={`${objectCode} ${locale}`}>
-        <ReviewsPageMount
-          objectCode={objectCode}
-          portalCode={portalCode}
-          apiUrl={apiUrl}
-          locale={locale}
-        />
+        <PlainViewHost mount={mountReviewsPage} props={{ config }} />
       </ErrorBoundary>
     );
   }

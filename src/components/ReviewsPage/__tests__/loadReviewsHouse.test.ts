@@ -119,6 +119,32 @@ describe('loadReviewsHouse', () => {
       ]);
     });
 
+    it('fills in what a review does not have', async () => {
+      (mockHttp.get as jest.Mock).mockReturnValue({
+        json: jest.fn().mockResolvedValue({
+          ...restResponse,
+          items: [
+            {
+              ...restResponse.items[0],
+              review: null,
+              source_name: null,
+              review_criteria: null,
+              review_responses: null
+            }
+          ]
+        })
+      });
+      const { house } = await loadReviewsHouse(baseParams);
+      expect(house.reviews[0]).toEqual(
+        expect.objectContaining({
+          review: '',
+          sourceName: '',
+          reviewCriteria: [],
+          reviewResponses: []
+        })
+      );
+    });
+
     it('returns pageInfo with cursors and pagination flags', async () => {
       const { pageInfo } = await loadReviewsHouse(baseParams);
       expect(pageInfo.start_cursor).toBe('cursor1');

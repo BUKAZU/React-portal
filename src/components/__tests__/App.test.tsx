@@ -31,10 +31,13 @@ jest.mock('../CalendarPage/calendarPageView', () => ({
   }
 }));
 const mockReviewsPage = jest.fn();
-jest.mock('../ReviewsPage/ReviewsPageMount', () => (props: unknown) => {
-  mockReviewsPage(props);
-  return <div data-testid="reviews-page" />;
-});
+jest.mock('../ReviewsPage/mountReviewsPage', () => ({
+  mountReviewsPage: (node: HTMLElement, props: unknown) => {
+    mockReviewsPage(props);
+    node.innerHTML = '<div data-testid="reviews-page"></div>';
+    return { update: mockReviewsPage, destroy: () => node.replaceChildren() };
+  }
+}));
 jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
   <div data-testid="articles-page" />
 ));
@@ -302,6 +305,9 @@ describe('App page routing', () => {
     expect(
       container.querySelector('[data-testid="reviews-page"]')
     ).not.toBeNull();
+    expect(mockReviewsPage).toHaveBeenCalledWith({
+      config: { ...config, objectCode: 'OBJ001' }
+    });
     expect(container.querySelector('[data-testid="calendar-page"]')).toBeNull();
   });
 
