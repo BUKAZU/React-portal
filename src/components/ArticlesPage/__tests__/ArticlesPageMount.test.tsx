@@ -3,8 +3,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import ArticlesPageMount from '../ArticlesPageMount';
 import { mountArticlesPage } from '../articlesPage';
+import { reportError } from '../../../_lib/sentry';
 
 jest.mock('../articlesPage', () => ({ mountArticlesPage: jest.fn() }));
+
+jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -33,5 +36,38 @@ describe('ArticlesPageMount', () => {
 
     act(() => root.unmount());
     expect(unmount).toHaveBeenCalled();
+  });
+
+  it('shows a crash, and tries again in another language', () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const error = new Error('broken page');
+    (mountArticlesPage as jest.Mock)
+      .mockReturnValue(jest.fn())
+      .mockImplementationOnce(() => {
+        throw error;
+      });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const render = (locale: string) =>
+      act(() =>
+        root.render(
+          <ArticlesPageMount
+            portalCode="P"
+            apiUrl="https://a.test"
+            locale={locale}
+          />
+        )
+      );
+
+    render('en');
+    expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
+    expect(reportError).toHaveBeenCalledWith(error);
+
+    render('nl');
+    expect(container.querySelector('.bukazu-error-message')).toBeNull();
+    act(() => root.unmount());
+    consoleError.mockRestore();
   });
 });

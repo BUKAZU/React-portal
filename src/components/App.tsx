@@ -8,14 +8,13 @@ import SafeBooking from './SafeBooking';
 import ArticlesPageMount from './ArticlesPage/ArticlesPageMount';
 import { mountMapPage } from './MapPage/mapPageView';
 import PlainViewHost from './PlainViewHost';
-import { ApiError } from './Error';
-import ErrorBoundary from './ErrorBoundary';
+import { withErrorBoundary } from './Error/errorBoundary';
 import { useCurrencyChoice } from './useCurrencyChoice';
 import { FiltersType } from './SearchPage/filters/filter_types';
 import type { ColorsType, PortalConfig } from '../types';
 import { loadPortalSite, type AppPortalSite } from './loadPortalSite';
 import { loadTranslations } from '../intl';
-import { reportedMessages } from './Error/apiErrorView';
+import { mountApiError, reportedMessages } from './Error/apiErrorView';
 import type { LocaleType } from '../types';
 
 interface Props {
@@ -38,11 +37,20 @@ type AppState =
       portalSite: AppPortalSite;
     };
 
-/**
- * The page that was asked for, once the portal settings are in. Each boundary
- * has a key, so a page that crashed does not take the next one down with it,
- * and neither does one accommodation the next.
- */
+const accommodationKey = ({ config }: { config: PortalConfig }): string =>
+  `${config.objectCode} ${config.locale}`;
+
+// Made once: a mount function with another identity mounts the page anew. A
+// crashed page gets another try for the next accommodation or language.
+const mapPage = withErrorBoundary(mountMapPage, accommodationKey);
+const searchPage = withErrorBoundary(
+  mountSearchPage,
+  ({ config }) => config.locale
+);
+const reviewsPage = withErrorBoundary(mountReviewsPage, accommodationKey);
+const calendarPage = withErrorBoundary(mountCalendarPage, accommodationKey);
+
+/** The page that was asked for, once the portal settings are in. */
 function PortalPage({
   pageType,
   filters,
@@ -55,62 +63,59 @@ function PortalPage({
 
   if (pageType === 'articles') {
     return (
-      <ErrorBoundary key="articles" resetKey={locale}>
-        <ArticlesPageMount
-          portalCode={portalCode}
-          apiUrl={apiUrl}
-          locale={locale}
-          currencies={portalSite.currencies}
-        />
-      </ErrorBoundary>
+      <ArticlesPageMount
+        portalCode={portalCode}
+        apiUrl={apiUrl}
+        locale={locale}
+        currencies={portalSite.currencies}
+      />
     );
   }
 
   if (pageType === 'map') {
     return (
-      <ErrorBoundary key="map" resetKey={`${objectCode} ${locale}`}>
+      <>
         <PlainViewHost
-          mount={mountMapPage}
+          key="map"
+          mount={mapPage}
           props={{ portalSite, config, currency }}
         />
         <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
-      </ErrorBoundary>
+      </>
     );
   }
 
   if (!objectCode) {
     return (
-      <ErrorBoundary key="search" resetKey={locale}>
-        <PlainViewHost
-          mount={mountSearchPage}
-          props={{
-            PortalSite: portalSite,
-            config,
-            currency,
-            options: portalSite.options,
-            filters
-          }}
-        />
-      </ErrorBoundary>
+      <PlainViewHost
+        key="search"
+        mount={searchPage}
+        props={{
+          PortalSite: portalSite,
+          config,
+          currency,
+          options: portalSite.options,
+          filters
+        }}
+      />
     );
   }
 
   if (pageType === 'reviews') {
     return (
-      <ErrorBoundary key="reviews" resetKey={`${objectCode} ${locale}`}>
-        <PlainViewHost mount={mountReviewsPage} props={{ config }} />
-      </ErrorBoundary>
+      <PlainViewHost key="reviews" mount={reviewsPage} props={{ config }} />
     );
   }
 
   return (
-    <ErrorBoundary key="calendar" resetKey={`${objectCode} ${locale}`}>
+    <>
       <PlainViewHost
-        mount={mountCalendarPage}
+        key="calendar"
+        mount={calendarPage}
         props={{ portalSite, config, currency }}
       />
       <div dangerouslySetInnerHTML={{ __html: SafeBooking(locale) }} />
-    </ErrorBoundary>
+    </>
   );
 }
 
@@ -181,7 +186,7 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
           window.__localeId__ = locale;
           return { status: 'error', page, request, error: wrappedError };
         });
-        // Once per error, also when `ApiError` shows it.
+        // Once per error, also when `mountApiError` shows it.
         reportedMessages(wrappedError);
       });
 
@@ -191,7 +196,9 @@ function App({ pageType, config, filters = {} }: Props): React.JSX.Element {
   }, [request]);
 
   if (state.status === 'error' && state.request === request) {
-    return <ApiError errors={state.error} />;
+    return (
+      <PlainViewHost mount={mountApiError} props={{ error: state.error }} />
+    );
   }
 
   if (
