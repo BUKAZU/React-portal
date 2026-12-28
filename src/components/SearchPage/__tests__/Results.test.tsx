@@ -24,11 +24,6 @@ jest.mock(
   '../SingleResult',
   () => () => '<div data-testid="single-result"></div>'
 );
-jest.mock('../Paginator', () => () => <div data-testid="paginator" />);
-jest.mock('../../icons/Grid.svg', () => () => <svg data-testid="grid-icon" />);
-jest.mock('../../icons/ViewList.svg', () => () => (
-  <svg data-testid="list-icon" />
-));
 jest.mock('../../icons/loading.svg', () => () => <svg data-testid="loading" />);
 jest.mock('../../Error', () => ({
   ApiError: () => <div data-testid="api-error" />
@@ -365,8 +360,25 @@ describe('Results', () => {
 
     await renderResultsAndSettle();
 
-    const paginators = container.querySelectorAll('[data-testid="paginator"]');
+    const paginators = container.querySelectorAll('.bu-paginator');
     expect(paginators).toHaveLength(2);
+  });
+
+  it('should pass on the page chosen in the paginator', async () => {
+    const onPageChange = jest.fn();
+    mockFetch.mockResolvedValue({
+      items: [mockHouse],
+      meta: { total_count: 30, limit: 10, skip: 0 }
+    });
+
+    await renderResultsAndSettle({ ...defaultProps, onPageChange });
+    act(() => {
+      container
+        .querySelectorAll<HTMLButtonElement>('[data-page-button]')[2]
+        .click();
+    });
+
+    expect(onPageChange).toHaveBeenCalledWith(2);
   });
 
   describe('with a multi-currency portal', () => {

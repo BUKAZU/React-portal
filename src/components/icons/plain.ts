@@ -110,3 +110,26 @@ export function closeIcon(size = 14): SVGSVGElement {
 export function checkIcon(size = 12): SVGSVGElement {
   return svg('svg', outline(size), svg('path', { d: 'M4 10l4 4 8-8' }));
 }
+
+/** Four squares, 18px by default. */
+export function gridIcon(size = 18): SVGSVGElement {
+  const square = (x: number, y: number): SVGRectElement =>
+    svg('rect', { x, y, width: 6, height: 6, rx: 1 });
+  return svg(
+    'svg',
+    outline(size),
+    square(3, 3),
+    square(11, 3),
+    square(3, 11),
+    square(11, 11)
+  );
+}
+
+/** Three lines below each other, 18px by default. */
+export function viewListIcon(size = 18): SVGSVGElement {
+  return svg(
+    'svg',
+    outline(size),
+    svg('path', { d: 'M3 5h14M3 10h14M3 15h14' })
+  );
+}
