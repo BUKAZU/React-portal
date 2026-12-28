@@ -2,8 +2,11 @@ import {
   createNumberArray,
   createPriceArray,
   isLabelableField,
+  isOutsideCountries,
+  nameGroup,
   resolveFieldOptions,
-  resolveFieldType
+  resolveFieldType,
+  toFilterOptions
 } from '../helper';
 
 describe('resolveFieldType', () => {
@@ -129,5 +132,58 @@ describe('resolveFieldOptions', () => {
         facets
       )
     ).toStrictEqual([]);
+  });
+});
+
+describe('toFilterOptions', () => {
+  test('gives every kind of option a text id and a name', () => {
+    expect(
+      toFilterOptions([{ id: 7, name: 'Sauna', region: 'NH' }, 2, 'x'])
+    ).toEqual([
+      { id: '7', name: 'Sauna', region: 'NH' },
+      { id: '2', name: '2' },
+      { id: 'x', name: 'x' }
+    ]);
+  });
+
+  test('lists an id once', () => {
+    expect(toFilterOptions([1, '1', 2]).map(({ id }) => id)).toEqual([
+      '1',
+      '2'
+    ]);
+  });
+});
+
+describe('isOutsideCountries', () => {
+  const option = { id: 'AMS', name: 'Amsterdam', country_id: 'NL' };
+
+  test.each([
+    [undefined, false],
+    ['NL', false],
+    [['NL', 'DE'], false],
+    [['DE'], true]
+  ])('with countries %p it is %p', (countries, expected) => {
+    expect(isOutsideCountries(option, { countries })).toBe(expected);
+  });
+});
+
+describe('nameGroup', () => {
+  const field = { id: 'cities', type: 'list', label: 'City', options: [] };
+
+  test('uses the visible label, else the label or id of the field', () => {
+    const group = document.createElement('div');
+    const names = () => [
+      group.getAttribute('aria-labelledby'),
+      group.getAttribute('aria-label')
+    ];
+
+    nameGroup(group, { field });
+    expect(names()).toEqual([null, 'City']);
+
+    nameGroup(group, { field, labelId: 'cities-label' });
+    expect(names()).toEqual(['cities-label', null]);
+
+    nameGroup(group, { field: { ...field, label: null } });
+    expect(names()).toEqual([null, 'cities']);
   });
 });

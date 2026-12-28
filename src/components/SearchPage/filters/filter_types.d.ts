@@ -1,3 +1,6 @@
+import type { ResolvedField } from '../../../_lib/active_filters';
+import type { AppPortalSite } from '../../loadPortalSite';
+
 export type Field = {
   id: string;
   type: string;
@@ -21,9 +24,13 @@ export type FiltersType = {
   extra_search?: string;
 };
 
-export type OptionsType = {
-  id: string;
-  name: string;
-  country_id: string;
-  region?: string;
+/** What every filter control gets. */
+export type FieldProps = {
+  PortalSite: AppPortalSite;
+  field: ResolvedField;
+  filters: FiltersType;
+  value: string;
+  onChange: (key: string, value: string | null) => void;
+  /** Id of the visible label; names controls a `<label for>` cannot target (chips, radios). */
+  labelId?: string;
 };

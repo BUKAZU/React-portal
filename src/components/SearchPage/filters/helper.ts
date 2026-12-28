@@ -1,5 +1,5 @@
 import type { ResolvedOption } from '../../../_lib/active_filters';
-import type { Field } from './filter_types';
+import type { Field, FieldProps, FiltersType } from './filter_types';
 
 export function createNumberArray(max_number: number): number[] {
   return Array.from({ length: max_number + 1 }, (v, k) => k);
@@ -27,13 +27,13 @@ const LABELABLE_TYPES = ['select', 'number', 'date', 'text'];
  * The control a field renders as: its API type, except that numeric fields
  * with an unknown type fall back to a select; anything else unknown is text.
  */
-export function resolveFieldType(field: Field): string {
+export function resolveFieldType(field: Pick<Field, 'id' | 'type'>): string {
   if (VALID_TYPES.includes(field.type)) return field.type;
   return NUMERIC_SELECT_FIELDS.includes(field.id) ? 'select' : 'text';
 }
 
 /** Whether the field renders one control with `id={field.id}` for its label to point at. */
-export function isLabelableField(field: Field): boolean {
+export function isLabelableField(field: Pick<Field, 'id' | 'type'>): boolean {
   return LABELABLE_TYPES.includes(resolveFieldType(field));
 }
 
@@ -61,4 +61,47 @@ export function resolveFieldOptions(
     return Array.isArray(facet) ? (facet as ResolvedOption[]) : [];
   }
   return [];
+}
+
+/** An option in the one shape the filter controls work with. */
+export interface FilterOption {
+  id: string;
+  name: string;
+  country_id?: string;
+  region?: string;
+}
+
+/** The options with text ids, each id once: the controls are kept per id. */
+export function toFilterOptions(options: ResolvedOption[]): FilterOption[] {
+  const byId = new Map<string, FilterOption>();
+  options.forEach((option) => {
+    const id = String(typeof option === 'object' ? option.id : option);
+    byId.set(
+      id,
+      typeof option === 'object' ? { ...option, id } : { id, name: id }
+    );
+  });
+  return Array.from(byId.values());
+}
+
+/** Whether countries are chosen and the option is in none of them. */
+export function isOutsideCountries(
+  option: FilterOption,
+  { countries }: FiltersType
+): boolean {
+  return countries ? !countries.includes(option.country_id) : false;
+}
+
+/** Names a group of controls after its visible label, else after the field. */
+export function nameGroup(
+  group: HTMLElement,
+  { field, labelId }: Pick<FieldProps, 'field' | 'labelId'>
+): void {
+  if (labelId) {
+    group.setAttribute('aria-labelledby', labelId);
+    group.removeAttribute('aria-label');
+  } else {
+    group.removeAttribute('aria-labelledby');
+    group.setAttribute('aria-label', field.label ?? field.id);
+  }
 }
