@@ -1,4 +1,4 @@
-import { mountMapView } from '../mapView';
+import { mountMapView, type MapView } from '../mapView';
 import {
   CampingMapError,
   fetchCampingMap,
@@ -425,6 +425,29 @@ describe('mountMapView', () => {
     await flush();
     expect(loadMap).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ['a date', () => choose('arrival', '2027-07-01')],
+    ['the persons', () => choose('persons', '4')],
+    ['the currency', (view: MapView) => view.setCurrency('GBP')]
+  ])(
+    'loads a map that failed again after a change of %s',
+    async (_, change) => {
+      loadMap.mockRejectedValueOnce(new Error('offline'));
+      const view = mount();
+      await flush();
+
+      change(view);
+      // Already on its way, so another change does not ask for it again.
+      view.setCurrency('USD');
+      expect(status()).toBe('Loading…');
+      await flush();
+
+      expect(loadMap).toHaveBeenCalledTimes(2);
+      expect(markers()).toHaveLength(2);
+      expect(status()).toBe('Choose your arrival and departure date.');
+    }
+  );
 
   it('ignores answers after it is removed', async () => {
     mount().destroy();

@@ -1,9 +1,14 @@
+import * as intl from '../../../intl';
 import type { LocaleType } from '../../../types';
 import type { BookingPageProps } from '../../CalendarPage/bookingPageView';
 import { reportError } from '../../../_lib/sentry';
 import { mountMapPage, type MapPageProps } from '../mapPageView';
 import type { MapViewOptions } from '../mapView';
 
+jest.mock('../../../intl', () => {
+  const actual = jest.requireActual('../../../intl');
+  return { ...actual, t: jest.fn(actual.t) };
+});
 jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
 
 // The map and the form have tests of their own; here they only show which one
@@ -230,6 +235,18 @@ describe('a form that does not open', () => {
     expect(reportError).toHaveBeenCalledWith(error);
     expect(mapScreen().hidden).toBe(false);
     expect(alert()!.textContent).toMatch(/something went wrong/i);
+  });
+
+  it('has its message translated in another language', () => {
+    jest.mocked(intl.t).mockImplementation((id) => `nl:${id}`);
+    page.update(pageProps({ locale: 'nl' }));
+    jest
+      .mocked(intl.t)
+      .mockImplementation(jest.requireActual('../../../intl').t);
+
+    expect(alert()!.textContent).toBe(
+      'nl:something_went_wrong_please_try_again'
+    );
   });
 
   it('can be tried again', () => {

@@ -271,6 +271,12 @@ export function mountMapView(
     }
   }
 
+  /** Asks for the availability, or for the map when that failed to load. */
+  function refresh(): void {
+    if (mapFailed) void load();
+    else void check();
+  }
+
   form.addEventListener('submit', (event) => event.preventDefault());
   form.addEventListener('change', (event) => {
     // Only a whole new arrival moves the departure: clearing the departure
@@ -281,7 +287,7 @@ export function mountMapView(
       if (departure.value < first) departure.value = '';
     }
     // Always, so that the price of the previous stay never stays bookable.
-    void check();
+    refresh();
   });
 
   void load();
@@ -290,13 +296,9 @@ export function mountMapView(
     setCurrency(next) {
       if (next === currency) return;
       currency = next;
-      void check();
+      refresh();
     },
-    refresh() {
-      // Without its map there is nothing to check yet.
-      if (mapFailed) void load();
-      else void check();
-    },
+    refresh,
     destroy() {
       destroyed = true;
       choices.set(container, {
