@@ -6,9 +6,8 @@ import {
 import type { CurrencyChoice } from '../../_lib/currencies';
 import { startOfMonth } from '../../_lib/date_helper';
 import { el } from '../../_lib/dom';
-import { reportError } from '../../_lib/sentry';
 import { whenChanged } from '../../_lib/when_changed';
-import { createApiError } from '../Error/apiErrorView';
+import { createApiError, createCrashError } from '../Error/apiErrorView';
 import { loadingIcon } from '../icons/plain';
 import type { HouseType } from '../../types';
 import type { BookingFormProps } from './bookingFormView';
@@ -176,14 +175,7 @@ export function mountCalendarScreen(
         } catch (reason) {
           // An answer the calendar cannot be drawn from. No error boundary
           // sees this one, and its message means nothing to the visitor.
-          reportError(reason as Error);
-          show(
-            el(
-              'div',
-              { class: 'bukazu-error-message' },
-              el('h2', {}, t('something_went_wrong_please_try_again'))
-            )
-          );
+          show(createCrashError(reason));
         }
       },
       (reason: unknown) => {

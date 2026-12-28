@@ -15,10 +15,13 @@ jest.mock('../loadPortalSite', () => ({
 
 // Mock heavy child components
 const mockSearchPage = jest.fn();
-jest.mock('../SearchPage/SearchPage', () => (props: unknown) => {
-  mockSearchPage(props);
-  return <div data-testid="search-page" />;
-});
+jest.mock('../SearchPage/searchPageView', () => ({
+  mountSearchPage: (node: HTMLElement, props: unknown) => {
+    mockSearchPage(props);
+    node.innerHTML = '<div data-testid="search-page"></div>';
+    return { update: mockSearchPage, destroy: () => node.replaceChildren() };
+  }
+}));
 const mockCalendarPage = jest.fn();
 jest.mock('../CalendarPage/calendarPageView', () => ({
   mountCalendarPage: (node: HTMLElement, props: unknown) => {

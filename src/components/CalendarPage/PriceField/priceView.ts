@@ -14,7 +14,7 @@ import {
 import { TrackEvent } from '../../../_lib/Tracking';
 import { firstPriceUnavailable, firstQuote } from '../../../_lib/track_once';
 import { createPersonsArray } from '../formParts/BookingHelpers';
-import { createCurrencySelector } from '../../currencySelectorView';
+import { mountCurrencySelector } from '../../currencySelectorView';
 import { arrowIcon, loadingIcon } from '../../icons/plain';
 import type { CurrencyChoice } from '../../../_lib/currencies';
 import type { BuDate, HouseType } from '../../../types';
@@ -193,7 +193,6 @@ export function mountStayBar(
   let priceKey: string | null = null;
   let stopPrice: (() => void) | null = null;
   let capacity: number | null = null;
-  let currencyKey: string | null = null;
 
   const arrivalLabel = el('span', { class: 'bu-stay-slot-label' });
   const arrivalValue = el('span', { class: 'bu-stay-slot-value' });
@@ -203,6 +202,10 @@ export function mountStayBar(
   const personsLabel = el('span', { class: 'bu-visually-hidden' });
   const select = el('select', { class: 'calendar--picker--persons' });
   const currencyRegion = region();
+  const currencySelector = mountCurrencySelector(
+    currencyRegion,
+    props.currency
+  );
   // Kept across updates, so a pending price is not refetched.
   const priceSlot = el('div', { style: 'display: contents;' });
   const clearRegion = region();
@@ -295,22 +298,6 @@ export function mountStayBar(
     personsLabel.textContent = t('persons');
   }
 
-  function syncCurrency(): void {
-    const { currency } = props;
-    const key = `${currency.multiCurrency}:${currency.allowed.join(',')}`;
-    if (key !== currencyKey) {
-      currencyKey = key;
-      const selector = createCurrencySelector({
-        ...currency,
-        // Always reach the latest setter, not the one this was built with.
-        setCurrency: (code) => props.currency.setCurrency(code)
-      });
-      currencyRegion.replaceChildren(...(selector ? [selector] : []));
-    }
-    const current = currencyRegion.querySelector('select');
-    if (current && currency.currency) current.value = currency.currency;
-  }
-
   function render(): void {
     const { house, arrivalDate, departureDate } = props;
     const type = house.house_type;
@@ -351,7 +338,7 @@ export function mountStayBar(
     }
 
     syncPersons(complete);
-    syncCurrency();
+    currencySelector.update(props.currency);
 
     clear.textContent = t('clear_dates');
     clearRegion.replaceChildren(...(arrivalDate ? [clear] : []));
@@ -372,6 +359,7 @@ export function mountStayBar(
     destroy() {
       stopPrice?.();
       stopPrice = null;
+      currencySelector.destroy();
       container.replaceChildren();
     }
   };
