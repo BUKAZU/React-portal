@@ -1,4 +1,4 @@
-import { createReviewsPageView } from '../ReviewsPageView';
+import { appendReviews, createReviewsPageView } from '../ReviewsPageView';
 import { formatReviewDate } from '../../../_lib/date_helper';
 import type { ReviewsHouse } from '../ReviewsPage';
 
@@ -332,5 +332,37 @@ describe('createReviewsPageView', () => {
     expect(node.querySelector('.bu-criteria-averages-hint')?.textContent).toBe(
       'based_on_reviews'
     );
+  });
+});
+
+describe('appendReviews', () => {
+  it('keeps the header when it does not change', () => {
+    const review = {
+      id: '',
+      name: 'Alice',
+      createdAt: '2024-01-15',
+      review: 'Great',
+      score: 9,
+      sourceName: '',
+      reviewResponses: [],
+      reviewCriteria: []
+    };
+    const house: ReviewsHouse = {
+      id: '',
+      name: 'Chalet',
+      rating: 8.5,
+      scoreAmount: 2,
+      reviews: [review]
+    };
+    const node = createReviewsPageView(house);
+    const [header, card] = Array.from(node.children);
+    const next = { ...review, name: 'Bob' };
+
+    appendReviews(node, { ...house, reviews: [review, next] }, [next]);
+
+    expect(node.children).toHaveLength(3);
+    expect(node.children[0]).toBe(header);
+    expect(node.children[1]).toBe(card);
+    expect(node.children[2].textContent).toContain('Bob');
   });
 });

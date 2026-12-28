@@ -321,6 +321,10 @@
     margin: 0;
     color: var(--bu-text);
     text-decoration: none;
+    &[aria-disabled='true'] {
+      cursor: default;
+      opacity: 0.6;
+    }
     &:hover {
       color: var(--bu-text);
     }
