@@ -1,26 +1,18 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import Paginator, { buildPageRange } from '../Paginator';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+import {
+  buildPageRange,
+  mountPaginator,
+  type PaginatorProps
+} from '../paginatorView';
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
-  (window as any).__localeId__ = 'en';
+  (window as { __localeId__?: string }).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
   container.remove();
   jest.clearAllMocks();
 });
@@ -32,10 +24,14 @@ const defaultProps = {
   limit: 10
 };
 
-function renderPaginator(props: Partial<typeof defaultProps> = {}) {
-  act(() => {
-    root.render(<Paginator {...defaultProps} {...props} />);
-  });
+function renderPaginator(props: Partial<PaginatorProps> = {}) {
+  return mountPaginator(container, { ...defaultProps, ...props });
+}
+
+function pageButton(text: string): HTMLButtonElement {
+  return Array.from(
+    container.querySelectorAll<HTMLButtonElement>('[data-page-button]')
+  ).find((button) => button.textContent === text)!;
 }
 
 describe('buildPageRange', () => {
@@ -67,7 +63,7 @@ describe('buildPageRange', () => {
   });
 });
 
-describe('Paginator', () => {
+describe('mountPaginator', () => {
   it('renders the total count it was given', () => {
     renderPaginator({ totalCount: 25 });
 
@@ -126,9 +122,7 @@ describe('Paginator', () => {
     // Click on page "2" button (index 1 in page buttons, skipping prev)
     const pageButtons =
       container.querySelectorAll<HTMLButtonElement>('[data-page-button]');
-    act(() => {
-      pageButtons[1].click(); // page index 1 → page 2
-    });
+    pageButtons[1].click(); // page index 1 → page 2
 
     expect(onPageChange).toHaveBeenCalledWith(1);
   });
@@ -140,9 +134,7 @@ describe('Paginator', () => {
     const nextBtn = container.querySelector<HTMLButtonElement>(
       '.bu-pagination li:last-child button'
     );
-    act(() => {
-      nextBtn!.click();
-    });
+    nextBtn!.click();
 
     expect(onPageChange).toHaveBeenCalledWith(1);
   });
@@ -160,5 +152,60 @@ describe('Paginator', () => {
     renderPaginator({ totalCount: 200, limit: 10, activePage: 10 });
 
     expect(container.textContent).toContain('...');
+  });
+
+  it('shows no gap when every page fits', () => {
+    renderPaginator({ totalCount: 70 });
+
+    expect(container.textContent).toBe('70 results<1234567>');
+  });
+
+  it('keeps the focused page button when the range moves', () => {
+    const view = renderPaginator({ totalCount: 200, activePage: 5 });
+    const button = pageButton('8');
+    button.focus();
+
+    view.update({ ...defaultProps, totalCount: 200, activePage: 7 });
+
+    expect(pageButton('8')).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-current')).toBe('page');
+    expect(pageButton('6').hasAttribute('aria-current')).toBe(false);
+    expect(container.textContent).toBe('200 results<1...678910...20>');
+  });
+
+  it('steps from the latest page to the latest handler', () => {
+    const view = renderPaginator({ totalCount: 50, activePage: 1 });
+    const onPageChange = jest.fn();
+    view.update({
+      ...defaultProps,
+      totalCount: 50,
+      activePage: 3,
+      onPageChange
+    });
+
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Previous"]')!
+      .click();
+    container.querySelector<HTMLButtonElement>('[aria-label="Next"]')!.click();
+
+    expect(onPageChange.mock.calls).toEqual([[2], [4]]);
+    expect(defaultProps.onPageChange).not.toHaveBeenCalled();
+  });
+
+  it('adds and removes the pages as the number of results changes', () => {
+    const view = renderPaginator({ totalCount: 5 });
+
+    view.update({ ...defaultProps, totalCount: 15 });
+    expect(container.textContent).toBe('15 results<12>');
+
+    view.update({ ...defaultProps, totalCount: 3 });
+    expect(container.textContent).toBe('3 results');
+  });
+
+  it('leaves an empty container behind', () => {
+    renderPaginator({ totalCount: 30 }).destroy();
+
+    expect(container.innerHTML).toBe('');
   });
 });
