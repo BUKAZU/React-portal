@@ -141,7 +141,6 @@ function Filters({
               props={{
                 field,
                 labelId: `${field.id}-label`,
-                PortalSite,
                 filters,
                 value: String(values[field.id] ?? ''),
                 onChange: saveFilters

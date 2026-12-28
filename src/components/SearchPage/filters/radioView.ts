@@ -21,8 +21,15 @@ export function mountRadioFilter(
   const fieldId = initial.field.id;
 
   function createItem(id: string): KeyedChild<FilterOption> {
-    const input = el('input', { type: 'radio', name: fieldId, id, value: id });
-    const label = el('label', { for: id });
+    // With the field: other radio fields may offer the same option ids.
+    const inputId = `${fieldId}-${id}`;
+    const input = el('input', {
+      type: 'radio',
+      name: fieldId,
+      id: inputId,
+      value: id
+    });
+    const label = el('label', { for: inputId });
     const node = el('li', { class: 'bu-list-item' }, input, label);
     // Not on blur: passing over a radio without picking it is no choice.
     input.addEventListener('change', () => props.onChange(fieldId, id));

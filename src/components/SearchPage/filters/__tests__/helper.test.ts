@@ -146,10 +146,16 @@ describe('toFilterOptions', () => {
     ]);
   });
 
-  test('lists an id once', () => {
-    expect(toFilterOptions([1, '1', 2]).map(({ id }) => id)).toEqual([
-      '1',
-      '2'
+  test('lists an id once, as its first option', () => {
+    expect(
+      toFilterOptions([
+        { id: 1, name: 'first' },
+        { id: '1', name: 'second' },
+        2
+      ])
+    ).toEqual([
+      { id: '1', name: 'first' },
+      { id: '2', name: '2' }
     ]);
   });
 });
@@ -161,7 +167,10 @@ describe('isOutsideCountries', () => {
     [undefined, false],
     ['NL', false],
     [['NL', 'DE'], false],
-    [['DE'], true]
+    [['DE'], true],
+    ['NLD', true],
+    [[], false],
+    [31, true]
   ])('with countries %p it is %p', (countries, expected) => {
     expect(isOutsideCountries(option, { countries })).toBe(expected);
   });

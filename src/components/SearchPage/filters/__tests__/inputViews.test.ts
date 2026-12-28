@@ -45,7 +45,7 @@ describe.each([
     expect(input().value).toBe(first);
   });
 
-  it('commits what was entered when the visitor leaves the field', () => {
+  it('commits what was entered when the visitor leaves the field', async () => {
     const props = filterFieldProps({ field });
     mount(container, props);
 
@@ -54,32 +54,35 @@ describe.each([
     enter(second);
     expect(props.onChange).not.toHaveBeenCalled();
     input().blur();
+    await Promise.resolve();
 
     expect(props.onChange.mock.calls).toEqual([['some_field', second]]);
   });
 
-  it('commits an empty value when the field is cleared', () => {
+  it('commits an empty value when the field is cleared', async () => {
     const props = filterFieldProps({ field, value: first });
     mount(container, props);
 
     input().focus();
     enter('');
     input().blur();
+    await Promise.resolve();
 
     expect(props.onChange).toHaveBeenCalledWith('some_field', '');
   });
 
-  it('commits nothing when the value did not change', () => {
+  it('commits nothing when the value did not change', async () => {
     const props = filterFieldProps({ field, value: first });
     mount(container, props);
 
     input().focus();
     input().blur();
+    await Promise.resolve();
 
     expect(props.onChange).not.toHaveBeenCalled();
   });
 
-  it('keeps the focused input and its draft on an update', () => {
+  it('keeps the focused input and its draft on an update', async () => {
     const before = filterFieldProps({ field });
     const after = filterFieldProps({ field });
     const view = mount(container, before);
@@ -93,6 +96,7 @@ describe.each([
     expect(document.activeElement).toBe(node);
     expect(node.value).toBe(first);
     node.blur();
+    await Promise.resolve();
     expect(before.onChange).not.toHaveBeenCalled();
     expect(after.onChange).toHaveBeenCalledWith('some_field', first);
   });
@@ -113,32 +117,20 @@ describe.each([
 });
 
 describe('mountNumberFilter', () => {
-  it.each([
-    ['persons_min', '10'],
-    ['max_bedrooms', '5'],
-    ['unknown', '']
-  ])('limits %s to the maximum of the portal', (id, max) => {
-    mountNumberFilter(container, filterFieldProps({ field: { id } }));
+  it('limits the value to what the field allows', () => {
+    const field = { id: 'persons_min', max: 8 };
+    const view = mountNumberFilter(container, filterFieldProps({ field }));
 
     expect(input().min).toBe('0');
-    expect(input().max).toBe(max);
-  });
+    expect(input().max).toBe('8');
 
-  it('has no limit when the portal has none', () => {
-    mountNumberFilter(
-      container,
-      filterFieldProps({
-        field: { id: 'persons_min' },
-        PortalSite: { max_persons: null } as never
-      })
-    );
-
+    view.update(filterFieldProps({ field: { id: 'persons_min' } }));
     expect(input().hasAttribute('max')).toBe(false);
   });
 });
 
 describe('mountDateFilter', () => {
-  it('commits the date on Enter, and not again on the blur after it', () => {
+  it('commits the date on Enter, and not again on the blur after it', async () => {
     const props = filterFieldProps({ field: { id: 'arrival_date' } });
     mountDateFilter(container, props);
 
@@ -146,6 +138,7 @@ describe('mountDateFilter', () => {
     enter('2025-06-15');
     pressKey('Enter');
     input().blur();
+    await Promise.resolve();
 
     expect(props.onChange.mock.calls).toEqual([['arrival_date', '2025-06-15']]);
   });

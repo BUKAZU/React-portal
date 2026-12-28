@@ -15,9 +15,7 @@ function mountInput(
   let props = initial;
   const { id } = initial.field;
   const input = el('input', { id, name: id, type });
-  const control = commitControl(input, ['blur'], (value) =>
-    props.onChange(id, value)
-  );
+  const control = commitControl(input, (value) => props.onChange(id, value));
   const syncMore = extend(input, control);
 
   function sync(): void {
@@ -52,11 +50,9 @@ export function mountNumberFilter(
 ): PlainView<FieldProps> {
   return mountInput(container, props, 'number', (input) => {
     input.min = '0';
-    return ({ field, PortalSite }) => {
-      const max =
-        PortalSite[field.id === 'persons_min' ? 'max_persons' : field.id];
-      if (max === undefined || max === null) input.removeAttribute('max');
-      else input.max = String(max);
+    return ({ field }) => {
+      if (typeof field.max !== 'number') input.removeAttribute('max');
+      else input.max = String(field.max);
     };
   });
 }

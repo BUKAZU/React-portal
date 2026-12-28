@@ -1,4 +1,8 @@
-import type { ResolvedOption } from '../../../_lib/active_filters';
+import {
+  hasFilterValue,
+  type ResolvedOption
+} from '../../../_lib/active_filters';
+import { includesId } from '../../../_lib/location_filters';
 import type { Field, FieldProps, FiltersType } from './filter_types';
 
 export function createNumberArray(max_number: number): number[] {
@@ -71,11 +75,15 @@ export interface FilterOption {
   region?: string;
 }
 
-/** The options with text ids, each id once: the controls are kept per id. */
+/**
+ * The options with text ids, each id once: the controls are kept per id.
+ * Of doubles the first one counts, as in the rest of the filter code.
+ */
 export function toFilterOptions(options: ResolvedOption[]): FilterOption[] {
   const byId = new Map<string, FilterOption>();
   options.forEach((option) => {
     const id = String(typeof option === 'object' ? option.id : option);
+    if (byId.has(id)) return;
     byId.set(
       id,
       typeof option === 'object' ? { ...option, id } : { id, name: id }
@@ -89,7 +97,7 @@ export function isOutsideCountries(
   option: FilterOption,
   { countries }: FiltersType
 ): boolean {
-  return countries ? !countries.includes(option.country_id) : false;
+  return hasFilterValue(countries) && !includesId(countries, option.country_id);
 }
 
 /** Names a group of controls after its visible label, else after the field. */

@@ -1,19 +1,20 @@
-import type { AppPortalSite } from '../components/loadPortalSite';
+import { jest } from '@jest/globals';
 import type { FieldProps } from '../components/SearchPage/filters/filter_types';
+
+type OnChangeMock = jest.Mock<FieldProps['onChange']>;
 
 type Overrides = Partial<Omit<FieldProps, 'field' | 'onChange'>> & {
   field: Partial<FieldProps['field']>;
-  onChange?: jest.Mock;
+  onChange?: OnChangeMock;
 };
 
 /** Props for a filter control, with defaults for what a test leaves out. */
 export function filterFieldProps({
   field,
-  onChange = jest.fn(),
+  onChange = jest.fn<FieldProps['onChange']>(),
   ...rest
-}: Overrides): FieldProps & { onChange: jest.Mock } {
+}: Overrides): FieldProps & { onChange: OnChangeMock } {
   return {
-    PortalSite: { max_persons: 10, max_bedrooms: 5 } as AppPortalSite,
     filters: {},
     value: '',
     ...rest,

@@ -1,5 +1,6 @@
 import { hasFilterValue } from '../../../_lib/active_filters';
 import { el } from '../../../_lib/dom';
+import { includesId } from '../../../_lib/location_filters';
 import { keyedChildren, type KeyedChild } from '../../../_lib/keyed_children';
 import type { PlainView } from '../../CalendarPage/formParts/keyedView';
 import { commitControl } from './commitControl';
@@ -14,10 +15,7 @@ function isOutsideRegions(
   option: FilterOption,
   { regions }: FiltersType
 ): boolean {
-  if (!hasFilterValue(regions)) return false;
-  return !(Array.isArray(regions) ? regions : [regions]).includes(
-    option.region
-  );
+  return hasFilterValue(regions) && !includesId(regions, option.region);
 }
 
 /**
@@ -48,7 +46,6 @@ export function mountSelectFilter(
       sync(option) {
         const hidden = isHidden(option);
         node.textContent = option.name;
-        if (option.region) node.id = option.region;
         node.disabled = hidden;
         node.hidden = hidden;
       }
@@ -57,9 +54,11 @@ export function mountSelectFilter(
 
   const select = el('select', { id: fieldId, name: fieldId });
   const showOptions = keyedChildren(select, createOption);
-  const control = commitControl(select, ['change', 'blur'], (value) =>
+  const control = commitControl(select, (value) =>
     props.onChange(fieldId, value)
   );
+
+  select.addEventListener('change', control.commit);
 
   function sync(): void {
     const options = toFilterOptions(['', ...props.field.options]);

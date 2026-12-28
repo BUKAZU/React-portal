@@ -1,29 +1,35 @@
 export interface CommitControl {
-  /** Reports the control's value, unless that is the last known one. */
+  /** Reports the control's value, if it is valid and not the last known one. */
   commit: () => void;
   /** Shows the value from the props; only a new one replaces what is entered. */
   show: (value: string) => void;
 }
 
 /**
- * Ties a control to a filter: its value is reported on the given events, once
- * per value. A chosen filter leaves the panel, and browsers may send a blur
- * for a focused control that is removed; that one must not report again.
+ * Ties a control to a filter: its value is reported once the visitor leaves
+ * the control, and on every `commit()`, but never twice in a row.
  */
 export function commitControl(
   control: HTMLInputElement | HTMLSelectElement,
-  events: ('blur' | 'change')[],
   onCommit: (value: string) => void
 ): CommitControl {
   let shown: string | null = null;
   let known = '';
 
   const commit = (): void => {
-    if (control.value === known) return;
+    if (control.value === known || !control.validity.valid) return;
     known = control.value;
     onCommit(known);
   };
-  events.forEach((event) => control.addEventListener(event, commit));
+
+  // Chrome also sends a blur while it removes a focused control, when the
+  // control still counts as connected. A moment later it no longer does, so an
+  // unfinished value is not saved when the portal leaves the page.
+  control.addEventListener('blur', () =>
+    queueMicrotask(() => {
+      if (control.isConnected) commit();
+    })
+  );
 
   return {
     commit,

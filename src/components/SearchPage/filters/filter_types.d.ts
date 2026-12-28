@@ -1,5 +1,4 @@
 import type { ResolvedField } from '../../../_lib/active_filters';
-import type { AppPortalSite } from '../../loadPortalSite';
 
 export type Field = {
   id: string;
@@ -26,7 +25,6 @@ export type FiltersType = {
 
 /** What every filter control gets. */
 export type FieldProps = {
-  PortalSite: AppPortalSite;
   field: ResolvedField;
   filters: FiltersType;
   value: string;

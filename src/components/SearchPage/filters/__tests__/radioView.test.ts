@@ -74,6 +74,24 @@ describe('mountRadioFilter', () => {
     expect(document.activeElement).toBe(amsterdam);
   });
 
+  it('keeps its labels apart from those of another field', () => {
+    const other = document.createElement('div');
+    container.append(other);
+    const own = container.appendChild(document.createElement('div'));
+    const options = [1, 2];
+    const persons = filterFieldProps({ field: { id: 'persons_min', options } });
+    const bedrooms = filterFieldProps({
+      field: { id: 'bedrooms_min', options }
+    });
+    mountRadioFilter(other, persons);
+    mountRadioFilter(own, bedrooms);
+
+    own.querySelectorAll('label')[1].click();
+
+    expect(persons.onChange).not.toHaveBeenCalled();
+    expect(bedrooms.onChange).toHaveBeenCalledWith('bedrooms_min', '2');
+  });
+
   it('reports the picked option', () => {
     const props = filterFieldProps({ field: cities });
     mountRadioFilter(container, props);

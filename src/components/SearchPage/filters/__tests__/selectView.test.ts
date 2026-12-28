@@ -78,7 +78,7 @@ describe('mountSelectFilter', () => {
     expect(select().options[3].text).toBe('Many');
   });
 
-  it('reports a choice once, also when a blur follows', () => {
+  it('reports a choice once, also when a blur follows', async () => {
     const props = filterFieldProps({ field: countries });
     mountSelectFilter(container, props);
 
@@ -86,17 +86,19 @@ describe('mountSelectFilter', () => {
     select().value = 'NL';
     select().dispatchEvent(new Event('change', { bubbles: true }));
     select().blur();
+    await Promise.resolve();
 
     expect(props.onChange.mock.calls).toEqual([['countries', 'NL']]);
   });
 
-  it('reports a value that is only there on blur', () => {
+  it('reports a value that is only there on blur', async () => {
     const props = filterFieldProps({ field: countries });
     mountSelectFilter(container, props);
 
     select().focus();
     select().value = 'DE';
     select().blur();
+    await Promise.resolve();
 
     expect(props.onChange).toHaveBeenCalledWith('countries', 'DE');
   });

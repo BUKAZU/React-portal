@@ -24,7 +24,7 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /** Whether a filter value (a single id, or a list of ids from a deep link) names `id`. */
-function includesId(value: unknown, id: unknown): boolean {
+export function includesId(value: unknown, id: unknown): boolean {
   return Array.isArray(value)
     ? value.some((v) => same(v, id))
     : same(value, id);
