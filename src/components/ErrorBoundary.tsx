@@ -3,6 +3,11 @@ import { reportError } from '../_lib/sentry';
 
 interface Props {
   children: React.ReactNode;
+  /**
+   * What the children show, such as the object code. A new value gives them
+   * another try after a crash; children that work are not mounted again.
+   */
+  resetKey?: string;
 }
 
 type State = {
@@ -22,6 +27,13 @@ class ErrorBoundary extends React.Component<Props, State> {
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error(error, errorInfo);
     reportError(error);
+  }
+  componentDidUpdate(prevProps: Props, prevState: State) {
+    // Only an error from before this update: one that the new value caused
+    // itself would come straight back.
+    if (prevState.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
   }
   render() {
     if (this.state.hasError) {

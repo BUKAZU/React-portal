@@ -323,6 +323,43 @@ describe('Results', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('should go to the last page when the asked page no longer exists', async () => {
+    const onPageChange = jest.fn();
+    mockFetch.mockResolvedValue({
+      items: [],
+      meta: { total_count: 15, limit: 10, skip: 60 }
+    });
+
+    await renderResultsAndSettle({
+      ...defaultProps,
+      activePage: 6,
+      skip: 60,
+      onPageChange
+    });
+
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    expect(container.querySelector('.bu-noresults')).toBeNull();
+    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+  });
+
+  it('should stay on the last page when that has no results either', async () => {
+    const onPageChange = jest.fn();
+    mockFetch.mockResolvedValue({
+      items: [],
+      meta: { total_count: 15, limit: 10, skip: 10 }
+    });
+
+    await renderResultsAndSettle({
+      ...defaultProps,
+      activePage: 1,
+      skip: 10,
+      onPageChange
+    });
+
+    expect(onPageChange).not.toHaveBeenCalled();
+    expect(container.querySelector('.bu-noresults')).not.toBeNull();
+  });
+
   it('should render paginator twice (top and bottom)', async () => {
     mockFetch.mockResolvedValue(responseWith([mockHouse]));
 
@@ -360,6 +397,26 @@ describe('Results', () => {
       await renderWithCurrencies();
 
       expect(container.querySelector('.bu-currency-selector')).not.toBeNull();
+    });
+
+    it('keeps the same currency selector while loading and after a failure', async () => {
+      await renderWithCurrencies();
+      const select = container.querySelector('select')!;
+      let fail: (reason: Error) => void = () => {};
+      mockFetch.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+
+      act(() => {
+        select.value = 'USD';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+      expect(container.querySelector('select')).toBe(select);
+
+      await act(async () => fail(new Error('no prices in USD')));
+      expect(
+        container.querySelector('[data-testid="api-error"]')
+      ).not.toBeNull();
+      expect(container.querySelector('select')).toBe(select);
     });
 
     it('requests the search with the selected currency and refetches on change', async () => {

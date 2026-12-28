@@ -1,4 +1,4 @@
-import { createCurrencySelector } from '../currencySelector';
+import { createCurrencySelector } from '../currencySelectorView';
 
 beforeEach(() => {
   (window as { __localeId__?: string }).__localeId__ = 'en';
