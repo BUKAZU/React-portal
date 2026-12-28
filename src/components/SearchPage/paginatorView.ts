@@ -1,5 +1,5 @@
 import { t } from '../../intl';
-import { el } from '../../_lib/dom';
+import { el, setText } from '../../_lib/dom';
 import { keyedChildren, type KeyedChild } from '../../_lib/keyed_children';
 import type { PlainView } from '../CalendarPage/formParts/keyedView';
 
@@ -129,7 +129,7 @@ export function mountPaginator(
     const { totalCount, activePage, limit } = props;
     const pageCount = limit > 0 ? Math.ceil(totalCount / limit) : 0;
 
-    count.textContent = `${totalCount} ${t('results')}`;
+    setText(count, `${totalCount} ${t('results')}`);
     if (pageCount <= 1) {
       list.remove();
       return;

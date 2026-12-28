@@ -1,5 +1,5 @@
 import { hasFilterValue } from '../../../_lib/active_filters';
-import { el } from '../../../_lib/dom';
+import { el, setText } from '../../../_lib/dom';
 import { includesId } from '../../../_lib/location_filters';
 import { keyedChildren, type KeyedChild } from '../../../_lib/keyed_children';
 import type { PlainView } from '../../CalendarPage/formParts/keyedView';
@@ -45,7 +45,7 @@ export function mountSelectFilter(
       node,
       sync(option) {
         const hidden = isHidden(option);
-        node.textContent = option.name;
+        setText(node, option.name);
         node.disabled = hidden;
         node.hidden = hidden;
       }

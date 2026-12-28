@@ -1,4 +1,4 @@
-import { el } from '../dom';
+import { el, setText } from '../dom';
 
 describe('el', () => {
   it('sets attributes and appends children as text', () => {
@@ -24,5 +24,18 @@ describe('el', () => {
     );
     expect(setAttribute).not.toHaveBeenCalled();
     setAttribute.mockRestore();
+  });
+});
+
+describe('setText', () => {
+  it('replaces a text only when it differs', () => {
+    const node = el('button', {}, 'Before');
+    const text = node.firstChild;
+
+    setText(node, 'Before');
+    expect(node.firstChild).toBe(text);
+
+    setText(node, 'After');
+    expect(node.textContent).toBe('After');
   });
 });

@@ -1,4 +1,4 @@
-import { el } from '../../../_lib/dom';
+import { el, setText } from '../../../_lib/dom';
 import { keyedChildren, type KeyedChild } from '../../../_lib/keyed_children';
 import type { PlainView } from '../../CalendarPage/formParts/keyedView';
 import type { FieldProps } from './filter_types';
@@ -38,7 +38,7 @@ export function mountRadioFilter(
       sync(option) {
         const hidden =
           !!option.country_id && isOutsideCountries(option, props.filters);
-        label.textContent = option.name;
+        setText(label, option.name);
         node.classList.toggle('bu-disabled', hidden);
         input.disabled = hidden;
       }

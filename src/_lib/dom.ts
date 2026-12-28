@@ -19,3 +19,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   node.append(...children.filter((child): child is Node | string => !!child));
   return node;
 }
+
+/**
+ * Shows a text, leaving one that is the same alone: writing it again replaces
+ * the text node, and a browser may drop a click when that happens in between
+ * pressing and releasing.
+ */
+export function setText(node: Node, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}

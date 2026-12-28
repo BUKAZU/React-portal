@@ -431,6 +431,34 @@ describe('Filters', () => {
       expect(fab.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('should show the sliders icon on the floating button only', () => {
+      renderFixed();
+      expect(container.querySelector('.bu-filters-fab svg')).not.toBeNull();
+
+      renderFilters();
+      expect(container.querySelector('.filters-button')).not.toBeNull();
+      expect(container.querySelector('.filters-button svg')).toBeNull();
+
+      renderFixed();
+      expect(
+        container.querySelector('.bu-filters-fab')?.firstElementChild?.tagName
+      ).toBe('svg');
+    });
+
+    it('should leave the text of a pressed button alone on an update', () => {
+      renderFixed({ countries: '12' });
+      const texts = () =>
+        ['.bu-filters-apply', '.bu-link-button', '.bu-pill span'].map(
+          (selector) => container.querySelector(selector)?.firstChild
+        );
+      const before = texts();
+      expect(before.every(Boolean)).toBe(true);
+
+      renderFixed({ countries: '12', persons_min: '4' });
+
+      texts().forEach((text, index) => expect(text).toBe(before[index]));
+    });
+
     it('should keep the sheet closed until the pill is pressed', () => {
       renderFixed();
 

@@ -5,7 +5,7 @@ import {
   hasFilterValue,
   type ResolvedField
 } from '../../_lib/active_filters';
-import { el } from '../../_lib/dom';
+import { el, setText } from '../../_lib/dom';
 import { keyedChildren, type KeyedChild } from '../../_lib/keyed_children';
 import { applyFilterChange } from '../../_lib/location_filters';
 import type { PlainView } from '../CalendarPage/formParts/keyedView';
@@ -86,7 +86,7 @@ export function mountFilters(
     return {
       node: el('div', { class: 'bu-field', id: `field-${id}` }, label, host),
       sync(field) {
-        label.textContent = field.label;
+        setText(label, field.label ?? '');
         // Chips and radios have no single control to point `for` at; they name
         // their group with aria-labelledby instead.
         if (isLabelableField(field)) label.htmlFor = id;
@@ -161,7 +161,7 @@ export function mountFilters(
     openButton.setAttribute('aria-expanded', String(open));
     openText.data = t('filters');
     toggle(sliders, fixedMobile, (node) => openButton.prepend(node));
-    badge.textContent = String(active.items.length);
+    setText(badge, String(active.items.length));
     toggle(badge, active.items.length > 0, (node) => openButton.append(node));
 
     backdrop.setAttribute('aria-label', t('close'));
@@ -176,9 +176,9 @@ export function mountFilters(
     ]
       .filter(Boolean)
       .join(' ');
-    title.textContent = t('filters');
+    setText(title, t('filters'));
     closeButton.setAttribute('aria-label', t('close'));
-    applyButton.textContent = t('show_results');
+    setText(applyButton, t('show_results'));
     toggle(applyButton, fixedMobile, (node) => panel.append(node));
 
     pills.update(active);
