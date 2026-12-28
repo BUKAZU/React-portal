@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import Field from './Field';
 import { mountActiveFilters } from './activeFiltersView';
+import { mountField } from './fieldView';
 import PlainViewHost from '../PlainViewHost';
 import Close from '../icons/Close.svg';
 import Sliders from '../icons/Sliders.svg';
@@ -52,7 +52,7 @@ function Filters({
   const active = activeFilters(filters, resolved);
   const values = filters as Record<string, unknown>;
   // A chosen filter lives in the pills above; its control leaves the list.
-  const openFields = searchFields.filter(
+  const openFields = resolved.filter(
     (field) => !hasFilterValue(values[field.id])
   );
 
@@ -136,14 +136,15 @@ function Filters({
             >
               {field.label}
             </label>
-            <Field
-              field={field}
-              labelId={`${field.id}-label`}
-              options={optionsById.get(field.id)}
-              PortalSite={PortalSite}
-              filters={filters}
-              value={String(values[field.id] ?? '')}
-              onFilterChange={saveFilters}
+            <PlainViewHost
+              mount={mountField}
+              props={{
+                field,
+                labelId: `${field.id}-label`,
+                filters,
+                value: String(values[field.id] ?? ''),
+                onChange: saveFilters
+              }}
             />
           </div>
         ))}

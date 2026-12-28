@@ -8,16 +8,13 @@ import { PortalOptions, PortalSiteType } from '../../../types';
 jest.mock('../../icons/Close.svg', () => () => (
   <svg data-testid="close-icon" />
 ));
-jest.mock('../Field', () => jest.fn());
+jest.mock('../fieldView', () => ({ mountField: jest.fn() }));
 
-import Field from '../Field';
+import { mountField } from '../fieldView';
+import type { FieldProps } from '../filters/filter_types';
 
-type FieldProps = {
-  field: { id: string };
-  onFilterChange: (key: string, value: unknown) => void;
-};
-const FieldMock = Field as unknown as jest.Mock;
-let lastFieldHandler: FieldProps['onFilterChange'] | undefined;
+const mountFieldMock = mountField as jest.Mock;
+let lastFieldHandler: FieldProps['onChange'] | undefined;
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -108,9 +105,19 @@ function renderedFieldIds(): string[] {
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   lastFieldHandler = undefined;
-  FieldMock.mockImplementation((props: FieldProps) => {
-    lastFieldHandler = props.onFilterChange;
-    return <div data-testid="field" data-field={props.field.id} />;
+  mountFieldMock.mockReset();
+  mountFieldMock.mockImplementation((host: HTMLElement, props: FieldProps) => {
+    lastFieldHandler = props.onChange;
+    const node = document.createElement('div');
+    node.dataset.testid = 'field';
+    node.dataset.field = props.field.id;
+    host.replaceChildren(node);
+    return {
+      update: (next: FieldProps) => {
+        lastFieldHandler = next.onChange;
+      },
+      destroy: () => host.replaceChildren()
+    };
   });
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -144,7 +151,7 @@ describe('Filters', () => {
     );
   });
 
-  it('should render a Field for each searchField', () => {
+  it('should show a control for each searchField', () => {
     renderFilters();
 
     expect(renderedFieldIds()).toEqual(['countries', 'cities', 'persons_min']);
@@ -165,7 +172,11 @@ describe('Filters', () => {
       null,
       'persons_min'
     ]);
-    expect(FieldMock.mock.calls[1][0].labelId).toBe('cities-label');
+    expect(mountFieldMock.mock.calls[1][1]).toMatchObject({
+      field: { id: 'cities', options: [{ id: 'NER', name: 'Nerja' }] },
+      labelId: 'cities-label',
+      value: ''
+    });
   });
 
   it('should render no fields when searchFields is missing', () => {
