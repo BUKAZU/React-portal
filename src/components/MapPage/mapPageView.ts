@@ -1,6 +1,6 @@
 import type { CurrencyChoice } from '../../_lib/currencies';
 import { differenceInCalendarDays, Parse_EN_US } from '../../_lib/date_helper';
-import { el } from '../../_lib/dom';
+import { el, setText } from '../../_lib/dom';
 import { reportError } from '../../_lib/sentry';
 import { whenChanged } from '../../_lib/when_changed';
 import { t } from '../../intl';
@@ -112,6 +112,11 @@ export function mountMapPage(
   const mapHost = el('div', { class: 'bu-map' });
   const mapScreen = el('div', {}, currencyHost, mapHost);
   const bookingHost = el('div', { style: 'display: contents' });
+  /** Shown below the map when the booking form did not open. */
+  const bookingError = el('p', {
+    class: 'bukazu-error-message',
+    role: 'alert'
+  });
 
   function closeBooking(): void {
     booking?.destroy();
@@ -133,13 +138,7 @@ export function mountMapPage(
     } catch (error) {
       // No error boundary sees an error from a click, so the map stays.
       reportError(error as Error);
-      bookingHost.replaceChildren(
-        el(
-          'p',
-          { class: 'bukazu-error-message', role: 'alert' },
-          t('something_went_wrong_please_try_again')
-        )
-      );
+      bookingHost.replaceChildren(bookingError);
     }
   }
 
@@ -149,6 +148,7 @@ export function mountMapPage(
     whenSiteChanged([apiUrl, portalCode, objectCode], closeBooking);
     // The texts of the map are translated when it is built.
     whenMapChanged([apiUrl, portalCode, objectCode, locale], () => {
+      setText(bookingError, t('something_went_wrong_please_try_again'));
       map?.destroy();
       map = mountMapView(mapHost, {
         config: { apiUrl, portalCode, locale },
