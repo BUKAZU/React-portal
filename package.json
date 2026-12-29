@@ -37,7 +37,7 @@
     "@jest/globals": "^30.3.0",
     "@playwright/test": "^1.58.2",
     "@types/node": "^26.1.1",
-    "@types/react": "^19.2.18",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.13",
     "chalk": "6.0.1",
