@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { mountBookingFields } from '../bookingFieldsView';
-import PlainViewHost from '../../../PlainViewHost';
-import { setByString } from '../BookingHelpers';
+import {
+  createViewHost,
+  renderWithForm,
+  settled,
+  type ViewHost
+} from '../../../../__mocks__/viewHost';
+import type { FormState } from '../formState';
 import { loadCountries } from '../../../../_lib/countries';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.mock('../../../../_lib/countries', () => ({
   loadCountries: jest.fn().mockResolvedValue([
@@ -44,59 +44,19 @@ const defaultValues = {
   email: ''
 };
 
-function OptionalFieldsHarness({
-  bookingFields,
-  initialValues,
-  errors,
-  initialTouched,
-  portalSite
-}: {
-  bookingFields: any[];
-  initialValues: Record<string, any>;
-  errors: Record<string, string>;
-  initialTouched: Record<string, any>;
-  portalSite: typeof mockPortalSite;
-}) {
-  const [values, setValues] = useState(initialValues);
-
-  return (
-    <PlainViewHost
-      mount={mountBookingFields}
-      props={{
-        bookingFields: bookingFields,
-        portalSite: portalSite,
-        form: {
-          values: values as any,
-          errors,
-          touched: initialTouched,
-          setFieldValue: (name, value) => {
-            setValues((currentValues) =>
-              setByString(currentValues, name, value)
-            );
-          }
-        }
-      }}
-    />
-  );
-}
-
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let host: ViewHost<Parameters<typeof mountBookingFields>[1]>;
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  host = createViewHost(container, mountBookingFields);
 });
 
 afterEach(() => {
   delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
+  host.unmount();
   container.remove();
 });
 
@@ -107,17 +67,11 @@ function renderFields(
   touched: Record<string, any> = {},
   portalSite = mockPortalSite
 ) {
-  act(() => {
-    root.render(
-      <OptionalFieldsHarness
-        bookingFields={bookingFields}
-        initialValues={values}
-        errors={errors}
-        initialTouched={touched}
-        portalSite={portalSite}
-      />
-    );
-  });
+  renderWithForm(
+    host,
+    { values: values as unknown as FormState['values'], errors, touched },
+    (form) => ({ bookingFields, portalSite, form })
+  );
 }
 
 describe('OptionalBookingFields - section heading', () => {
@@ -206,7 +160,7 @@ describe('OptionalBookingFields - country field', () => {
 
   it('renders country options from the locale list', async () => {
     renderFields([{ id: 'country', type: 'select', required: true }]);
-    await act(async () => {});
+    await settled();
     const options = container.querySelectorAll('option');
     expect(options.length).toBeGreaterThan(0);
   });
@@ -245,7 +199,7 @@ describe('OptionalBookingFields - country field', () => {
 
   it('enables the select once countries have loaded', async () => {
     renderFields([{ id: 'country', type: 'select', required: true }]);
-    await act(async () => {});
+    await settled();
     const select = container.querySelector('select');
     expect(select?.disabled).toBe(false);
   });
@@ -253,13 +207,13 @@ describe('OptionalBookingFields - country field', () => {
   it('enables the select and leaves list empty when loadCountries rejects', async () => {
     mockLoadCountries.mockRejectedValueOnce(new Error('chunk load error'));
     renderFields([{ id: 'country', type: 'select', required: true }]);
-    await act(async () => {});
+    await settled();
     const select = container.querySelector('select');
     expect(select?.disabled).toBe(false);
     expect(container.querySelectorAll('option').length).toBe(1);
   });
 
-  it('does not update state after unmount', async () => {
+  it('shows nothing when the countries arrive after unmounting', async () => {
     let resolveCountries!: (value: { name: string; alpha2: string }[]) => void;
     mockLoadCountries.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -267,12 +221,10 @@ describe('OptionalBookingFields - country field', () => {
       })
     );
     renderFields([{ id: 'country', type: 'select', required: true }]);
-    act(() => {
-      root.unmount();
-    });
-    await act(async () => {
-      resolveCountries([{ name: 'Test Country', alpha2: 'xx' }]);
-    });
+    host.unmount();
+    resolveCountries([{ name: 'Test Country', alpha2: 'xx' }]);
+    await settled();
+    expect(container.childNodes).toHaveLength(0);
   });
 });
 

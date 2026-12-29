@@ -19,7 +19,11 @@ describe('PlainViewHost', () => {
     const render = (n: number) =>
       act(() =>
         root.render(
-          createElement(PlainViewHost<{ n: number }>, { mount, props: { n } })
+          createElement(PlainViewHost<{ n: number }>, {
+            mount,
+            props: { n },
+            className: 'host'
+          })
         )
       );
 
@@ -51,7 +55,11 @@ describe('PlainViewHost', () => {
         createElement(
           Suspense,
           { fallback: 'Loading' },
-          createElement(PlainViewHost<object>, { mount, props: {} }),
+          createElement(PlainViewHost<object>, {
+            mount,
+            props: {},
+            className: 'host'
+          }),
           createElement(Widget)
         )
       );

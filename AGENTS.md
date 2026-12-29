@@ -33,7 +33,7 @@ npm test
 
 ## Future Direction
 
-The codebase has moved from React to **plain TypeScript** (using web standards). Only the thin wrapper for npm users, and some older tests, still use React. When making changes:
+The codebase has moved from React to **plain TypeScript** (using web standards). Only the thin wrapper for npm users and its tests still use React. When making changes:
 
 - Do not use React outside that wrapper and its tests.
 - Avoid adding new React-only libraries.

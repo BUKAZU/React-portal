@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import {
   createBookingStore,
   mountBookingForm,
   type BookingFormProps
 } from '../bookingFormView';
-import PlainViewHost from '../../PlainViewHost';
+import {
+  createViewHost,
+  settled,
+  type ViewHost
+} from '../../../__mocks__/viewHost';
 import type { FormState } from '../formParts/formState';
 import type { SingleBookingFieldType } from '../formParts/form_types';
 import { HouseType, PortalSiteType } from '../../../types';
@@ -54,12 +55,9 @@ const bookingResponse = {
   email: null
 };
 
-function submitForm() {
-  return act(async () => {
-    (
-      container.querySelector('button[type="submit"]') as HTMLButtonElement
-    ).click();
-  });
+async function submitForm(from: HTMLElement = container) {
+  from.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  await settled();
 }
 
 // Mock Tracking to avoid cookie/fetch side-effects
@@ -171,8 +169,6 @@ jest.mock('../CalendarParts/calendarView', () => ({
   }
 }));
 jest.mock('../formParts/RequiredBookingFields', () => []);
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 // ---- Mock data ----
 
@@ -295,71 +291,69 @@ const config: BookingFormProps['config'] = {
   apiUrl: 'https://api.bukazu.com/graphql'
 };
 
-/** The form on its own, with the house at hand. */
-function Form({
-  house,
-  outdated = false,
-  PortalSite,
-  booking = mockCalendarState as never,
-  pitch = null
-}: {
-  house: HouseType;
-  outdated?: boolean;
-  PortalSite: PortalSiteType;
-  booking?: BookingFormProps['booking'];
-  pitch?: BookingFormProps['pitch'];
-}) {
-  const props = {
-    house,
-    outdated,
-    problem: null,
-    portalSite: PortalSite as unknown as BookingFormProps['portalSite'],
-    config,
-    currency: undefined,
-    booking,
-    dispatch: mockDispatch,
-    pitch
+/** The form on its own, with the house at hand and a store that stays. */
+function createFormHost(node: HTMLElement) {
+  const host: ViewHost<BookingFormProps> = createViewHost(
+    node,
+    mountBookingForm
+  );
+  let store: BookingFormProps['store'] | null = null;
+
+  return {
+    render({
+      house = mockHouse,
+      portalSite = mockPortalSite,
+      booking = mockCalendarState,
+      outdated = false,
+      pitch = null
+    }: {
+      house?: HouseType;
+      portalSite?: PortalSiteType;
+      booking?: typeof mockCalendarState;
+      outdated?: boolean;
+      pitch?: BookingFormProps['pitch'];
+    }) {
+      const props = {
+        house,
+        outdated,
+        problem: null,
+        portalSite: portalSite as unknown as BookingFormProps['portalSite'],
+        config,
+        currency: undefined,
+        booking: booking as unknown as BookingFormProps['booking'],
+        dispatch: mockDispatch,
+        pitch
+      };
+      store ??= createBookingStore(props);
+      host.render({ ...props, store });
+    },
+    unmount: host.unmount
   };
-  const [store] = useState(() => createBookingStore(props));
-  return <PlainViewHost mount={mountBookingForm} props={{ ...props, store }} />;
 }
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let formHost: ReturnType<typeof createFormHost>;
 
 function renderForm(
-  house: HouseType = mockHouse,
-  portalSite: PortalSiteType = mockPortalSite,
-  calendarState = mockCalendarState,
+  house?: HouseType,
+  portalSite?: PortalSiteType,
+  booking?: typeof mockCalendarState,
   outdated?: boolean
 ) {
-  act(() => {
-    root.render(
-      <Form
-        house={house}
-        outdated={outdated}
-        PortalSite={portalSite}
-        booking={calendarState as never}
-      />
-    );
-  });
+  formHost.render({ house, portalSite, booking, outdated });
 }
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  formHost = createFormHost(container);
   jest.clearAllMocks();
   mockPriceLoading = false;
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  formHost.unmount();
   container.remove();
 });
 
@@ -490,9 +484,7 @@ describe('booking form', () => {
     ) as HTMLElement | null;
     expect(returnLink).not.toBeNull();
 
-    act(() => {
-      returnLink?.click();
-    });
+    returnLink?.click();
 
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
   });
@@ -516,13 +508,12 @@ describe('booking form', () => {
       ]);
       expect(amount()).toBe('—');
       // Also when the form is sent without its button.
-      await act(async () => {
-        container
-          .querySelector('form')!
-          .dispatchEvent(
-            new Event('submit', { bubbles: true, cancelable: true })
-          );
-      });
+      container
+        .querySelector('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true })
+        );
+      await settled();
       expect(mockCreateBooking).not.toHaveBeenCalled();
     };
 
@@ -546,7 +537,7 @@ describe('booking form', () => {
       await expectHeldBack();
 
       // An error is an answer as well: the guest sees it in the summary.
-      act(() => reportPrices(null));
+      reportPrices(null);
       await submitForm();
       expect(mockCreateBooking).toHaveBeenCalledTimes(1);
     });
@@ -641,7 +632,7 @@ describe('booking form', () => {
 
   it.each(['phone', 'telephone', 'phonenumber'])(
     'books the phone number of a portal that calls the field "%s"',
-    async (id) => {
+    async (id: string) => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
       renderForm(mockHouse, {
         ...mockPortalSite,
@@ -654,7 +645,7 @@ describe('booking form', () => {
       const [field] = bookingFields;
       expect(field).toEqual({ id: 'phone', required: true, type: 'text' });
 
-      act(() => form.setFieldValue(field.id, '0612345678'));
+      form.setFieldValue(field.id, '0612345678');
       await submitForm();
 
       expect(mockCreateBooking.mock.calls[0][0].payload.phone).toBe(
@@ -676,18 +667,12 @@ describe('booking form', () => {
     it('opens the calendar popover from the strip and closes it again', () => {
       renderForm();
       expect(container.querySelector('.bu-popover')).toBeNull();
-      act(() => {
-        (
-          container.querySelector('.bu-date-strip-change') as HTMLElement
-        ).click();
-      });
+      (container.querySelector('.bu-date-strip-change') as HTMLElement).click();
       expect(container.querySelector('.bu-popover')).not.toBeNull();
       expect(container.querySelector('[data-testid="months"]')).not.toBeNull();
-      act(() => {
-        (
-          container.querySelector('.bu-popover .bu-button-ghost') as HTMLElement
-        ).click();
-      });
+      (
+        container.querySelector('.bu-popover .bu-button-ghost') as HTMLElement
+      ).click();
       expect(container.querySelector('.bu-popover')).toBeNull();
     });
 
@@ -697,7 +682,7 @@ describe('booking form', () => {
         bookingFormConfiguration: {}
       } as unknown as PortalSiteType);
       const click = (selector: string) =>
-        act(() => container.querySelector<HTMLElement>(selector)!.click());
+        container.querySelector<HTMLElement>(selector)!.click();
       click('.bu-date-pill');
       click('.bu-popover-footer .bu-button-primary');
 
@@ -711,7 +696,7 @@ describe('booking form', () => {
 
     it('keeps the popover open for another house', () => {
       renderForm();
-      act(() => container.querySelector<HTMLElement>('.bu-date-pill')!.click());
+      container.querySelector<HTMLElement>('.bu-date-pill')!.click();
       const popover = container.querySelector('.bu-popover');
       renderForm({ ...mockHouse, house_type: 'boat' });
 
@@ -721,11 +706,9 @@ describe('booking form', () => {
 
     it('opens the popover from the summary as well', () => {
       renderForm();
-      act(() => {
-        (
-          container.querySelector('[data-testid="summary"]') as HTMLElement
-        ).click();
-      });
+      (
+        container.querySelector('[data-testid="summary"]') as HTMLElement
+      ).click();
       expect(container.querySelector('.bu-popover')).not.toBeNull();
     });
 
@@ -739,11 +722,7 @@ describe('booking form', () => {
         arrivalDate: newArrival,
         departureDate: newDeparture
       });
-      await act(async () => {
-        (
-          container.querySelector('button[type="submit"]') as HTMLElement
-        ).click();
-      });
+      await submitForm();
       expect(mockCreateBooking).toHaveBeenCalledWith(
         expect.objectContaining({
           payload: expect.objectContaining({
@@ -774,25 +753,17 @@ describe('booking form', () => {
       const sum = container.querySelector('.form-sum') as HTMLElement;
       expect(sum.classList.contains('bu-open')).toBe(false);
       expect(container.querySelector('.bu-form-backdrop')).toBeNull();
-      act(() => {
-        (container.querySelector('.bu-form-bar-total') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-form-bar-total') as HTMLElement).click();
       expect(sum.classList.contains('bu-open')).toBe(true);
       expect(
         container
           .querySelector('.bu-form-bar-total')
           ?.getAttribute('aria-expanded')
       ).toBe('true');
-      act(() => {
-        (container.querySelector('.bu-sheet-close') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-sheet-close') as HTMLElement).click();
       expect(sum.classList.contains('bu-open')).toBe(false);
-      act(() => {
-        (container.querySelector('.bu-form-bar-total') as HTMLElement).click();
-      });
-      act(() => {
-        (container.querySelector('.bu-form-backdrop') as HTMLElement).click();
-      });
+      (container.querySelector('.bu-form-bar-total') as HTMLElement).click();
+      (container.querySelector('.bu-form-backdrop') as HTMLElement).click();
       expect(sum.classList.contains('bu-open')).toBe(false);
     });
   });
@@ -897,7 +868,7 @@ describe('booking form with article extras', () => {
 
   it('holds the booking back while an added article is incomplete', async () => {
     renderForm(house);
-    act(() => extras.onChange([], ['boat']));
+    extras.onChange([], ['boat']);
     await submitForm();
 
     expect(mockCreateBooking).not.toHaveBeenCalled();
@@ -909,8 +880,8 @@ describe('booking form with article extras', () => {
       new CreateBookingError(422, ['Full'], undefined, [{ code: 'boat' }])
     );
     renderForm(house);
-    act(() => extras.onChange(lines, []));
-    act(() => extras.onChange([...lines], []));
+    extras.onChange(lines, []);
+    extras.onChange([...lines], []);
     await submitForm();
 
     expect(mockCreateBooking.mock.calls[0][0].payload.articles).toEqual(lines);
@@ -925,8 +896,8 @@ describe('booking form with article extras', () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
     renderForm(house);
     const other = [{ ...lines[0] }];
-    act(() => extras.onChange(lines, []));
-    act(() => extras.onChange(other, []));
+    extras.onChange(lines, []);
+    extras.onChange(other, []);
     await submitForm();
 
     expect(mockCreateBooking.mock.calls[0][0].payload.articles[0]).toBe(
@@ -936,7 +907,7 @@ describe('booking form with article extras', () => {
 
   it('marks the lines that the price request refuses', () => {
     renderForm(house);
-    act(() => reportRefused([{ code: 'boat' }]));
+    reportRefused([{ code: 'boat' }]);
 
     expect(extras.refusal()).toEqual({
       by: 'price',
@@ -947,7 +918,7 @@ describe('booking form with article extras', () => {
   it('has the extras checked again after a clash without a line', async () => {
     mockCreateBooking.mockRejectedValue(new CreateBookingError(422, ['Taken']));
     renderForm(house);
-    act(() => extras.onChange(lines, []));
+    extras.onChange(lines, []);
     await submitForm();
 
     expect(extras.refusal()).toEqual({ by: 'clash' });
@@ -959,16 +930,8 @@ describe('booking form for a pitch from the campground map', () => {
   it('books that pitch and sends date changes back to the map', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
     const host = document.body.appendChild(document.createElement('div'));
-    const pitchRoot = createRoot(host);
-    act(() =>
-      pitchRoot.render(
-        <Form
-          house={mockHouse}
-          PortalSite={mockPortalSite as never}
-          pitch={{ instanceId: 12, name: 'Pitch 12' }}
-        />
-      )
-    );
+    const other = createFormHost(host);
+    other.render({ pitch: { instanceId: 12, name: 'Pitch 12' } });
 
     expect(host.querySelector('.bu-booking-pitch')!.textContent).toBe(
       'Pitch 12'
@@ -978,18 +941,14 @@ describe('booking form for a pitch from the campground map', () => {
     );
 
     mockDispatch.mockClear();
-    act(() =>
-      (host.querySelector('[data-testid="summary"]') as HTMLElement).click()
-    );
+    (host.querySelector('[data-testid="summary"]') as HTMLElement).click();
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
     expect(host.querySelector('.bu-popover')).toBeNull();
 
     // Once the guest filled something in, leaving the form asks first.
     const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
     const click = (id: string) =>
-      act(() =>
-        (host.querySelector(`[data-testid="${id}"]`) as HTMLElement).click()
-      );
+      (host.querySelector(`[data-testid="${id}"]`) as HTMLElement).click();
     mockDispatch.mockClear();
     click('guests');
     click('summary');
@@ -1002,13 +961,11 @@ describe('booking form for a pitch from the campground map', () => {
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'return' });
     confirm.mockRestore();
 
-    await act(async () =>
-      (host.querySelector('button[type="submit"]') as HTMLButtonElement).click()
-    );
+    await submitForm(host);
     expect(mockCreateBooking.mock.calls.at(-1)![0].payload.instance_id).toBe(
       12
     );
-    act(() => pitchRoot.unmount());
+    other.unmount();
     host.remove();
   });
 });
@@ -1021,32 +978,23 @@ describe('booking form with more persons than the house holds', () => {
   it('starts with as many as fit', async () => {
     mockCreateBooking.mockResolvedValue(bookingResponse);
     const host = document.body.appendChild(document.createElement('div'));
-    const smallRoot = createRoot(host);
-    act(() =>
-      smallRoot.render(
-        <Form
-          house={{ ...mockHouse, persons: 1 }}
-          PortalSite={mockPortalSite as never}
-        />
-      )
-    );
+    const other = createFormHost(host);
+    other.render({ house: { ...mockHouse, persons: 1 } });
 
-    await act(async () =>
-      (host.querySelector('button[type="submit"]') as HTMLButtonElement).click()
-    );
+    await submitForm(host);
     expect(mockCreateBooking.mock.calls.at(-1)![0].payload.adults).toBe(1);
     // The guest is told, not left to notice the lower count.
     expect(host.querySelector('.persons-reduced')?.textContent).toBe(
       'This accommodation has room for at most 1 persons, so we lowered the number of guests. Please check the guests below.'
     );
-    act(() => smallRoot.unmount());
+    other.unmount();
     host.remove();
   });
 });
 
 describe('booking form form state', () => {
   const setValue = (name: string, value: unknown) =>
-    act(() => form.setFieldValue(name, value));
+    form.setFieldValue(name, value);
 
   const extra = (id: string, max_available = 5) => ({
     id,
@@ -1168,11 +1116,9 @@ describe('booking form form state', () => {
     renderForm();
     await submitForm();
     expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
-    act(() =>
-      container
-        .querySelector<HTMLElement>('dialog[open] .bukazu-modal-footer button')!
-        .click()
-    );
+    container
+      .querySelector<HTMLElement>('dialog[open] .bukazu-modal-footer button')!
+      .click();
 
     expect(container.querySelector('.bukazu-error-message')).toBeNull();
   });
@@ -1183,11 +1129,9 @@ describe('booking form form state', () => {
     );
     renderForm();
     await submitForm();
-    act(() =>
-      container
-        .querySelector<HTMLElement>('dialog[open] .bukazu-modal-footer button')!
-        .click()
-    );
+    container
+      .querySelector<HTMLElement>('dialog[open] .bukazu-modal-footer button')!
+      .click();
     expect(form.errors.email).toBe('invalid');
 
     // They do not keep the guest from trying again.
@@ -1203,9 +1147,9 @@ describe('booking form form state', () => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
       renderForm();
       await submitForm();
-      act(() => jest.advanceTimersByTime(14999));
+      jest.advanceTimersByTime(14999);
       expect(mockDispatch).not.toHaveBeenCalled();
-      act(() => jest.advanceTimersByTime(1));
+      jest.advanceTimersByTime(1);
       expect(mockDispatch).toHaveBeenCalledWith({ type: 'reset' });
     } finally {
       jest.useRealTimers();
@@ -1218,8 +1162,8 @@ describe('booking form form state', () => {
       mockCreateBooking.mockResolvedValue(bookingResponse);
       renderForm();
       await submitForm();
-      act(() => root.render(<></>));
-      act(() => jest.advanceTimersByTime(20000));
+      formHost.unmount();
+      jest.advanceTimersByTime(20000);
       expect(mockDispatch).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
@@ -1239,11 +1183,11 @@ describe('booking form form state', () => {
       try {
         renderForm();
         await submitForm();
-        act(() => root.render(<></>));
-        await act(async () =>
-          answer instanceof Error ? reject(answer) : resolve(answer)
-        );
-        act(() => jest.advanceTimersByTime(20000));
+        formHost.unmount();
+        if (answer instanceof Error) reject(answer);
+        else resolve(answer);
+        await settled();
+        jest.advanceTimersByTime(20000);
       } finally {
         jest.useRealTimers();
       }
