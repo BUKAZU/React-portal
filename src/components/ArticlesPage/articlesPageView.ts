@@ -22,7 +22,10 @@ export function mountArticlesView(
 
   const update = (props: ArticlesPageProps): void => {
     const { currencies, portalCode, apiUrl, locale } = props;
-    whenPropsChanged([portalCode, apiUrl, locale, currencies], () => {
+    // Currencies by value: every load of the settings makes a new object, and
+    // starting over empties the visitor's cart.
+    const currenciesKey = JSON.stringify(currencies);
+    whenPropsChanged([portalCode, apiUrl, locale, currenciesKey], () => {
       close();
       close = mountArticlesPage(
         node,

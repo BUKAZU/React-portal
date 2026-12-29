@@ -16,7 +16,8 @@ describe('mountArticlesView', () => {
     const node = container.querySelector('.bu-articles');
     expect(mountArticlesPage).toHaveBeenCalledWith(node, props, currencies);
 
-    view.update({ ...props, currencies });
+    // Every load of the settings makes a new object, also with equal currencies.
+    view.update({ ...props, currencies: { ...currencies } });
     expect(mountArticlesPage).toHaveBeenCalledTimes(1);
     expect(close).not.toHaveBeenCalled();
 
