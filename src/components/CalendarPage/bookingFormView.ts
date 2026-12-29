@@ -244,6 +244,7 @@ function buildForm(
 
   // Once the stay is booked nobody can choose it again, so it is cleared.
   function goBack(): void {
+    if (session.isSending()) return;
     props.dispatch({ type: session.booked() ? 'reset' : 'return' });
   }
 
@@ -634,6 +635,7 @@ function buildForm(
     );
 
     const waiting = awaitingPrice();
+    back.disabled = session.isSending();
     submitButtons.forEach((button) => {
       // A portal without its own button text still gets a readable CTA.
       setText(button, portalSite.form_submit_button_text || t('book'));

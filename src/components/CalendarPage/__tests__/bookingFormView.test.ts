@@ -178,12 +178,17 @@ describe('mountBookingForm', () => {
     expect(find('.bu-popover')).not.toBeNull();
     await submit();
     expect(find('.bu-popover')).toBeNull();
+    const back = find<HTMLButtonElement>('.return-link');
+    expect(back.disabled).toBe(true);
+    back.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(mounted.dispatch).not.toHaveBeenCalled();
     find('.bu-date-pill').click();
     expect(find('.bu-popover')).toBeNull();
 
     answer({ booking_nr: 'B1' });
     await new Promise((resolve) => setTimeout(resolve));
     expect(find('dialog[open]')).not.toBeNull();
+    expect(back.disabled).toBe(false);
     find('.bu-date-pill').click();
     expect(find('.bu-popover')).toBeNull();
   });
