@@ -5,7 +5,6 @@
     "target": "es6",
     "lib": ["ES2017", "ES2022.Error", "DOM"],
     "module": "ESNext",
-    "jsx": "react",
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,

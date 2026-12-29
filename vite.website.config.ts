@@ -1,15 +1,14 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { defineConfig, Plugin } from 'vite';
-import react from '@vitejs/plugin-react';
 
 /**
  * Vite configuration for the self-contained website build.
  *
- * Unlike the library build (vite.config.ts), React and all other dependencies
- * are bundled into the output so that the resulting file can be dropped into
- * any HTML page without any additional tooling or package manager. The
- * stylesheet is injected by the bundle itself, so a single `<script>` tag is
+ * Unlike the library build (vite.config.ts), it holds no React, and all
+ * dependencies are bundled into the output so that the resulting file can be
+ * dropped into any HTML page without any additional tooling or package manager.
+ * The stylesheet is injected by the bundle itself, so a single `<script>` tag is
  * all an embedder needs.
  *
  * Output: build/portal.website.js  (IIFE, all dependencies and styles inlined)
@@ -104,12 +103,12 @@ function inlineCss(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), inlineCss()],
+  plugins: [inlineCss()],
   define: {
     // Vite does not substitute `process.env.NODE_ENV` in library mode, and this
     // bundle is loaded straight from a `<script>` tag with no bundler behind it
-    // to do the substitution. Without this, React's own `process.env.NODE_ENV`
-    // reads throw "process is not defined" and nothing renders.
+    // to do the substitution. Without this, any `process.env.NODE_ENV`
+    // read of a dependency would throw "process is not defined" and nothing renders.
     'process.env.NODE_ENV': JSON.stringify('production'),
     __SENTRY_DSN__: JSON.stringify(process.env.BUKAZU_SENTRY_DSN ?? ''),
     __PORTAL_VERSION__: JSON.stringify(version)
@@ -130,7 +129,7 @@ export default defineConfig({
       }
     },
     lib: {
-      entry: resolve(__dirname, 'src/website.tsx'),
+      entry: resolve(__dirname, 'src/website.ts'),
       name: 'BukazuPortal',
       formats: ['iife'],
       fileName: () => 'portal.website.js',

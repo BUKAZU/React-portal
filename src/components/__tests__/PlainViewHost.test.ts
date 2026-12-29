@@ -1,4 +1,4 @@
-import React, { act, Suspense } from 'react';
+import { act, createElement, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import PlainViewHost from '../PlainViewHost';
 
@@ -17,7 +17,11 @@ describe('PlainViewHost', () => {
     const container = document.createElement('div');
     const root = createRoot(container);
     const render = (n: number) =>
-      act(() => root.render(<PlainViewHost mount={mount} props={{ n }} />));
+      act(() =>
+        root.render(
+          createElement(PlainViewHost<{ n: number }>, { mount, props: { n } })
+        )
+      );
 
     render(1);
     expect(container.textContent).toBe('mounted with 1');
@@ -44,10 +48,12 @@ describe('PlainViewHost', () => {
     const root = createRoot(container);
     const render = () =>
       root.render(
-        <Suspense fallback="Loading">
-          <PlainViewHost mount={mount} props={{}} />
-          <Widget />
-        </Suspense>
+        createElement(
+          Suspense,
+          { fallback: 'Loading' },
+          createElement(PlainViewHost<object>, { mount, props: {} }),
+          createElement(Widget)
+        )
       );
 
     act(render);

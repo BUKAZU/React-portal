@@ -1,6 +1,6 @@
 # bukazu-portal-react
 
-A React component library that embeds the [Bukazu](https://www.bukazu.com) booking portal — calendar, search, and reviews modules — directly into any React application.
+Embeds the [Bukazu](https://www.bukazu.com) booking portal — calendar, search, and reviews modules — into any website. The npm package offers it as a React component; the [website build](#direct-website-usage-no-bundler-required) needs no React.
 
 ---
 
@@ -138,7 +138,7 @@ Render the reviews page for a specific property by passing `objectCode` together
 
 ## Direct website usage (no bundler required)
 
-If you are not using a JavaScript bundler or a React application, you can use the self-contained **website build** instead. This single file includes React, every other dependency, and the stylesheet — drop it into your page and add a `<div>` with the right attributes.
+If you are not using a JavaScript bundler or a React application, you can use the self-contained **website build** instead. This single file includes every dependency and the stylesheet, and contains no React — drop it into your page and add a `<div>` with the right attributes.
 
 ### 1. Download or reference the file
 

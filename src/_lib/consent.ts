@@ -1,4 +1,4 @@
-// The hosts website.tsx's init mounts on.
+// The hosts website.ts's init mounts on.
 const HOST_SELECTOR = '.bukazu-app, #bukazu-app';
 
 // Hosts mounted through BukazuPortal.mountPortal need not match HOST_SELECTOR.

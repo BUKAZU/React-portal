@@ -1,6 +1,5 @@
 import {
   FormatIntl,
-  loadLocale,
   Parse_EN_US,
   MONTH_FORMAT,
   LONG_DATE_FORMAT,
@@ -110,37 +109,6 @@ describe('FormatIntl', () => {
     (window as any).__localeId__ = 'de';
     const result = FormatIntl(TEST_TIMESTAMP, { month: 'long' });
     expect(result).toBe('Januar');
-  });
-});
-
-describe('loadLocale', () => {
-  it('is a no-op for the built-in "en" locale', async () => {
-    await expect(loadLocale('en')).resolves.toBeUndefined();
-  });
-
-  it('resolves for nl without throwing', async () => {
-    await expect(loadLocale('nl')).resolves.toBeUndefined();
-  });
-
-  it('resolves for de without throwing', async () => {
-    await expect(loadLocale('de')).resolves.toBeUndefined();
-  });
-
-  it('resolves for fr without throwing', async () => {
-    await expect(loadLocale('fr')).resolves.toBeUndefined();
-  });
-
-  it('resolves for it without throwing', async () => {
-    await expect(loadLocale('it')).resolves.toBeUndefined();
-  });
-
-  it('resolves for es without throwing', async () => {
-    await expect(loadLocale('es')).resolves.toBeUndefined();
-  });
-
-  it('is idempotent – calling twice does not throw', async () => {
-    await loadLocale('nl');
-    await expect(loadLocale('nl')).resolves.toBeUndefined();
   });
 });
 

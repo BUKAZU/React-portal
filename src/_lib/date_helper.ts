@@ -18,15 +18,6 @@ function getLocaleString(): string {
 }
 
 /**
- * No-op kept for backward compatibility.  Previously this lazily loaded
- * date-fns locale modules; with Intl.DateTimeFormat the browser/engine
- * handles locale data natively so no pre-loading is required.
- */
-async function loadLocale(_localeId: LocaleType): Promise<void> {
-  // Nothing to load – Intl.DateTimeFormat resolves locales at call time.
-}
-
-/**
  * Formats a date using the locale stored in `window.__localeId__`,
  * falling back to en-GB when the locale is absent or unrecognised.
  *
@@ -251,7 +242,6 @@ export {
   MONTH_FORMAT,
   LONG_DATE_FORMAT,
   REVIEW_DATE_FORMAT,
-  loadLocale,
   // date arithmetic
   addDays,
   subDays,

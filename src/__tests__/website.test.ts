@@ -1,33 +1,31 @@
 /**
- * Tests for src/website.tsx
+ * Tests for src/website.ts
  *
  * The module auto-initialises on import when the DOM is ready. These tests
  * exercise `mountPortal` (the per-element mount helper) and `init` (the
- * document-wide scanner) independently by mocking Portal and react-dom/client.
+ * document-wide scanner) independently by mocking the portal itself.
  */
-
-import React from 'react';
-import { act } from 'react';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 // ---------------------------------------------------------------------------
 // Mocks – must be declared before importing the module under test so that Jest
 // hoists them before any module-level side-effects execute.
 // ---------------------------------------------------------------------------
 
-// Capture rendered elements so we can assert on props.
-const mockRender = jest.fn();
-const mockCreateRoot = jest.fn(() => ({ render: mockRender }));
-
-jest.mock('react-dom/client', () => ({
-  createRoot: (...args: unknown[]) => mockCreateRoot(...args)
+const mockUpdate = jest.fn();
+const mockMount = jest.fn((_element: HTMLElement, _props: object) => ({
+  update: mockUpdate,
+  destroy: jest.fn()
 }));
 
-// Replace the heavy Portal component with a lightweight stub.
-jest.mock('../index', () => (props: object) => (
-  <div data-testid="portal" data-props={JSON.stringify(props)} />
-));
+const mockReportError = jest.fn();
+jest.mock('../_lib/sentry', () => ({
+  reportError: (error: Error) => mockReportError(error)
+}));
+
+jest.mock('../portal', () => ({
+  mountPortal: (element: HTMLElement, props: object) =>
+    mockMount(element, props)
+}));
 
 // ---------------------------------------------------------------------------
 // Import the module under test AFTER mocks are set up.
@@ -64,11 +62,9 @@ function loadAnotherCopy(): typeof import('../website') {
   return require('../website') as typeof import('../website');
 }
 
-/** Extract the props passed to the Portal stub from the last mockRender call. */
+/** The props of the portal that was mounted last. */
 function lastPortalProps(): Record<string, unknown> {
-  const lastCall = mockRender.mock.calls[mockRender.mock.calls.length - 1];
-  // lastCall[0] is the React element; its props are on .props
-  return (lastCall[0] as React.ReactElement).props as Record<string, unknown>;
+  return mockMount.mock.lastCall![1] as Record<string, unknown>;
 }
 
 // ---------------------------------------------------------------------------
@@ -83,11 +79,9 @@ beforeEach(() => {
 describe('mountPortal – attribute parsing', () => {
   it('passes portal-code and object-code attributes as props', () => {
     const el = makeElement({ 'portal-code': 'ABC', 'object-code': 'OBJ1' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
-    expect(mockCreateRoot).toHaveBeenCalledWith(el);
+    expect(mockMount).toHaveBeenCalledWith(el, expect.anything());
     const props = lastPortalProps();
     expect(props.portalCode).toBe('ABC');
     expect(props.objectCode).toBe('OBJ1');
@@ -95,9 +89,7 @@ describe('mountPortal – attribute parsing', () => {
 
   it('defaults portalCode and objectCode to empty strings when attributes are absent', () => {
     const el = makeElement({});
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     const props = lastPortalProps();
     expect(props.portalCode).toBe('');
@@ -106,18 +98,14 @@ describe('mountPortal – attribute parsing', () => {
 
   it('passes the page attribute as pageType', () => {
     const el = makeElement({ 'portal-code': 'X', page: 'reviews' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().pageType).toBe('reviews');
   });
 
   it('passes undefined for pageType when the page attribute is absent', () => {
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().pageType).toBeUndefined();
   });
@@ -131,9 +119,7 @@ describe('mountPortal – attribute parsing', () => {
       'object-code': '',
       page: ''
     });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     const props = lastPortalProps();
     expect(props.objectCode).toBe('');
@@ -142,16 +128,14 @@ describe('mountPortal – attribute parsing', () => {
 });
 
 describe('mountPortal – locale handling', () => {
-  // The language attribute is handed to Portal verbatim; normalisation (BCP-47
-  // tags, casing, the fallback to English) is Portal's job and is covered by
+  // The language attribute is handed to the portal verbatim; normalisation (BCP-47
+  // tags, casing, the fallback to English) is its job and is covered by
   // src/_lib/__tests__/locale.test.ts.
   it.each(['en', 'nl', 'de', 'fr', 'es', 'it'])(
     'passes supported locale "%s" through unchanged',
     (locale) => {
       const el = makeElement({ 'portal-code': 'X', language: locale });
-      act(() => {
-        mountPortal(el);
-      });
+      mountPortal(el);
 
       expect(lastPortalProps().locale).toBe(locale);
     }
@@ -161,9 +145,7 @@ describe('mountPortal – locale handling', () => {
     'passes the full locale tag "%s" through for Portal to normalise',
     (locale) => {
       const el = makeElement({ 'portal-code': 'X', language: locale });
-      act(() => {
-        mountPortal(el);
-      });
+      mountPortal(el);
 
       expect(lastPortalProps().locale).toBe(locale);
     }
@@ -171,18 +153,14 @@ describe('mountPortal – locale handling', () => {
 
   it('passes undefined when the language attribute is absent', () => {
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().locale).toBeUndefined();
   });
 
   it('passes an unrecognised language value through for Portal to reject', () => {
     const el = makeElement({ 'portal-code': 'X', language: 'xx' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().locale).toBe('xx');
   });
@@ -206,9 +184,7 @@ describe('mountPortal – Sentry DSN', () => {
       'portal-code': 'X',
       'sentry-dsn': 'https://attr@o0.ingest.sentry.io/2'
     });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().sentryDsn).toBe(
       'https://attr@o0.ingest.sentry.io/2'
@@ -218,9 +194,7 @@ describe('mountPortal – Sentry DSN', () => {
   it('uses the baked-in DSN when the attribute is absent', () => {
     setBakedDsn(BAKED_DSN);
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().sentryDsn).toBe(BAKED_DSN);
   });
@@ -228,9 +202,7 @@ describe('mountPortal – Sentry DSN', () => {
   it('uses the baked-in DSN when the attribute is present but empty', () => {
     setBakedDsn(BAKED_DSN);
     const el = makeElement({ 'portal-code': 'X', 'sentry-dsn': '' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().sentryDsn).toBe(BAKED_DSN);
   });
@@ -240,9 +212,7 @@ describe('mountPortal – Sentry DSN', () => {
     (value) => {
       setBakedDsn(BAKED_DSN);
       const el = makeElement({ 'portal-code': 'X', 'sentry-dsn': value });
-      act(() => {
-        mountPortal(el);
-      });
+      mountPortal(el);
 
       expect(lastPortalProps().sentryDsn).toBeUndefined();
     }
@@ -251,9 +221,7 @@ describe('mountPortal – Sentry DSN', () => {
   it('passes undefined when neither the attribute nor the baked DSN is set', () => {
     setBakedDsn('');
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().sentryDsn).toBeUndefined();
   });
@@ -266,54 +234,42 @@ describe('mountPortal – filters parsing', () => {
       'portal-code': 'X',
       filters: JSON.stringify(filters)
     });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().filters).toEqual(filters);
   });
 
   it('defaults to an empty object when the filters attribute is absent', () => {
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().filters).toEqual({});
   });
 
   it('defaults to an empty object when the filters attribute contains invalid JSON', () => {
     const el = makeElement({ 'portal-code': 'X', filters: 'not-json' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().filters).toEqual({});
   });
 
   it('defaults to an empty object when the filters attribute is a JSON array', () => {
     const el = makeElement({ 'portal-code': 'X', filters: '["a","b"]' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().filters).toEqual({});
   });
 
   it('defaults to an empty object when the filters attribute is a JSON null', () => {
     const el = makeElement({ 'portal-code': 'X', filters: 'null' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().filters).toEqual({});
   });
 
   it('defaults to an empty object when the filters attribute is a JSON number', () => {
     const el = makeElement({ 'portal-code': 'X', filters: '42' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     expect(lastPortalProps().filters).toEqual({});
   });
@@ -332,24 +288,20 @@ describe('init', () => {
     document.body.appendChild(el1);
     document.body.appendChild(el2);
 
-    act(() => {
-      init();
-    });
+    init();
 
-    expect(mockCreateRoot).toHaveBeenCalledWith(el1);
-    expect(mockCreateRoot).toHaveBeenCalledWith(el2);
-    expect(mockCreateRoot).toHaveBeenCalledTimes(2);
+    expect(mockMount).toHaveBeenCalledWith(el1, expect.anything());
+    expect(mockMount).toHaveBeenCalledWith(el2, expect.anything());
+    expect(mockMount).toHaveBeenCalledTimes(2);
 
     el1.remove();
     el2.remove();
   });
 
   it('does nothing when the document has no host element at all', () => {
-    act(() => {
-      init();
-    });
+    init();
 
-    expect(mockCreateRoot).not.toHaveBeenCalled();
+    expect(mockMount).not.toHaveBeenCalled();
   });
 
   it('falls back to #bukazu-app when no element carries the class', () => {
@@ -357,12 +309,10 @@ describe('init', () => {
     el.id = 'bukazu-app';
     document.body.appendChild(el);
 
-    act(() => {
-      init();
-    });
+    init();
 
-    expect(mockCreateRoot).toHaveBeenCalledWith(el);
-    expect(mockCreateRoot).toHaveBeenCalledTimes(1);
+    expect(mockMount).toHaveBeenCalledWith(el, expect.anything());
+    expect(mockMount).toHaveBeenCalledTimes(1);
   });
 
   it('ignores #bukazu-app when class-based hosts exist', () => {
@@ -373,13 +323,11 @@ describe('init', () => {
     document.body.appendChild(byClass);
     document.body.appendChild(byId);
 
-    act(() => {
-      init();
-    });
+    init();
 
-    expect(mockCreateRoot).toHaveBeenCalledWith(byClass);
-    expect(mockCreateRoot).not.toHaveBeenCalledWith(byId);
-    expect(mockCreateRoot).toHaveBeenCalledTimes(1);
+    expect(mockMount).toHaveBeenCalledWith(byClass, expect.anything());
+    expect(mockMount).not.toHaveBeenCalledWith(byId, expect.anything());
+    expect(mockMount).toHaveBeenCalledTimes(1);
   });
 
   it('mounts an element that carries both the class and the id only once', () => {
@@ -388,11 +336,29 @@ describe('init', () => {
     el.id = 'bukazu-app';
     document.body.appendChild(el);
 
-    act(() => {
-      init();
+    init();
+
+    expect(mockMount).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('init – a host that fails', () => {
+  it('reports it and still mounts the others', () => {
+    const error = new Error('broken');
+    mockMount.mockImplementationOnce(() => {
+      throw error;
+    });
+    const hosts = ['P1', 'P2'].map((code) => {
+      const el = makeElement({ 'portal-code': code });
+      el.className = 'bukazu-app';
+      document.body.appendChild(el);
+      return el;
     });
 
-    expect(mockCreateRoot).toHaveBeenCalledTimes(1);
+    init();
+
+    expect(mockReportError).toHaveBeenCalledWith(error);
+    expect(mockMount).toHaveBeenLastCalledWith(hosts[1], expect.anything());
   });
 });
 
@@ -401,15 +367,13 @@ describe('init', () => {
 // ---------------------------------------------------------------------------
 
 describe('mountPortal – double-mount prevention', () => {
-  it('reuses the same root when called twice on the same element', () => {
+  it('updates the portal when called twice on the same element', () => {
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-      mountPortal(el);
-    });
+    mountPortal(el);
+    mountPortal(el);
 
-    expect(mockCreateRoot).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockMount).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -430,37 +394,29 @@ describe('mountPortal – tracking consent', () => {
   it('grants page consent while a mounted host has data-consent="true"', () => {
     expect(pageConsent()).toBe(false);
 
-    act(() => {
-      mountPortal(host);
-    });
+    mountPortal(host);
 
     expect(pageConsent()).toBe(true);
   });
 
   it('withdraws consent when the attribute is removed after mount', () => {
-    act(() => {
-      mountPortal(host);
-    });
+    mountPortal(host);
     host.removeAttribute('data-consent');
 
     expect(pageConsent()).toBe(false);
   });
 
   it('is not consented after a remount without the attribute', () => {
-    act(() => {
-      mountPortal(host);
-    });
+    mountPortal(host);
     host.removeAttribute('data-consent');
-    act(() => {
-      mountPortal(host);
-    });
+    mountPortal(host);
 
     expect(pageConsent()).toBe(false);
   });
 });
 
 // ---------------------------------------------------------------------------
-// Tests: version export and the cross-instance root registry
+// Tests: version export and the cross-instance registry
 // ---------------------------------------------------------------------------
 
 describe('version', () => {
@@ -471,22 +427,18 @@ describe('version', () => {
 
 describe('page ownership across bundle copies', () => {
   // A page can load the bundle twice (a hand-placed <script> next to the one a
-  // CMS plugin enqueues). Each copy carries its own React, and a root created
-  // by one react-dom cannot be rendered into by another, so the second copy
-  // must hand everything to the first instead of touching the DOM itself.
-  it('lets a later copy mount through the first copy without a second root', () => {
+  // CMS plugin enqueues). Each copy only knows the portals it mounted itself, so
+  // the second one must hand everything to the first instead of mounting over
+  // what is there.
+  it('lets a later copy mount through the first copy without a second portal', () => {
     const el = makeElement({ 'portal-code': 'X' });
-    act(() => {
-      mountPortal(el);
-    });
+    mountPortal(el);
 
     const reloaded = loadAnotherCopy();
-    act(() => {
-      reloaded.mountPortal(el);
-    });
+    reloaded.mountPortal(el);
 
-    expect(mockCreateRoot).toHaveBeenCalledTimes(1);
-    expect(mockRender).toHaveBeenCalledTimes(2);
+    expect(mockMount).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
 
   it('does not boot a later copy on import even when the document is parsed', () => {
@@ -496,8 +448,8 @@ describe('page ownership across bundle copies', () => {
 
     loadAnotherCopy();
 
-    expect(mockCreateRoot).not.toHaveBeenCalled();
-    expect(mockRender).not.toHaveBeenCalled();
+    expect(mockMount).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('forwards init from a later copy to the owning copy', () => {
@@ -506,12 +458,10 @@ describe('page ownership across bundle copies', () => {
     document.body.appendChild(el);
 
     const reloaded = loadAnotherCopy();
-    act(() => {
-      reloaded.init();
-    });
+    reloaded.init();
 
-    expect(mockCreateRoot).toHaveBeenCalledTimes(1);
-    expect(mockCreateRoot).toHaveBeenCalledWith(el);
+    expect(mockMount).toHaveBeenCalledTimes(1);
+    expect(mockMount).toHaveBeenCalledWith(el, expect.anything());
   });
 
   it('registers the first copy as the owner of the page', () => {
@@ -559,7 +509,7 @@ describe('auto-initialisation', () => {
       'DOMContentLoaded',
       expect.any(Function)
     );
-    expect(mockCreateRoot).not.toHaveBeenCalled();
+    expect(mockMount).not.toHaveBeenCalled();
 
     // The registered listener is the real `init`, so firing it mounts.
     const listener = addEventListener.mock.calls.find(
@@ -568,11 +518,9 @@ describe('auto-initialisation', () => {
     const el = makeElement({ 'portal-code': 'DEFERRED' });
     el.className = 'bukazu-app';
     document.body.appendChild(el);
-    act(() => {
-      listener();
-    });
+    listener();
 
-    expect(mockCreateRoot).toHaveBeenCalledWith(el);
+    expect(mockMount).toHaveBeenCalledWith(el, expect.anything());
     addEventListener.mockRestore();
   });
 
@@ -586,6 +534,6 @@ describe('auto-initialisation', () => {
       loadAnotherCopy();
     });
 
-    expect(mockCreateRoot).toHaveBeenCalledWith(el);
+    expect(mockMount).toHaveBeenCalledWith(el, expect.anything());
   });
 });
