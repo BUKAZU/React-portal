@@ -1,12 +1,7 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { mountBookingOrOption } from '../bookingOrOptionView';
-import PlainViewHost from '../../../PlainViewHost';
+import { createViewHost, type ViewHost } from '../../../../__mocks__/viewHost';
 import type { FormState } from '../formState';
 import { HouseType } from '../../../../types';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const baseHouse = {
   id: 1,
@@ -20,22 +15,18 @@ const baseHouse = {
 } as unknown as HouseType;
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let host: ViewHost<Parameters<typeof mountBookingOrOption>[1]>;
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  host = createViewHost(container, mountBookingOrOption);
 });
 
 afterEach(() => {
   delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
+  host.unmount();
   container.remove();
 });
 
@@ -48,14 +39,7 @@ const form: FormState = {
 
 function renderBookingOrOption(housePatch: Partial<typeof baseHouse> = {}) {
   const house = { ...baseHouse, ...housePatch };
-  act(() => {
-    root.render(
-      <PlainViewHost
-        mount={mountBookingOrOption}
-        props={{ house: house, form: form }}
-      />
-    );
-  });
+  host.render({ house, form });
 }
 
 describe('BookingOrOption – allow_option is false', () => {

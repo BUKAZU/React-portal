@@ -1,13 +1,8 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { mountGuests } from '../guestsView';
-import PlainViewHost from '../../../PlainViewHost';
+import { createViewHost, type ViewHost } from '../../../../__mocks__/viewHost';
 import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
 import { BookingFormConfigurationType, HouseType } from '../../../../types';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const baseHouse: HouseType = {
   id: 1,
@@ -51,35 +46,24 @@ const baseConfig: BookingFormConfigurationType = {
 };
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let host: ViewHost<Parameters<typeof mountGuests>[1]>;
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  host = createViewHost(container, mountGuests);
 });
 
 afterEach(() => {
   delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
+  host.unmount();
   container.remove();
 });
 
 function renderGuests(configPatch: Partial<BookingFormConfigurationType> = {}) {
   const config = { ...baseConfig, ...configPatch };
-  act(() => {
-    root.render(
-      <PlainViewHost
-        mount={mountGuests}
-        props={{ configuration: config, house: baseHouse, form: emptyForm }}
-      />
-    );
-  });
+  host.render({ configuration: config, house: baseHouse, form: emptyForm });
 }
 
 describe('Guests', () => {
@@ -135,26 +119,19 @@ describe('Guests', () => {
 
   it('reports a choice to the form', () => {
     const setFieldValue = jest.fn();
-    act(() => {
-      root.render(
-        <PlainViewHost
-          mount={mountGuests}
-          props={{
-            configuration: baseConfig,
-            house: baseHouse,
-            form: {
-              values: {
-                adults: 2,
-                children: 0,
-                babies: 0
-              } as unknown as PossibleValues,
-              errors: {},
-              touched: {},
-              setFieldValue
-            }
-          }}
-        />
-      );
+    host.render({
+      configuration: baseConfig,
+      house: baseHouse,
+      form: {
+        values: {
+          adults: 2,
+          children: 0,
+          babies: 0
+        } as unknown as PossibleValues,
+        errors: {},
+        touched: {},
+        setFieldValue
+      }
     });
     const adults = container.querySelector<HTMLSelectElement>('#adults')!;
     expect(adults.value).toBe('2');

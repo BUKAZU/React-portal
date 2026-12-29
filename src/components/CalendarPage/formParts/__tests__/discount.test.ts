@@ -1,13 +1,11 @@
-import React, { useState } from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { mountDiscount } from '../discountView';
-import PlainViewHost from '../../../PlainViewHost';
+import {
+  createViewHost,
+  renderWithForm,
+  type ViewHost
+} from '../../../../__mocks__/viewHost';
 import { fetchDiscountCode } from '../../../../_lib/discount_code';
-import { setByString } from '../BookingHelpers';
-import { BookingFormConfigurationType } from '../../../../types';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+import { BookingFormConfigurationType, HouseType } from '../../../../types';
 
 jest.mock('../../../../_lib/discount_code', () => ({
   ...jest.requireActual('../../../../_lib/discount_code'),
@@ -61,91 +59,44 @@ const baseValues = {
   extra_fields: {}
 };
 
-function DiscountHarness({
-  house,
-  bookingFormConfiguration,
-  errors,
-  initialValues = baseValues
-}: {
-  house: typeof baseHouse;
-  bookingFormConfiguration: BookingFormConfigurationType;
-  errors: Record<string, string | undefined>;
-  initialValues?: typeof baseValues;
-}) {
-  const [values, setValues] = useState(initialValues);
-
-  return (
-    <PlainViewHost
-      mount={mountDiscount}
-      props={{
-        house: house as any,
-        showDiscountCode: bookingFormConfiguration.show_discount_code,
-        form: {
-          values,
-          errors,
-          touched: {},
-          setFieldValue: (name, value) => {
-            setValues((currentValues) =>
-              setByString(currentValues, name, value)
-            );
-          }
-        },
-        request: {
-          apiUrl: 'https://api.bukazu.com/graphql',
-          locale: 'nl',
-          portalCode: 'PORTAL1',
-          objectCode: 'TEST',
-          currency: 'GBP'
-        }
-      }}
-    />
-  );
-}
-
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let host: ViewHost<Parameters<typeof mountDiscount>[1]>;
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  host = createViewHost(container, mountDiscount);
 });
 
 afterEach(() => {
   delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
+  host.unmount();
   container.remove();
 });
 
 function renderDiscount(
-  housePatch: Partial<typeof baseHouse> = {},
+  housePatch: Partial<HouseType> = {},
   configPatch: Partial<BookingFormConfigurationType> = {},
   errors: Record<string, string | undefined> = {},
   { open = true, initialValues = baseValues } = {}
 ) {
-  const house = { ...baseHouse, ...housePatch };
-  const bookingFormConfiguration = { ...baseConfig, ...configPatch };
-  act(() => {
-    root.render(
-      <DiscountHarness
-        house={house}
-        bookingFormConfiguration={bookingFormConfiguration}
-        errors={errors}
-        initialValues={initialValues}
-      />
-    );
-  });
+  renderWithForm(host, { values: initialValues, errors }, (form) => ({
+    house: { ...baseHouse, ...housePatch } as any,
+    showDiscountCode: { ...baseConfig, ...configPatch }.show_discount_code,
+    form,
+    request: {
+      apiUrl: 'https://api.bukazu.com/graphql',
+      locale: 'nl' as const,
+      portalCode: 'PORTAL1',
+      objectCode: 'TEST',
+      currency: 'GBP'
+    }
+  }));
   // The fields are folded away behind "Have a discount code?" by default.
   const toggle = container.querySelector('.bu-discount-toggle');
   if (open && toggle && toggle.getAttribute('aria-expanded') === 'false') {
-    act(() => {
-      (toggle as HTMLElement).click();
-    });
+    (toggle as HTMLElement).click();
   }
 }
 
@@ -167,9 +118,7 @@ describe('Discount – folded by default', () => {
     expect(toggle.textContent).toBe('Hide');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelector('select')).not.toBeNull();
-    act(() => {
-      toggle.click();
-    });
+    toggle.click();
     expect(container.querySelector('select')).toBeNull();
   });
 
@@ -289,14 +238,10 @@ describe('Discount – editing', () => {
     const reason =
       container.querySelector<HTMLInputElement>('#discount_reason')!;
     reason.focus();
-    act(() => {
-      select.value = '20';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    act(() => {
-      reason.value = 'Regular guest';
-      reason.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    select.value = '20';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    reason.value = 'Regular guest';
+    reason.dispatchEvent(new Event('input', { bubbles: true }));
     expect(select.value).toBe('20');
     expect(container.querySelector('#discount_reason')).toBe(reason);
     expect(document.activeElement).toBe(reason);
@@ -306,24 +251,15 @@ describe('Discount – editing', () => {
 
 describe('Discount – looking a code up', () => {
   it('passes the portal, the house and the currency on', () => {
-    act(() => {
-      root.render(
-        <DiscountHarness
-          house={baseHouse}
-          bookingFormConfiguration={{
-            ...baseConfig,
-            show_discount_code: true
-          }}
-          errors={{}}
-          initialValues={{ ...baseValues, discount_code: 'SUMMER' }}
-        />
-      );
-    });
-    act(() => {
-      container
-        .querySelector('#discount_code')!
-        .dispatchEvent(new FocusEvent('blur'));
-    });
+    renderDiscount(
+      {},
+      { show_discount_code: true },
+      {},
+      { initialValues: { ...baseValues, discount_code: 'SUMMER' } }
+    );
+    container
+      .querySelector('#discount_code')!
+      .dispatchEvent(new FocusEvent('blur'));
     expect(fetchDiscountCode).toHaveBeenCalledWith({
       apiUrl: 'https://api.bukazu.com/graphql',
       locale: 'nl',

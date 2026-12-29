@@ -5,8 +5,7 @@ interface Props<P> {
   /** Must keep its identity between renders; a new one mounts the view anew. */
   mount: MountView<P>;
   props: P;
-  /** For the element itself; without one it does not affect the layout. */
-  className?: string;
+  className: string;
 }
 
 /**
@@ -31,11 +30,7 @@ function PlainViewHost<P>({ mount, props, className }: Props<P>): ReactElement {
     (view.current as PlainView<P>).update(props);
   });
 
-  return createElement('div', {
-    ref,
-    className,
-    style: className ? undefined : { display: 'contents' }
-  });
+  return createElement('div', { ref, className });
 }
 
 export default PlainViewHost;

@@ -1,31 +1,25 @@
-import React, { useState } from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { mountOptionalCosts } from '../optionalCostsView';
-import PlainViewHost from '../../../PlainViewHost';
-import { setByString } from '../BookingHelpers';
+import {
+  createViewHost,
+  renderWithForm,
+  type ViewHost
+} from '../../../../__mocks__/viewHost';
 import type { FormState } from '../formState';
 import type { PossibleValues } from '../form_types';
 
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let host: ViewHost<Parameters<typeof mountOptionalCosts>[1]>;
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  host = createViewHost(container, mountOptionalCosts);
 });
 
 afterEach(() => {
   delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
+  host.unmount();
   container.remove();
 });
 
@@ -37,14 +31,7 @@ const emptyForm: FormState = {
 };
 
 function renderOptionalCosts(costs: any[]) {
-  act(() => {
-    root.render(
-      <PlainViewHost
-        mount={mountOptionalCosts}
-        props={{ costs: costs, form: emptyForm, currency: 'EUR' }}
-      />
-    );
-  });
+  host.render({ costs, form: emptyForm, currency: 'EUR' });
 }
 
 const baseCost = {
@@ -100,30 +87,15 @@ describe('OptionalCosts – costs with max_available = 1', () => {
   });
 
   it('keeps the chosen answer in a hidden costs field', () => {
-    function Harness() {
-      const [values, setValues] = useState<Record<string, unknown>>({
-        costs: { towels: '0' }
-      });
-      return (
-        <PlainViewHost
-          mount={mountOptionalCosts}
-          props={{
-            costs: [{ ...baseCost, max_available: 1 }],
-            form: {
-              values: values as any,
-              errors: {},
-              touched: {},
-              setFieldValue: (name, value) =>
-                setValues((current) => setByString(current, name, value))
-            },
-            currency: 'EUR'
-          }}
-        />
-      );
-    }
-    act(() => {
-      root.render(<Harness />);
-    });
+    renderWithForm(
+      host,
+      { values: { costs: { towels: '0' } } as unknown as PossibleValues },
+      (form) => ({
+        costs: [{ ...baseCost, max_available: 1 }],
+        form,
+        currency: 'EUR'
+      })
+    );
     const buttons = container.querySelectorAll<HTMLButtonElement>(
       '.bu-segmented button'
     );
@@ -133,9 +105,7 @@ describe('OptionalCosts – costs with max_available = 1', () => {
       ) as HTMLInputElement;
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     expect(hidden().value).toBe('0');
-    act(() => {
-      buttons[1].click();
-    });
+    buttons[1].click();
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
     expect(hidden().value).toBe('1');
@@ -171,7 +141,8 @@ describe('OptionalCosts – costs with max_available > 1', () => {
 
   it('renders 0..max_available options for a multi-quantity cost', () => {
     renderOptionalCosts([{ ...baseCost, max_available: 3 }]);
-    const options = container.querySelectorAll('select option');
+    const options =
+      container.querySelectorAll<HTMLOptionElement>('select option');
     // createPersonsArray(3) returns [0, 1, 2, 3] → 4 options
     expect(options).toHaveLength(4);
     expect(options[0].value).toBe('0');
@@ -182,24 +153,17 @@ describe('OptionalCosts – costs with max_available > 1', () => {
 describe('OptionalCosts – choosing a quantity', () => {
   it('reports the quantity under the path of the cost', () => {
     const setFieldValue = jest.fn();
-    act(() => {
-      root.render(
-        <PlainViewHost
-          mount={mountOptionalCosts}
-          props={{
-            costs: [baseCost],
-            currency: 'GBP',
-            form: {
-              values: {
-                costs: { towels: '1' }
-              } as unknown as PossibleValues,
-              errors: {},
-              touched: {},
-              setFieldValue
-            }
-          }}
-        />
-      );
+    host.render({
+      costs: [baseCost],
+      currency: 'GBP',
+      form: {
+        values: {
+          costs: { towels: '1' }
+        } as unknown as PossibleValues,
+        errors: {},
+        touched: {},
+        setFieldValue
+      }
     });
     const select = container.querySelector('select')!;
     expect(select.value).toBe('1');
@@ -231,9 +195,7 @@ describe('OptionalCosts – description modal', () => {
         description: 'Includes 2 fresh towels per person'
       }
     ]);
-    act(() => {
-      container.querySelector<HTMLButtonElement>('.info-button')?.click();
-    });
+    container.querySelector<HTMLButtonElement>('.info-button')?.click();
     expect(container.querySelector('dialog')?.open).toBe(true);
     expect(container.querySelector('dialog p')?.textContent).toBe(
       'Includes 2 fresh towels per person'

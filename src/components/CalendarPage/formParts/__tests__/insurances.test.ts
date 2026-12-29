@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { mountInsurances } from '../insurancesView';
-import PlainViewHost from '../../../PlainViewHost';
-import { setByString } from '../BookingHelpers';
+import {
+  createViewHost,
+  renderWithForm,
+  type ViewHost
+} from '../../../../__mocks__/viewHost';
+import type { FormState } from '../formState';
 import { HouseType } from '../../../../types';
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const baseHouse = {
   id: 1,
@@ -20,61 +19,20 @@ const baseHouse = {
 } as unknown as HouseType;
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let host: ViewHost<Parameters<typeof mountInsurances>[1]>;
 
 beforeEach(() => {
   (window as any).__localeId__ = 'en';
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  host = createViewHost(container, mountInsurances);
 });
 
 afterEach(() => {
   delete (window as any).__localeId__;
-  act(() => {
-    root.unmount();
-  });
+  host.unmount();
   container.remove();
 });
-
-/** Holds the form values so the chips can change cancel_insurance for real. */
-function Harness({
-  house,
-  initial,
-  adults,
-  errors
-}: {
-  house: HouseType;
-  initial: string;
-  adults: number;
-  errors: Record<string, string>;
-}) {
-  const [values, setValues] = useState<Record<string, unknown>>({
-    cancel_insurance: initial,
-    adults,
-    children: 0,
-    babies: 0
-  });
-  return (
-    <PlainViewHost
-      mount={mountInsurances}
-      props={{
-        house: house,
-        form: {
-          values: values as any,
-          errors,
-          touched: {},
-          setFieldValue: (name, value) => {
-            setValues((current) => setByString(current, name, value));
-          }
-        },
-        locale: 'en'
-      }}
-    />
-  );
-}
 
 function renderInsurances(
   housePatch: Partial<HouseType> = {},
@@ -82,16 +40,23 @@ function renderInsurances(
   adults = 10,
   errors: Record<string, string> = {}
 ) {
-  act(() => {
-    root.render(
-      <Harness
-        house={{ ...baseHouse, ...housePatch }}
-        initial={cancelInsuranceValue}
-        adults={adults}
-        errors={errors}
-      />
-    );
-  });
+  renderWithForm(
+    host,
+    {
+      values: {
+        cancel_insurance: cancelInsuranceValue,
+        adults,
+        children: 0,
+        babies: 0
+      } as unknown as FormState['values'],
+      errors
+    },
+    (form) => ({
+      house: { ...baseHouse, ...housePatch },
+      form,
+      locale: 'en' as const
+    })
+  );
 }
 
 const chips = () =>
@@ -148,9 +113,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
     renderInsurances();
     const dialog = container.querySelector('dialog');
     expect(dialog?.open).toBe(false);
-    act(() => {
-      container.querySelector<HTMLButtonElement>('.info-button')?.click();
-    });
+    container.querySelector<HTMLButtonElement>('.info-button')?.click();
     expect(dialog?.open).toBe(true);
     expect(dialog?.querySelector('h2')?.textContent).toContain(
       'Short-term Cancellation Insurance'
@@ -170,9 +133,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
 
   it('asks for the date of birth once Standard is pressed and drops it on None', () => {
     renderInsurances();
-    act(() => {
-      chips()[1].click();
-    });
+    chips()[1].click();
     expect(pressed()).toEqual(['Standard']);
     expect(hidden().value).toBe('1');
     const dateField = container.querySelector(
@@ -183,9 +144,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
     );
     expect(dateField?.querySelector('input')?.required).toBe(true);
 
-    act(() => {
-      chips()[0].click();
-    });
+    chips()[0].click();
     expect(pressed()).toEqual(['None']);
     expect(
       container.querySelector('[id="bukazu_form_extra_fields.date_of_birth"]')
@@ -201,9 +160,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
 
   it('sends 2 and asks for the date of birth once Group is pressed', () => {
     renderInsurances();
-    act(() => {
-      chips()[2].click();
-    });
+    chips()[2].click();
     expect(pressed()).toEqual(['Group']);
     expect(hidden().value).toBe('2');
     expect(
@@ -235,9 +192,7 @@ describe('Insurances – house.cancel_insurance is true', () => {
     const [none, standard, group] = chips();
     standard.focus();
     const date = container.querySelector('input[type="date"]');
-    act(() => {
-      group.click();
-    });
+    group.click();
     expect(chips()).toEqual([none, standard, group]);
     expect(document.activeElement).toBe(standard);
     expect(container.querySelector('input[type="date"]')).toBe(date);
