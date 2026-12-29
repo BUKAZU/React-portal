@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import App from './components/App';
+import { mountApp } from './components/appView';
 // import registerServiceWorker from './registerServiceWorker';
 
 import './styles/main.css';
@@ -79,14 +79,17 @@ function Portal({
 
   return (
     <div className="bu-portal">
-      <App
-        pageType={pageType}
-        filters={filters}
-        config={{
-          portalCode,
-          objectCode,
-          locale: resolvedLocale,
-          apiUrl: api_url
+      <PlainViewHost
+        mount={mountApp}
+        props={{
+          pageType,
+          filters,
+          config: {
+            portalCode,
+            objectCode,
+            locale: resolvedLocale,
+            apiUrl: api_url
+          }
         }}
       />
     </div>

@@ -1,13 +1,9 @@
-import React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import App from '../App';
-import type { PortalConfig } from '../../types';
+import { mountApp, type AppProps } from '../appView';
+import type { PlainView } from '../CalendarPage/formParts/keyedView';
+import { reportError } from '../../_lib/sentry';
+import type { LocaleType, PortalConfig } from '../../types';
 import type { CurrencyChoice } from '../../_lib/currencies';
 import { loadPortalSite } from '../loadPortalSite';
-
-// Mock the Loading SVG so Jest can import it without a transformer
-jest.mock('../icons/loading.svg', () => () => <svg data-testid="loading" />);
 
 jest.mock('../loadPortalSite', () => ({
   loadPortalSite: jest.fn()
@@ -38,9 +34,14 @@ jest.mock('../ReviewsPage/mountReviewsPage', () => ({
     return { update: mockReviewsPage, destroy: () => node.replaceChildren() };
   }
 }));
-jest.mock('../ArticlesPage/ArticlesPageMount', () => () => (
-  <div data-testid="articles-page" />
-));
+const mockArticlesPage = jest.fn();
+jest.mock('../ArticlesPage/articlesPageView', () => ({
+  mountArticlesView: (node: HTMLElement, props: unknown) => {
+    mockArticlesPage(props);
+    node.innerHTML = '<div data-testid="articles-page"></div>';
+    return { update: mockArticlesPage, destroy: () => node.replaceChildren() };
+  }
+}));
 const mockMapPage = jest.fn();
 jest.mock('../MapPage/mapPageView', () => ({
   mountMapPage: (node: HTMLElement, props: { currency: CurrencyChoice }) => {
@@ -51,8 +52,6 @@ jest.mock('../MapPage/mapPageView', () => ({
 }));
 jest.mock('../SafeBooking', () => () => '<div class="safe-booking"></div>');
 jest.mock('../../_lib/sentry', () => ({ reportError: jest.fn() }));
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mockedLoadPortalSite = loadPortalSite as jest.Mock;
 
@@ -88,14 +87,12 @@ const config: PortalConfig = {
 };
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let app: PlainView<AppProps> | null;
 
 beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
-  act(() => {
-    root = createRoot(container);
-  });
+  app = null;
   jest.clearAllMocks();
   // Reset any CSS custom properties on the root element
   const rootElement = document.documentElement;
@@ -111,11 +108,19 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  app?.destroy();
   container.remove();
 });
+
+const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+/** Hands the app new props, as the entry point does. */
+async function show(props: Partial<AppProps> = {}) {
+  const next = { config, ...props };
+  if (app) app.update(next);
+  else app = mountApp(container, next);
+  await flush();
+}
 
 async function renderApp(
   objectCode = '',
@@ -123,15 +128,12 @@ async function renderApp(
   colorsConfiguration = fullColors
 ) {
   mockedLoadPortalSite.mockResolvedValue(makePortalSite(colorsConfiguration));
-
-  await act(async () => {
-    root.render(<App config={{ ...config, objectCode }} pageType={pageType} />);
-  });
-
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await show({ config: { ...config, objectCode }, pageType });
 }
+
+const isLoading = () => container.querySelector('svg animate') !== null;
+const errorText = () =>
+  container.querySelector('.bukazu-error-message li')?.textContent;
 
 // ---------------------------------------------------------------------------
 // Theming: CSS custom properties
@@ -207,26 +209,16 @@ describe('App loading and error states', () => {
   it('renders the loading icon while the query is in flight', async () => {
     mockedLoadPortalSite.mockImplementation(() => new Promise(() => undefined));
 
-    await act(async () => {
-      root.render(<App config={config} />);
-    });
+    await show();
 
-    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(isLoading()).toBe(true);
   });
 
   it('wraps a rejection that is not an Error', async () => {
     mockedLoadPortalSite.mockRejectedValue('boom');
 
-    await act(async () => {
-      root.render(<App config={config} />);
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(
-      container.querySelector('.bukazu-error-message li')!.textContent
-    ).toBe('A portal settings request failed');
+    await show();
+    expect(errorText()).toBe('A portal settings request failed');
   });
 
   it.each(['success', 'failure'])(
@@ -243,15 +235,10 @@ describe('App loading and error states', () => {
           })
       );
       const element = document.createElement('div');
-      const other = createRoot(element);
-
-      await act(async () => {
-        other.render(<App config={config} />);
-      });
-      act(() => other.unmount());
-      await act(async () => {
-        settle();
-      });
+      const other = mountApp(element, { config });
+      other.destroy();
+      settle();
+      await flush();
 
       expect(element.innerHTML).toBe('');
     }
@@ -260,17 +247,9 @@ describe('App loading and error states', () => {
   it('shows the error when the query fails', async () => {
     mockedLoadPortalSite.mockRejectedValue(new Error('Network error'));
 
-    await act(async () => {
-      root.render(<App config={config} />);
-    });
+    await show();
 
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(
-      container.querySelector('.bukazu-error-message li')!.textContent
-    ).toBe('Network error');
+    expect(errorText()).toBe('Network error');
   });
 });
 
@@ -339,19 +318,14 @@ describe('App page routing', () => {
         allowed: ['EUR', 'USD']
       }
     });
-    const show = (pageType?: string) =>
-      act(async () => {
-        root.render(
-          <App config={{ ...config, objectCode: 'OBJ1' }} pageType={pageType} />
-        );
-      });
-    await show();
+    const page = { config: { ...config, objectCode: 'OBJ1' } };
+    await show(page);
     const currency = () => mockCalendarPage.mock.lastCall![0].currency;
     expect(currency().currency).toBe('EUR');
-    act(() => currency().setCurrency('USD'));
+    currency().setCurrency('USD');
     expect(currency().currency).toBe('USD');
 
-    await show('map');
+    await show({ ...page, pageType: 'map' });
     expect(mockMapPage.mock.lastCall![0].currency.currency).toBe('USD');
     window.localStorage.clear();
   });
@@ -421,12 +395,10 @@ describe('App page routing', () => {
     await renderApp('OBJ1');
     mockedLoadPortalSite.mockImplementation(() => new Promise(() => undefined));
 
-    await act(async () => {
-      root.render(<App config={config} />);
-    });
+    await show();
 
     expect(mockSearchPage).not.toHaveBeenCalled();
-    expect(container.querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(isLoading()).toBe(true);
   });
 
   it.each([
@@ -458,5 +430,113 @@ describe('App page routing', () => {
         locale: 'en'
       })
     );
+  });
+
+  it('shows the articles again in another language after a crash', async () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    mockArticlesPage.mockImplementationOnce(() => {
+      throw new Error('broken page');
+    });
+    await renderApp('', 'articles');
+    expect(container.querySelector('.bukazu-error-message')).not.toBeNull();
+
+    await show({ config: { ...config, locale: 'nl' }, pageType: 'articles' });
+    expect(
+      container.querySelector('[data-testid="articles-page"]')
+    ).not.toBeNull();
+    expect(mockArticlesPage.mock.lastCall![0]).toMatchObject({
+      portalCode: 'TEST',
+      locale: 'nl'
+    });
+    consoleError.mockRestore();
+  });
+
+  it('shows the BUKAZU link only below the calendar and the map', async () => {
+    const link = () => container.querySelector('.safe-booking');
+    await renderApp('OBJ1');
+    const first = link();
+    expect(first).not.toBeNull();
+    await renderApp('OBJ1', 'map');
+    expect(link()).toBe(first);
+
+    await renderApp('OBJ1', 'reviews');
+    expect(link()).toBeNull();
+  });
+});
+
+describe('App updates', () => {
+  const inLocale = (locale: LocaleType, objectCode = 'OBJ1') => ({
+    config: { ...config, locale, objectCode }
+  });
+
+  it('loads the settings once for the same request', async () => {
+    await renderApp('OBJ1');
+    await renderApp('OBJ2');
+
+    expect(mockedLoadPortalSite).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the loading icon and the error in place', async () => {
+    let fail: (reason: Error) => void = () => undefined;
+    mockedLoadPortalSite.mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject))
+    );
+    await show();
+    const icon = container.querySelector('svg');
+    await show();
+    expect(container.querySelector('svg')).toBe(icon);
+
+    fail(new Error('Offline'));
+    await flush();
+    const message = container.querySelector('.bukazu-error-message');
+    await show();
+    expect(container.querySelector('.bukazu-error-message')).toBe(message);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(isLoading()).toBe(false);
+  });
+
+  it('tries again after an error once something else is asked for', async () => {
+    mockedLoadPortalSite.mockRejectedValue(new Error('Offline'));
+    await show();
+    expect(errorText()).toBe('Offline');
+
+    await renderApp('OBJ1');
+    expect(errorText()).toBeUndefined();
+    expect(
+      container.querySelector('[data-testid="calendar-page"]')
+    ).not.toBeNull();
+  });
+
+  it('ignores the answer to an earlier request', async () => {
+    const answers: Array<(site: unknown) => void> = [];
+    mockedLoadPortalSite.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve))
+    );
+    await show(inLocale('en'));
+    await show(inLocale('nl'));
+    answers[1](makePortalSite());
+    await flush();
+    answers[0](makePortalSite());
+    await flush();
+
+    expect(mockCalendarPage.mock.lastCall![0].config.locale).toBe('nl');
+    expect(window.__localeId__).toBe('nl');
+  });
+
+  it('loads again when the page kept after a failed language goes away', async () => {
+    await renderApp('OBJ1');
+    mockedLoadPortalSite.mockRejectedValue(new Error('Offline'));
+    await show(inLocale('nl'));
+    expect(mockCalendarPage.mock.lastCall![0].config.locale).toBe('en');
+
+    mockedLoadPortalSite.mockResolvedValue(makePortalSite());
+    await show(inLocale('nl', 'OBJ2'));
+    expect(isLoading()).toBe(false);
+    expect(mockCalendarPage.mock.lastCall![0].config).toMatchObject({
+      locale: 'nl',
+      objectCode: 'OBJ2'
+    });
   });
 });

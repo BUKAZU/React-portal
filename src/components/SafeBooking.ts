@@ -30,7 +30,7 @@ const trans: Record<LocaleType, { url: string; label: string }> = {
   }
 };
 
-// locale accepts LocaleType | string to accommodate callers (e.g. App.tsx) that type locale as string
+// The locale comes from the embedding page, so it can be one without a translation.
 function SafeBooking(locale: LocaleType | string): string {
   const { url, label } = Object.prototype.hasOwnProperty.call(trans, locale)
     ? trans[locale as LocaleType]
