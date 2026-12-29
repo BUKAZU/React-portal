@@ -26,11 +26,32 @@ export interface PortalProps {
   sentryDsn?: string;
 }
 
+/** The class of the portal's own element, which the stylesheet relies on. */
+export const PORTAL_CLASS = 'bu-portal';
+
+/** Shows the portal in a new element inside the given one. */
+export function mountPortal(
+  host: HTMLElement,
+  props: PortalProps
+): PlainView<PortalProps> {
+  const container = el('div', { class: PORTAL_CLASS });
+  host.replaceChildren(container);
+  const portal = mountPortalInto(container, props);
+
+  return {
+    update: portal.update,
+    destroy() {
+      portal.destroy();
+      host.replaceChildren();
+    }
+  };
+}
+
 /**
  * The portal as an embedding page asks for it: shows what that page got wrong,
- * or else the app.
+ * or else the app. The container needs the `PORTAL_CLASS`.
  */
-export function mountPortal(
+export function mountPortalInto(
   container: HTMLElement,
   initial: PortalProps
 ): PlainView<PortalProps> {
@@ -52,13 +73,8 @@ export function mountPortal(
   function showApp(props: AppProps): void {
     errorView?.destroy();
     errorView = null;
-    if (app) {
-      app.update(props);
-      return;
-    }
-    const node = el('div', { class: 'bu-portal' });
-    container.replaceChildren(node);
-    app = mountApp(node, props);
+    if (app) app.update(props);
+    else app = mountApp(container, props);
   }
 
   function update({

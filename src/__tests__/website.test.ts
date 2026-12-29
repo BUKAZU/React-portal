@@ -17,6 +17,11 @@ const mockMount = jest.fn((_element: HTMLElement, _props: object) => ({
   destroy: jest.fn()
 }));
 
+const mockReportError = jest.fn();
+jest.mock('../_lib/sentry', () => ({
+  reportError: (error: Error) => mockReportError(error)
+}));
+
 jest.mock('../portal', () => ({
   mountPortal: (element: HTMLElement, props: object) =>
     mockMount(element, props)
@@ -334,6 +339,26 @@ describe('init', () => {
     init();
 
     expect(mockMount).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('init – a host that fails', () => {
+  it('reports it and still mounts the others', () => {
+    const error = new Error('broken');
+    mockMount.mockImplementationOnce(() => {
+      throw error;
+    });
+    const hosts = ['P1', 'P2'].map((code) => {
+      const el = makeElement({ 'portal-code': code });
+      el.className = 'bukazu-app';
+      document.body.appendChild(el);
+      return el;
+    });
+
+    init();
+
+    expect(mockReportError).toHaveBeenCalledWith(error);
+    expect(mockMount).toHaveBeenLastCalledWith(hosts[1], expect.anything());
   });
 });
 

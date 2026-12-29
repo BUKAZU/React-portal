@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from 'react';
 import PlainViewHost from './components/PlainViewHost';
-import { mountPortal, type PortalProps } from './portal';
+import { mountPortalInto, PORTAL_CLASS, type PortalProps } from './portal';
 
 /**
  * The portal as a React component, for sites that install the npm package.
@@ -8,7 +8,8 @@ import { mountPortal, type PortalProps } from './portal';
  */
 function Portal(props: PortalProps): ReactElement {
   return createElement(PlainViewHost<PortalProps>, {
-    mount: mountPortal,
+    className: PORTAL_CLASS,
+    mount: mountPortalInto,
     props
   });
 }

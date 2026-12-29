@@ -121,8 +121,13 @@ test.describe('portal.website.js', () => {
     await page.goto(`${STATIC_BASE}/e2e/fixtures/website-double.html`);
 
     await expect(page.locator(`style#${STYLE_ID}`)).toHaveCount(1);
-    // The second copy must leave the first one's portal alone.
     await expect(page.locator('.bukazu-app > *')).toHaveCount(1);
+
+    // A later copy must leave the portal that is there alone, not replace it.
+    const portal = page.locator('.bukazu-app > *');
+    await portal.evaluate((node) => node.setAttribute('data-first', ''));
+    await page.addScriptTag({ url: `${STATIC_BASE}/build/portal.website.js` });
+    await expect(page.locator('.bukazu-app > [data-first]')).toHaveCount(1);
     expect(pageErrors).toEqual([]);
   });
 

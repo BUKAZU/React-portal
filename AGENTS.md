@@ -29,6 +29,8 @@ npm test
   ```bash
   npx eslint "src/**/*.{ts,tsx}"
   npx prettier "src/**/*.{ts,tsx,css}" --check
+  ```
+
 ## Future Direction
 
 The codebase has moved from React to **plain TypeScript** (using web standards). Only the thin wrapper for npm users, and some older tests, still use React. When making changes:

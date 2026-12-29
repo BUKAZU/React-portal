@@ -50,6 +50,7 @@ import type { PlainView } from './components/CalendarPage/formParts/keyedView';
 import type { FiltersType } from './components/SearchPage/filters/filter_types';
 import { mountPortal as mountPortalView, type PortalProps } from './portal';
 import { registerConsentHost } from './_lib/consent';
+import { reportError } from './_lib/sentry';
 
 const CLASS_NAME = 'bukazu-app';
 const ELEMENT_ID = 'bukazu-app';
@@ -179,7 +180,12 @@ function initHere(): void {
   }
 
   for (const element of elements) {
-    mountPortalHere(element);
+    // One that fails must not keep the others from the page.
+    try {
+      mountPortalHere(element);
+    } catch (error) {
+      reportError(error as Error);
+    }
   }
 }
 

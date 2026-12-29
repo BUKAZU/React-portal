@@ -2,13 +2,12 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import Portal from '../index';
 
-const mockMount = jest.fn();
+// Only the app is a stand-in, so this covers the wrapper with the real portal.
 const mockUpdate = jest.fn();
 const mockDestroy = jest.fn();
-jest.mock('../portal', () => ({
-  mountPortal: (container: HTMLElement, props: unknown) => {
-    mockMount(props);
-    container.textContent = 'the portal';
+jest.mock('../components/appView', () => ({
+  mountApp: (container: HTMLElement) => {
+    container.textContent = 'the app';
     return { update: mockUpdate, destroy: mockDestroy };
   }
 }));
@@ -18,20 +17,43 @@ jest.mock('../portal', () => ({
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('Portal', () => {
-  it('shows the plain portal and hands it the props', () => {
+  it('shows the portal in its outermost element and hands it the props', () => {
     const container = document.createElement('div');
     const root = createRoot(container);
     const props = { portalCode: 'P', objectCode: 'A', locale: 'en' };
 
     act(() => root.render(createElement(Portal, props)));
-    expect(container.textContent).toBe('the portal');
-    expect(mockMount).toHaveBeenCalledWith(props);
+    // Sites style this element as a direct child of their own.
+    const node = container.firstElementChild!;
+    expect(node.outerHTML).toBe('<div class="bu-portal">the app</div>');
 
     act(() => root.render(createElement(Portal, { ...props, locale: 'nl' })));
-    expect(mockMount).toHaveBeenCalledTimes(1);
-    expect(mockUpdate).toHaveBeenLastCalledWith({ ...props, locale: 'nl' });
+    expect(container.firstElementChild).toBe(node);
+    expect(mockUpdate.mock.lastCall![0].config.locale).toBe('nl');
 
     act(() => root.unmount());
     expect(mockDestroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows what is wrong and recovers from it', () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const render = (portalCode: string) =>
+      act(() =>
+        root.render(
+          createElement(Portal, { portalCode, objectCode: 'A', locale: 'en' })
+        )
+      );
+
+    render('');
+    expect(container.textContent).toContain('No portal code is specified');
+    render('P');
+    expect(container.textContent).toBe('the app');
+
+    act(() => root.unmount());
+    consoleError.mockRestore();
   });
 });

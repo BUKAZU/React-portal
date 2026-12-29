@@ -5,6 +5,8 @@ interface Props<P> {
   /** Must keep its identity between renders; a new one mounts the view anew. */
   mount: MountView<P>;
   props: P;
+  /** For the element itself; without one it does not affect the layout. */
+  className?: string;
 }
 
 /**
@@ -14,7 +16,7 @@ interface Props<P> {
  * No layout effects: React also cleans those up when it only hides the portal,
  * which would throw away what the guest entered.
  */
-function PlainViewHost<P>({ mount, props }: Props<P>): ReactElement {
+function PlainViewHost<P>({ mount, props, className }: Props<P>): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const view = useRef<PlainView<P> | null>(null);
 
@@ -29,7 +31,11 @@ function PlainViewHost<P>({ mount, props }: Props<P>): ReactElement {
     (view.current as PlainView<P>).update(props);
   });
 
-  return createElement('div', { ref, style: { display: 'contents' } });
+  return createElement('div', {
+    ref,
+    className,
+    style: className ? undefined : { display: 'contents' }
+  });
 }
 
 export default PlainViewHost;
