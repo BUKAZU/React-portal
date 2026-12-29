@@ -2,7 +2,7 @@
  * Website entry point for the Bukazu Portal.
  *
  * This module is compiled into a self-contained IIFE bundle (`portal.website.js`)
- * that includes React, all other dependencies, and the stylesheet.  Drop it into
+ * that includes all dependencies and the stylesheet.  Drop it into
  * any HTML page and it will automatically mount a Portal on every element that
  * carries the `bukazu-app` class.  When no such element exists it falls back to
  * `#bukazu-app`, which is what older embed snippets use.
@@ -46,11 +46,9 @@
  *   BukazuPortal.mountPortal(document.querySelector('.my-portal'));
  */
 
-import React from 'react';
-import { createRoot, Root } from 'react-dom/client';
-
-import Portal from './index';
-import { FiltersType } from './components/SearchPage/filters/filter_types';
+import type { PlainView } from './components/CalendarPage/formParts/keyedView';
+import type { FiltersType } from './components/SearchPage/filters/filter_types';
+import { mountPortal as mountPortalView, type PortalProps } from './portal';
 import { registerConsentHost } from './_lib/consent';
 
 const CLASS_NAME = 'bukazu-app';
@@ -73,22 +71,21 @@ interface PortalRuntime {
  * becomes the owner of every portal on that page. A page can end up with the
  * bundle loaded more than once — a hand-placed `<script>` next to the one a CMS
  * plugin enqueues, or a cached inline copy alongside the CDN copy — and each
- * copy carries its own React. React roots are bound to the react-dom instance
- * that created them, so a second copy rendering into the first copy's root
- * mixes two Reacts and crashes with "Cannot read properties of null (reading
- * 'useEffect')". Later copies therefore never mount anything themselves: their
- * `init`/`mountPortal` forward to the owner, and they skip the boot sequence.
+ * copy only knows the portals it mounted itself, so a second copy would mount
+ * over the first one's and throw away what the visitor entered. Later copies
+ * therefore never mount anything themselves: their `init`/`mountPortal` forward
+ * to the owner, and they skip the boot sequence.
  */
 const globalScope = globalThis as typeof globalThis & {
   __bukazuPortal__?: PortalRuntime;
 };
 
 /**
- * React roots created by this copy of the bundle, keyed by host element, so
- * mounting the same element twice re-renders instead of calling `createRoot`
- * again. Module-local on purpose: see `PortalRuntime`.
+ * Portals mounted by this copy of the bundle, keyed by host element, so
+ * mounting the same element twice updates the portal that is there.
+ * Module-local on purpose: see `PortalRuntime`.
  */
-const roots = new WeakMap<HTMLElement, Root>();
+const portals = new WeakMap<HTMLElement, PlainView<PortalProps>>();
 
 /**
  * Parse the `filters` HTML attribute.
@@ -119,7 +116,7 @@ function parseFilters(raw: string | null): FiltersType {
  *
  * The `sentry-dsn` attribute wins when set to a non-empty value other than the
  * opt-out keywords; otherwise the DSN baked into the bundle at build time is
- * used. `undefined` leaves Sentry uninitialised, which the Portal component
+ * used. `undefined` leaves Sentry uninitialised, which the portal
  * treats as "report nothing".
  */
 function resolveSentryDsn(element: HTMLElement): string | undefined {
@@ -133,9 +130,9 @@ function resolveSentryDsn(element: HTMLElement): string | undefined {
 /**
  * Mount a Portal onto a single host element.
  *
- * - `portal-code`: passed through as-is; when absent, the Portal component
- *   itself renders an error message.
- * - `language`: passed through as-is; the Portal component normalises BCP-47
+ * - `portal-code`: passed through as-is; when absent, the portal itself
+ *   shows an error message.
+ * - `language`: passed through as-is; the portal normalises BCP-47
  *   tags and falls back to `'en'` for anything unsupported.
  * - `filters`:  falls back to `{}` when absent or invalid JSON.
  * - `sentry-dsn`: see `resolveSentryDsn`.
@@ -149,21 +146,17 @@ function mountPortalHere(element: HTMLElement): void {
   const sentryDsn = resolveSentryDsn(element);
   registerConsentHost(element);
 
-  let root = roots.get(element);
-  if (!root) {
-    root = createRoot(element);
-    roots.set(element, root);
-  }
-  root.render(
-    <Portal
-      portalCode={portalCode}
-      objectCode={objectCode}
-      pageType={pageType}
-      locale={locale}
-      filters={filters}
-      sentryDsn={sentryDsn}
-    />
-  );
+  const props: PortalProps = {
+    portalCode,
+    objectCode,
+    pageType,
+    locale,
+    filters,
+    sentryDsn
+  };
+  const portal = portals.get(element);
+  if (portal) portal.update(props);
+  else portals.set(element, mountPortalView(element, props));
 }
 
 /**

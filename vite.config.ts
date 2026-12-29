@@ -1,13 +1,11 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
 import { visualizer } from 'rollup-plugin-visualizer';
 
 const analyze = process.env.ANALYZE === 'true';
 
 export default defineConfig({
   plugins: [
-    react(),
     ...(analyze
       ? [
           visualizer({
@@ -20,10 +18,7 @@ export default defineConfig({
       : [])
   ],
   resolve: {
-    mainFields: ['module', 'browser', 'main'],
-    alias: {
-      rehackt: 'react'
-    }
+    mainFields: ['module', 'browser', 'main']
   },
   server: {
     host: true
@@ -43,18 +38,13 @@ export default defineConfig({
       }
     },
     lib: {
-      entry: resolve(__dirname, 'src/index.tsx'),
+      entry: resolve(__dirname, 'src/index.ts'),
       formats: ['es'],
       fileName: () => 'portal.es.js',
       cssFileName: 'index'
     },
     rolldownOptions: {
-      external: [
-        'react',
-        'react-dom',
-        'react/jsx-runtime',
-        'react/jsx-dev-runtime'
-      ]
+      external: ['react']
     }
   }
 });

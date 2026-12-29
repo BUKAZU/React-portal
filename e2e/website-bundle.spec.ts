@@ -3,10 +3,10 @@ import { test, expect, Page } from '@playwright/test';
 /**
  * End-to-end coverage for the built `portal.website.js` bundle.
  *
- * The unit tests exercise `src/website.tsx` with React and the stylesheet
+ * The unit tests exercise `src/website.ts` with the portal and the stylesheet
  * mocked out, so they cannot see the properties that only exist after Vite has
  * run: the IIFE wrapper, the global name, the injected stylesheet, and the fact
- * that React is bundled in. Those are what this spec covers.
+ * that every dependency is bundled in. Those are what this spec covers.
  *
  * The fixtures are served by `scripts/serve-static.mjs` (see the second
  * `webServer` entry in playwright.config.ts), because the Vite dev server would
@@ -93,12 +93,12 @@ test.describe('portal.website.js', () => {
     );
   });
 
-  test('mounts the portal, so React is bundled in', async ({ page }) => {
+  test('mounts the portal without any other script', async ({ page }) => {
     await stubApi(page);
     await page.goto(`${STATIC_BASE}/e2e/fixtures/website.html`);
 
-    // Rendering anything at all proves React and react-dom are inside the
-    // bundle: the fixture loads no other script.
+    // Rendering anything at all proves the dependencies are inside the bundle:
+    // the fixture loads no other script.
     await expect(page.locator('#bukazu-app > *')).not.toHaveCount(0);
   });
 
@@ -113,13 +113,7 @@ test.describe('portal.website.js', () => {
     page
   }) => {
     await stubApi(page);
-    const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') {
-        consoleErrors.push(message.text());
-      }
-    });
     page.on('pageerror', (error) => {
       pageErrors.push(error.message);
     });
@@ -127,16 +121,9 @@ test.describe('portal.website.js', () => {
     await page.goto(`${STATIC_BASE}/e2e/fixtures/website-double.html`);
 
     await expect(page.locator(`style#${STYLE_ID}`)).toHaveCount(1);
-    // The second copy carries its own React; rendering with it into the first
-    // copy's root throws "Cannot read properties of null (reading 'useEffect')"
-    // as an uncaught error, so both channels are asserted clean.
-    await expect(page.locator('.bukazu-app > *')).not.toHaveCount(0);
+    // The second copy must leave the first one's portal alone.
+    await expect(page.locator('.bukazu-app > *')).toHaveCount(1);
     expect(pageErrors).toEqual([]);
-    expect(
-      consoleErrors.filter(
-        (error) => error.includes('createRoot') || error.includes('useEffect')
-      )
-    ).toHaveLength(0);
   });
 
   test('reports errors to the Sentry DSN from the attribute', async ({

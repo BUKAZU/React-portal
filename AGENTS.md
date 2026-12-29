@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`bukazu-portal-react` is a TypeScript web component library that embeds the Bukazu booking portal (calendar, search, and reviews modules) into a website or application. It is currently built on React and published as an npm package.
+`bukazu-portal-react` is a TypeScript web component library that embeds the Bukazu booking portal (calendar, search, and reviews modules) into a website or application. The portal itself is plain TypeScript (`src/portal.ts`). The npm package publishes it as a React component through a thin wrapper (`src/index.ts` and `src/components/PlainViewHost.ts`); the website bundle (`src/website.ts`) contains no React.
 
 ## Language
 
@@ -31,8 +31,8 @@ npm test
   npx prettier "src/**/*.{ts,tsx,css}" --check
 ## Future Direction
 
-The long-term goal is to **remove the React dependency** and migrate the codebase to **plain TypeScript** (using web standards / custom elements). When making changes:
+The codebase has moved from React to **plain TypeScript** (using web standards). Only the thin wrapper for npm users, and some older tests, still use React. When making changes:
 
-- Prefer solutions that do not introduce additional React-specific patterns or deepen the dependency on React internals.
+- Do not use React outside that wrapper and its tests.
 - Avoid adding new React-only libraries.
-- Where practical, write business logic in framework-agnostic TypeScript modules so they can be reused after the React layer is removed.
+- Where practical, write business logic in framework-agnostic TypeScript modules so they stay independent of the wrapper.
