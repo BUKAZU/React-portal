@@ -537,3 +537,24 @@ describe('auto-initialisation', () => {
     expect(mockMount).toHaveBeenCalledWith(el, expect.anything());
   });
 });
+
+describe('the 3D map', () => {
+  it('is loaded from the folder the bundle came from', () => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.test/static/main.js';
+    const currentScript = jest
+      .spyOn(document, 'currentScript', 'get')
+      .mockReturnValue(script);
+    loadAnotherCopy();
+    const { loadMap3d } =
+      require('../_lib/map3d_loader') as typeof import('../_lib/map3d_loader');
+    void loadMap3d();
+
+    const added = document.head.querySelector<HTMLScriptElement>(
+      'script[src*="bukazu-map3d.js"]'
+    )!;
+    expect(added.src).toContain('https://cdn.test/static/bukazu-map3d.js?v=');
+    added.remove();
+    currentScript.mockRestore();
+  });
+});

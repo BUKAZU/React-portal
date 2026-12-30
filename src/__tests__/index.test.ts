@@ -1,10 +1,12 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import Portal from '../index';
+import { loadMap3d } from '../_lib/map3d_loader';
 
 // Only the app is a stand-in, so this covers the wrapper with the real portal.
 const mockUpdate = jest.fn();
 const mockDestroy = jest.fn();
+jest.mock('../components/MapPage/map3d', () => ({ mountMap3d: jest.fn() }));
 jest.mock('../components/appView', () => ({
   mountApp: (container: HTMLElement) => {
     container.textContent = 'the app';
@@ -55,5 +57,9 @@ describe('Portal', () => {
 
     act(() => root.unmount());
     consoleError.mockRestore();
+  });
+
+  it('can load the 3D map', async () => {
+    await expect(loadMap3d()).resolves.toHaveProperty('mountMap3d');
   });
 });

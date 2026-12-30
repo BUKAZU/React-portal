@@ -40,9 +40,9 @@ const config: Config = {
       branches: 87
     }
   },
-  // Allow Babel to transform the ESM-only `ky` package so Jest (CommonJS)
-  // can require it without a native ESM runner.
-  transformIgnorePatterns: ['/node_modules/(?!(ky)/)']
+  // Allow Babel to transform the ESM-only `ky` package and the addons of
+  // `three` so Jest (CommonJS) can require them without a native ESM runner.
+  transformIgnorePatterns: ['/node_modules/(?!(ky|three)/)']
 };
 
 export default config;

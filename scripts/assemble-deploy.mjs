@@ -6,6 +6,8 @@
  *
  *   <out>/static/main.js     build/portal.website.js
  *   <out>/static/main.css    build/portal.website.css
+ *   <out>/static/bukazu-map3d.js  build/bukazu-map3d.js, which main.js loads from
+ *                            its own folder for a campground with a 3D model
  *   <out>/*.html             preview pages (deploy/*.html): an index linking to
  *                            one page per portal type (search, calendar, reviews)
  *
@@ -48,6 +50,12 @@ async function previewPages() {
 }
 
 const failures = [];
+const map3d = resolve(source, 'bukazu-map3d.js');
+const hasMap3d = (await sizeOf(map3d)) > 0;
+if (!hasMap3d) {
+  // A rollback to a release from before the 3D map has to stay possible.
+  console.warn(`no ${map3d}: this release shows flat maps only`);
+}
 const pages = (await previewPages()).sort();
 if (!pages.includes('index.html')) {
   failures.push(`${resolve(previews, 'index.html')} is missing`);
@@ -62,6 +70,9 @@ const files = [
     from: resolve(source, 'portal.website.css'),
     to: resolve(out, 'static/main.css')
   },
+  ...(hasMap3d
+    ? [{ from: map3d, to: resolve(out, 'static/bukazu-map3d.js') }]
+    : []),
   ...pages.map((name) => ({
     from: resolve(previews, name),
     to: resolve(out, name)

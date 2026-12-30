@@ -1,6 +1,9 @@
 import { createElement, type ReactElement } from 'react';
 import PlainViewHost from './components/PlainViewHost';
+import { registerMap3d } from './_lib/map3d_loader';
 import { mountPortalInto, PORTAL_CLASS, type PortalProps } from './portal';
+
+registerMap3d(() => import('./components/MapPage/map3d'));
 
 /**
  * The portal as a React component, for sites that install the npm package.

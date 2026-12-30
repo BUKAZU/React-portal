@@ -17,6 +17,7 @@ import { dirname, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const jsPath = resolve(root, 'build/portal.website.js');
+const map3dPath = resolve(root, 'build/bukazu-map3d.js');
 const cssPath = resolve(root, 'build/portal.website.css');
 
 const failures = [];
@@ -37,12 +38,26 @@ async function sizeOf(path) {
 
 const jsSize = await sizeOf(jsPath);
 const cssSize = await sizeOf(cssPath);
+const map3dSize = await sizeOf(map3dPath);
 
 check(
   jsSize > 0,
   `build/portal.website.js is missing or empty — run "npm run build:website"`
 );
 check(cssSize > 0, 'build/portal.website.css is missing or empty');
+check(map3dSize > 0, 'build/bukazu-map3d.js is missing or empty');
+
+if (map3dSize > 0) {
+  const map3d = await readFile(map3dPath, 'utf8');
+  check(
+    map3d.includes('BukazuMap3d'),
+    'build/bukazu-map3d.js does not set the "BukazuMap3d" global'
+  );
+  check(
+    !map3d.includes('process.env'),
+    'build/bukazu-map3d.js still references process.env'
+  );
+}
 
 if (jsSize > 0) {
   const js = await readFile(jsPath, 'utf8');
@@ -69,6 +84,12 @@ if (jsSize > 0) {
     `the injected style element is not stamped with version ${version}`
   );
 
+  // Every visitor of every portal would download the 3D engine.
+  check(
+    !js.includes('WebGLRenderer'),
+    'the bundle contains the 3D engine, which belongs in bukazu-map3d.js'
+  );
+
   // The DSN is only baked in when the environment supplies one, so this is a
   // conditional check: locally an empty DSN is expected, in the publish
   // workflow an empty DSN means production lost its error reporting.
@@ -83,6 +104,7 @@ if (jsSize > 0) {
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 console.log(`portal.website.js  ${kb(jsSize)}`);
 console.log(`portal.website.css ${kb(cssSize)}`);
+console.log(`bukazu-map3d.js    ${kb(map3dSize)}`);
 console.log(
   process.env.BUKAZU_SENTRY_DSN
     ? 'Sentry DSN: baked in'

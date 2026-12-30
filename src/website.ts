@@ -50,6 +50,7 @@ import type { PlainView } from './components/CalendarPage/formParts/keyedView';
 import type { FiltersType } from './components/SearchPage/filters/filter_types';
 import { mountPortal as mountPortalView, type PortalProps } from './portal';
 import { registerConsentHost } from './_lib/consent';
+import { map3dScriptLoader, registerMap3d } from './_lib/map3d_loader';
 import { reportError } from './_lib/sentry';
 
 const CLASS_NAME = 'bukazu-app';
@@ -191,6 +192,12 @@ function initHere(): void {
 
 /** Version of the package this bundle was built from. */
 const version = __PORTAL_VERSION__;
+
+if (typeof document !== 'undefined') {
+  // The script tag of this bundle, only known while it runs for the first time.
+  const bundle = document.currentScript as HTMLScriptElement | null;
+  registerMap3d(map3dScriptLoader(bundle, version));
+}
 
 const owner: PortalRuntime | undefined = globalScope.__bukazuPortal__;
 const runtime: PortalRuntime = owner ?? {

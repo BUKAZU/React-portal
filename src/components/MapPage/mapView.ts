@@ -13,6 +13,9 @@ import {
 } from '../../_lib/camping_map';
 import { Parse_EN_US } from '../../_lib/date_helper';
 import { el } from '../../_lib/dom';
+import { loadMap3d } from '../../_lib/map3d_loader';
+import { reportError } from '../../_lib/sentry';
+import type { Map3dView } from './map3d';
 
 /** The pitch and stay the guest wants to book. */
 export interface PitchSelection extends Omit<MapStay, 'currency'> {
@@ -35,6 +38,8 @@ interface MapChoice {
   departure: string;
   persons: string;
   spotId: string | null;
+  /** Went back from the 3D map to the flat one. */
+  flat: boolean;
 }
 
 /** For a map that replaces one, such as for another language. */
@@ -72,6 +77,9 @@ export function mountMapView(
   let mapFailed = false;
   let destroyed = false;
   const markers = new Map<string, HTMLButtonElement>();
+  let view3d: Map3dView | null = null;
+  let flat = choice?.flat ?? false;
+  let loading3d = false;
 
   const today = addDays(new Date(), 0);
   const arrival = el('input', { type: 'date', name: 'arrival', min: today });
@@ -104,10 +112,42 @@ export function mountMapView(
   const status = el('p', { class: 'bu-map-status', role: 'status' });
   const detail = el('div', { class: 'bu-map-detail', 'aria-live': 'polite' });
   const canvas = el('div', { class: 'bu-map-canvas' });
+  const button = (text: string, onClick: () => void) => {
+    const node = el('button', { type: 'button', class: 'bu-map-tool' }, text);
+    node.addEventListener('click', onClick);
+    return node;
+  };
+  const zoomButton = (sign: string, text: string, factor: number) => {
+    const node = button(sign, () => view3d?.zoom(factor));
+    node.setAttribute('aria-label', t(text));
+    node.setAttribute('title', t(text));
+    return node;
+  };
+  const zoomIn = zoomButton('+', 'map_zoom_in', 1 / 1.4);
+  const zoomOut = zoomButton('−', 'map_zoom_out', 1.4);
+  const toggle = button('', () => {
+    // Not disabled meanwhile, as that would take the focus away.
+    if (loading3d) return;
+    flat = !flat;
+    if (flat) drawFlat();
+    else void draw3d();
+  });
+  const hint = el('span', { class: 'bu-map-hint' }, t('map_3d_hint'));
+  /** Only there for a site with a 3D model, once that can be shown. */
+  const tools = el(
+    'div',
+    { class: 'bu-map-tools' },
+    zoomIn,
+    zoomOut,
+    toggle,
+    hint
+  );
+  tools.hidden = true;
   container.replaceChildren(
     form,
     status,
     el('div', { class: 'bu-map-scroll' }, canvas),
+    tools,
     detail
   );
 
@@ -193,24 +233,92 @@ export function mountMapView(
       marker.setAttribute('title', label(spot));
       marker.setAttribute('aria-pressed', String(selected === spot));
     });
+    view3d?.show(state, selected);
     showDetail();
   }
 
+  function pick(spot: MapSpot): void {
+    selected = spot;
+    paint();
+  }
+
   function draw(): void {
+    map!.spots.forEach((spot) => {
+      const marker = el('button', { type: 'button', class: 'bu-map-spot' });
+      marker.addEventListener('click', () => pick(spot));
+      markers.set(spot.id, marker);
+    });
+    drawFlat();
+  }
+
+  function drawFlat(): void {
+    view3d?.destroy();
+    view3d = null;
+    canvas.classList.remove('bu-map-canvas-3d');
     canvas.replaceChildren(
       el('img', { src: map!.image_url, alt: map!.name }),
       ...map!.spots.map((spot) => {
-        const marker = el('button', { type: 'button', class: 'bu-map-spot' });
+        const marker = markers.get(spot.id)!;
         marker.style.left = `${spot.x}%`;
         marker.style.top = `${spot.y}%`;
-        marker.addEventListener('click', () => {
-          selected = spot;
-          paint();
-        });
-        markers.set(spot.id, marker);
         return marker;
       })
     );
+    syncTools();
+  }
+
+  function syncTools(): void {
+    [zoomIn, zoomOut, hint].forEach((node) => {
+      node.hidden = !view3d;
+    });
+    toggle.textContent = t(view3d ? 'map_show_flat' : 'map_show_3d');
+  }
+
+  /**
+   * The flat map stays until the 3D one can replace it, and for good when that
+   * does not work: guests can book from either.
+   */
+  async function draw3d(): Promise<void> {
+    const { model_url: modelUrl, spots } = map!;
+    if (!modelUrl) return;
+    loading3d = true;
+    try {
+      const { mountMap3d } = await loadMap3d();
+      if (destroyed) return;
+      const host = el('div', {});
+      const mounted = await mountMap3d(host, {
+        modelUrl,
+        spots,
+        markers,
+        onPick: pick,
+        onLost: giveUp3d,
+        onActive: (active) => {
+          hint.style.visibility = active ? 'hidden' : '';
+        }
+      });
+      if (destroyed) {
+        mounted.destroy();
+        return;
+      }
+      view3d = mounted;
+      canvas.classList.add('bu-map-canvas-3d');
+      canvas.replaceChildren(host);
+      tools.hidden = false;
+      syncTools();
+      paint();
+    } catch (error) {
+      if (destroyed) return;
+      reportError(error as Error);
+      giveUp3d();
+    } finally {
+      loading3d = false;
+    }
+  }
+
+  function giveUp3d(): void {
+    drawFlat();
+    paint();
+    tools.hidden = true;
   }
 
   function fail(error: unknown): void {
@@ -263,6 +371,11 @@ export function mountMapView(
       map = loaded;
       selected = map.spots.find((spot) => spot.id === chosenSpot) ?? null;
       draw();
+      if (flat) {
+        tools.hidden = !map.model_url;
+      } else {
+        void draw3d();
+      }
       void check();
     } catch (error) {
       if (destroyed) return;
@@ -301,13 +414,15 @@ export function mountMapView(
     refresh,
     destroy() {
       destroyed = true;
+      view3d?.destroy();
       choices.set(container, {
         site,
         choice: {
           arrival: arrival.value,
           departure: departure.value,
           persons: persons.value,
-          spotId: selected?.id ?? chosenSpot
+          spotId: selected?.id ?? chosenSpot,
+          flat
         }
       });
       container.replaceChildren();

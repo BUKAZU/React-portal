@@ -1,4 +1,4 @@
-# Deploys the website bundle (build/portal.website.{js,css}) to an S3 bucket.
+# Deploys the website bundle (build/portal.website.{js,css} and build/bukazu-map3d.js) to an S3 bucket.
 #
 # Called automatically by npm-publish.yml after a stable release, and runnable
 # by hand from the Actions tab. Bucket names, region and credentials live in

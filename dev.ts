@@ -1,4 +1,7 @@
+import { registerMap3d } from './src/_lib/map3d_loader';
 import { mountPortal } from './src/portal';
+
+registerMap3d(() => import('./src/components/MapPage/map3d'));
 
 function runApp(element: Element): void {
   const filters = element.getAttribute('filters');

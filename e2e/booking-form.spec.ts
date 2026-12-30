@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { interceptPortalConfig } from './fixtures/portal-config';
 
 /**
  * E2E tests for the Bukazu Portal booking form, using Playwright route
@@ -175,7 +176,6 @@ test.describe('Booking form – error boundary', () => {
 const AVAILABILITY_URL =
   'https://api.bukazu.com/portal_api/v1/accommodations/availability**';
 const PRICE_URL = 'https://api.bukazu.com/portal_api/v1/accommodations/price**';
-const PORTAL_CONFIG_URL = 'https://api.bukazu.com/portal_api/v1/config/**';
 const AVAILABILITY_MONTHS_BEFORE = 1;
 const AVAILABILITY_START_DAY = 20;
 const AVAILABILITY_MONTHS_AFTER = 3;
@@ -294,84 +294,6 @@ async function interceptPrice(
       contentType: 'application/json',
       body: JSON.stringify(response)
     });
-  });
-}
-
-async function interceptPortalConfig(
-  page: import('@playwright/test').Page,
-  extraSettings: object = {}
-) {
-  await page.route(PORTAL_CONFIG_URL, (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    if (pathname.endsWith('/settings')) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          name: 'E2E Portal',
-          domain: 'example.com',
-          portal_code: 'E2E',
-          commission: '',
-          use_custom_commission: false,
-          colors: {
-            button: '#111',
-            button_cta: '#111',
-            discount: '#111',
-            cell: '#111',
-            booked: '#111',
-            arrival: '#111',
-            departure: '#111'
-          },
-          booking_form: {
-            show_months_amount: 2,
-            show_months_in_a_row_amount: 2,
-            children_allowed: false,
-            babies_allowed: false,
-            babies_till_age: 2,
-            children_from_age: 3,
-            children_till_age: 17,
-            adults_from_age: 18,
-            show_discount_code: false,
-            language_selector_visible: false,
-            redirect_urls: {
-              nl: null,
-              en: null,
-              de: null,
-              fr: null,
-              es: null,
-              it: null
-            }
-          },
-          filters_form: {
-            show: false,
-            location: 'left',
-            mode: 'grid',
-            no_results: 0,
-            fixed_mobile: false,
-            show_price: true,
-            show_persons: true,
-            show_bedrooms: true,
-            show_bathrooms: true,
-            show_country: true,
-            show_region: true,
-            show_city: true
-          },
-          labels: {},
-          ...extraSettings
-        })
-      });
-    }
-    if (
-      pathname.endsWith('/booking-fields') ||
-      pathname.endsWith('/filter-fields')
-    ) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([])
-      });
-    }
-    return route.continue();
   });
 }
 
