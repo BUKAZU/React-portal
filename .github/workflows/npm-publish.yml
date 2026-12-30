@@ -83,6 +83,7 @@ jobs:
           path: |
             build/portal.website.js
             build/portal.website.css
+            build/bukazu-map3d.js
           if-no-files-found: error
           retention-days: 7
       - name: Publish to npm

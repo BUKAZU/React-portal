@@ -4,7 +4,12 @@ import {
   fetchCampingMap,
   fetchMapAvailability
 } from '../../../_lib/camping_map';
+import { loadMap3d } from '../../../_lib/map3d_loader';
+import { reportError } from '../../../_lib/sentry';
+import type { Map3dOptions } from '../map3d';
 
+jest.mock('../../../_lib/map3d_loader', () => ({ loadMap3d: jest.fn() }));
+jest.mock('../../../_lib/sentry', () => ({ reportError: jest.fn() }));
 jest.mock('../../../_lib/camping_map', () => ({
   ...jest.requireActual('../../../_lib/camping_map'),
   fetchCampingMap: jest.fn(),
@@ -517,5 +522,175 @@ describe('mountMapView in place of an earlier map', () => {
     mountMapView(container, { config, objectCode: 'H-b', onBook });
     expect(value('arrival')).toBe('');
     expect(value('persons')).toBe('2');
+  });
+});
+
+describe('mountMapView for a site with a 3D model', () => {
+  const load3d = loadMap3d as jest.Mock;
+  const mountMap3d = jest.fn();
+  const view3d = { show: jest.fn(), zoom: jest.fn(), destroy: jest.fn() };
+  const options = () => mountMap3d.mock.lastCall![1] as Map3dOptions;
+  const is3d = () => container.querySelector('.stage') !== null;
+  const tools = () => find<HTMLElement>('.bu-map-tools');
+  const [zoomIn, zoomOut, toggle] = [0, 1, 2].map(
+    (index) => () => tools().querySelectorAll('button')[index]
+  );
+  let view: MapView;
+
+  beforeEach(() => {
+    loadMap.mockResolvedValue({
+      ...map,
+      model_url: 'https://api.test/map.glb'
+    });
+    load3d.mockResolvedValue({ mountMap3d });
+    mountMap3d.mockImplementation(
+      async (host: HTMLElement, { markers: moved }: Map3dOptions) => {
+        const stage = document.createElement('div');
+        stage.className = 'stage';
+        moved.forEach((marker) => {
+          marker.style.left = '1px';
+          stage.append(marker);
+        });
+        host.replaceChildren(stage);
+        return view3d;
+      }
+    );
+    container = document.body.appendChild(document.createElement('div'));
+  });
+  afterEach(() => {
+    view.destroy();
+    container.remove();
+  });
+
+  it('shows the flat map until the 3D one is there', async () => {
+    let loaded: (value: unknown) => void = () => undefined;
+    load3d.mockReturnValue(new Promise((resolve) => (loaded = resolve)));
+    view = mount();
+    await flush();
+    expect(find('img')).not.toBeNull();
+    expect(tools().hidden).toBe(true);
+
+    loaded({ mountMap3d });
+    await flush();
+    expect(is3d()).toBe(true);
+    expect(find('img')).toBeNull();
+    expect(markers()).toHaveLength(2);
+    expect(options().modelUrl).toBe('https://api.test/map.glb');
+    expect(tools().hidden).toBe(false);
+    expect(toggle().textContent).toBe('Show flat map');
+  });
+
+  it('shows the availability and the picked pitch in 3D', async () => {
+    view = mount();
+    await flush();
+    await chooseStay();
+    options().onPick(options().spots[0]);
+
+    expect(detail()).toContain('84');
+    const [state, selected] = view3d.show.mock.lastCall!;
+    expect(options().spots.map(state)).toEqual(['free', 'booked']);
+    expect(selected).toBe(options().spots[0]);
+  });
+
+  it('zooms, and explains how to take hold of the map', async () => {
+    view = mount();
+    await flush();
+    expect(zoomIn().getAttribute('aria-label')).toBe('Zoom in');
+    zoomIn().click();
+    expect(view3d.zoom.mock.lastCall![0]).toBeLessThan(1);
+    zoomOut().click();
+    expect(view3d.zoom.mock.lastCall![0]).toBeGreaterThan(1);
+
+    const hint = find<HTMLElement>('.bu-map-hint');
+    expect(hint.textContent).toBe('Press the map to turn and zoom it.');
+    options().onActive(true);
+    expect(hint.style.visibility).toBe('hidden');
+    options().onActive(false);
+    expect(hint.style.visibility).toBe('');
+  });
+
+  it('goes back to the flat map and remembers that', async () => {
+    view = mount();
+    await flush();
+    toggle().click();
+    expect(view3d.destroy).toHaveBeenCalledTimes(1);
+    expect(is3d()).toBe(false);
+    expect(find('img')).not.toBeNull();
+    expect(markers()[0].style.left).toBe('10%');
+    expect(toggle().textContent).toBe('Show 3D map');
+    expect(zoomIn().hidden).toBe(true);
+    zoomIn().click();
+    expect(view3d.zoom).not.toHaveBeenCalled();
+
+    view.destroy();
+    view = mount();
+    await flush();
+    expect(is3d()).toBe(false);
+    expect(tools().hidden).toBe(false);
+
+    mountMap3d.mockClear();
+    toggle().click();
+    // Already on its way.
+    toggle().click();
+    await flush();
+    expect(mountMap3d).toHaveBeenCalledTimes(1);
+    expect(is3d()).toBe(true);
+  });
+
+  it('keeps the flat map when the 3D one does not load', async () => {
+    const error = new Error('no WebGL');
+    mountMap3d.mockRejectedValue(error);
+    view = mount();
+    await flush();
+    expect(reportError).toHaveBeenCalledWith(error);
+    expect(find('img')).not.toBeNull();
+    expect(tools().hidden).toBe(true);
+    markers()[0].click();
+    expect(detail()).toContain('Pitch a');
+  });
+
+  it('returns to the flat map when the browser drops the 3D one', async () => {
+    view = mount();
+    await flush();
+    await chooseStay();
+    options().onLost();
+    expect(view3d.destroy).toHaveBeenCalledTimes(1);
+    expect(find('img')).not.toBeNull();
+    expect(markers()[0].dataset.state).toBe('free');
+    expect(tools().hidden).toBe(true);
+  });
+
+  it('ignores a 3D map that comes in after it is removed', async () => {
+    let loaded: (value: unknown) => void = () => undefined;
+    let mounted: (value: unknown) => void = () => undefined;
+    let refuse: (error: Error) => void = () => undefined;
+    load3d.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
+    view = mount();
+    await flush();
+    view.destroy();
+    loaded({ mountMap3d });
+    await flush();
+    expect(mountMap3d).not.toHaveBeenCalled();
+
+    mountMap3d.mockReturnValueOnce(
+      new Promise((resolve) => (mounted = resolve))
+    );
+    view = mount();
+    await flush();
+    view.destroy();
+    mounted(view3d);
+    await flush();
+    expect(view3d.destroy).toHaveBeenCalledTimes(1);
+
+    mountMap3d.mockReturnValueOnce(
+      new Promise((_, reject) => (refuse = reject))
+    );
+    view = mount();
+    await flush();
+    view.destroy();
+    refuse(new Error('late'));
+    await flush();
+    expect(reportError).not.toHaveBeenCalled();
+    expect(container.childNodes).toHaveLength(0);
   });
 });

@@ -76,6 +76,73 @@
       outline-offset: 2px;
     }
   }
+  .bu-map-canvas-3d {
+    min-width: 0;
+  }
+  .bu-map-3d {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 320px;
+    /* A phone keeps some page around it to scroll by. */
+    max-height: 70vh;
+    /* clip and not hidden: focus on a marker outside the view would scroll it. */
+    overflow: clip;
+    isolation: isolate;
+    border-radius: var(--bu-radius);
+    background: linear-gradient(#7cc3d6, #d5edee 60%, #f4efda);
+    cursor: grab;
+    user-select: none;
+    .bu-map-spot {
+      width: var(--bu-map-marker, 28px);
+      height: var(--bu-map-marker, 28px);
+      font-size: calc(var(--bu-map-marker, 28px) * 0.55);
+      line-height: 1;
+    }
+  }
+  .bu-map-3d-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .bu-map-label {
+    position: absolute;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f2328;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  .bu-map-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    &[hidden] {
+      display: none;
+    }
+  }
+  .bu-map-tool {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--bu-line);
+    border-radius: var(--bu-radius);
+    background: #fff;
+    color: var(--bu-text);
+    cursor: pointer;
+    &[hidden] {
+      display: none;
+    }
+  }
+  .bu-map-hint {
+    font-size: 14px;
+  }
   .bu-map-detail {
     display: flex;
     flex-wrap: wrap;

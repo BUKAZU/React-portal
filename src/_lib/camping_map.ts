@@ -23,6 +23,8 @@ export interface CampingMap {
   location_id: number;
   name: string;
   image_url: string;
+  /** The 3D model of the site (GLB); null or absent without one. */
+  model_url?: string | null;
   spots: MapSpot[];
 }
 

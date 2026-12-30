@@ -1,4 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
+import { interceptPortalConfig } from './fixtures/portal-config';
+import { siteGlb } from './fixtures/site-glb';
 
 /**
  * End-to-end coverage for the built `portal.website.js` bundle.
@@ -148,5 +150,89 @@ test.describe('portal.website.js', () => {
     await page.goto(`${STATIC_BASE}/e2e/fixtures/website-sentry.html`);
 
     await expect.poll(() => envelopeSent, { timeout: 15000 }).toBe(true);
+  });
+});
+
+test.describe('the 3D campground map', () => {
+  const MODEL = 'https://api.bukazu.com/model.glb';
+
+  async function openMap(page: Page, modelUrl: string | null): Promise<void> {
+    const pitch = (id: string, x: number) => ({
+      id,
+      object_code: 'PITCH1',
+      instance_id: 1,
+      x,
+      y: 50,
+      name: `Pitch ${id}`,
+      house_type: 'camping_place'
+    });
+    const headers = { 'access-control-allow-origin': '*' };
+    await stubApi(page);
+    await interceptPortalConfig(page);
+    await page.route(/\/accommodations\/map\?/, (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          location_id: 7,
+          name: 'E2E Campground',
+          image_url:
+            'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"/>',
+          model_url: modelUrl,
+          spots: [pitch('a', 25), pitch('b', 75)]
+        }
+      })
+    );
+    await page.route(MODEL, (route) =>
+      route.fulfill({
+        headers,
+        contentType: 'model/gltf-binary',
+        body: siteGlb()
+      })
+    );
+    await page.goto(`${STATIC_BASE}/e2e/fixtures/website-map.html`);
+    await expect(page.locator('.bu-map-spot')).toHaveCount(2);
+  }
+
+  test('loads the 3D engine only for a site with a model', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('bukazu-map3d')) scripts.push(request.url());
+    });
+    await openMap(page, null);
+    expect(scripts).toHaveLength(0);
+    await expect(page.locator('.bu-map-tools')).toBeHidden();
+
+    await openMap(page, MODEL);
+    await expect.poll(() => scripts.length).toBe(1);
+    expect(scripts[0]).toContain('/build/bukazu-map3d.js?v=');
+  });
+
+  test('picks a pitch in 3D and on the flat map', async ({
+    page,
+    browserName
+  }) => {
+    test.skip(browserName !== 'chromium', 'needs WebGL without a GPU');
+    await openMap(page, MODEL);
+    await expect(page.locator('.bu-map-3d')).toBeVisible();
+    await page.locator('.bu-map-spot').last().click();
+    await expect(page.locator('.bu-map-detail')).toContainText('Pitch b');
+
+    await page.getByRole('button', { name: 'Show flat map' }).click();
+    await expect(page.locator('.bu-map-canvas img')).toBeAttached();
+    await expect(page.locator('.bu-map-detail')).toContainText('Pitch b');
+  });
+
+  test('keeps the flat map when the 3D engine does not load', async ({
+    page
+  }) => {
+    await page.route('**/bukazu-map3d.js*', (route) => route.abort());
+    const failed = page.waitForEvent('requestfailed', (request) =>
+      request.url().includes('bukazu-map3d')
+    );
+    await openMap(page, MODEL);
+    await failed;
+    await page.locator('.bu-map-spot').first().click();
+    await expect(page.locator('.bu-map-detail')).toContainText('Pitch a');
+    await expect(page.locator('.bu-map-3d')).toHaveCount(0);
   });
 });

@@ -3,6 +3,7 @@
 ## Pending
 - Remove cypress
 - Keep the booking form open while a booking request is being sent
+- Campground map: show the 3D model of the site when it has one
 
 ## 3.3.0
 - Booking message && button dynamic translations
