@@ -19,6 +19,14 @@ export interface MapSpot {
   house_type: string;
 }
 
+/** An accommodation with pitches on the map, once however many it has. */
+export interface MapAccommodation {
+  object_code: string;
+  name: string;
+  /** `value` is 'y' for something it has, otherwise an amount or an option. */
+  properties: { id: number; name: string; value: string }[];
+}
+
 export interface CampingMap {
   location_id: number;
   name: string;
@@ -26,6 +34,8 @@ export interface CampingMap {
   /** The 3D model of the site (GLB); null or absent without one. */
   model_url?: string | null;
   spots: MapSpot[];
+  /** Absent on older backends. */
+  accommodations?: MapAccommodation[];
 }
 
 export interface SpotAvailability {

@@ -4,6 +4,7 @@
 - Remove cypress
 - Keep the booking form open while a booking request is being sent
 - Campground map: show the 3D model of the site when it has one
+- Campground map: filter on the type of pitch and its features, and choose dates in the calendar of a pitch
 
 ## 3.3.0
 - Booking message && button dynamic translations

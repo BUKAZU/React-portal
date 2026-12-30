@@ -290,6 +290,22 @@ describe('mountMap3d', () => {
     expect(color(1)).toBe(GREEN);
   });
 
+  it('greys out a pitch with a hidden marker and does not pick it', async () => {
+    await mount();
+    const markerA = markers.get('a')!;
+    markerA.hidden = true;
+    view!.show(() => 'free', spots[0]);
+    draw();
+    expect(color(0)).not.toBe(GREEN);
+    expect(color(0)).not.toBe(`#${new Color('#ffc93c').getHexString()}`);
+    press(at(markerA));
+    expect(onPick).not.toHaveBeenCalled();
+
+    markerA.hidden = false;
+    view!.show(() => 'free', null);
+    expect(color(0)).toBe(GREEN);
+  });
+
   it('picks the pitch or marker that is pressed', async () => {
     await mount();
     const markerA = markers.get('a')!;
