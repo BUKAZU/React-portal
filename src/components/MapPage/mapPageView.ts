@@ -1,17 +1,15 @@
 import type { CurrencyChoice } from '../../_lib/currencies';
-import { differenceInCalendarDays, Parse_EN_US } from '../../_lib/date_helper';
 import { el, setText } from '../../_lib/dom';
 import { reportError } from '../../_lib/sentry';
 import { whenChanged } from '../../_lib/when_changed';
 import { t } from '../../intl';
-import type { BuDate, PortalConfig } from '../../types';
+import type { PortalConfig } from '../../types';
 import {
   mountBookingPage,
   type BookingPageProps
 } from '../CalendarPage/bookingPageView';
 import {
   calendarReducer,
-  initialBooking,
   type CalendarAction
 } from '../CalendarPage/CalendarParts/calendarState';
 import type { BookingType } from '../CalendarPage/calender_types';
@@ -19,6 +17,7 @@ import type { PlainView } from '../CalendarPage/formParts/keyedView';
 import { mountCurrencySelector } from '../currencySelectorView';
 import type { AppPortalSite } from '../loadPortalSite';
 import { mountMapView, type MapView, type PitchSelection } from './mapView';
+import { stayBooking } from './pitchCalendarView';
 
 export interface MapPageProps {
   portalSite: AppPortalSite;
@@ -27,31 +26,11 @@ export interface MapPageProps {
   currency: CurrencyChoice;
 }
 
-function stayDate(date: string, nights: number, arrival: boolean): BuDate {
-  return {
-    date,
-    arrival,
-    departure: !arrival,
-    min_nights: nights,
-    max_nights: nights,
-    special_offer: 0
-  };
-}
-
 /** The stay picked on the map, as if it was picked in the calendar. */
-function pickedStay({
-  arrival,
-  departure,
-  persons
-}: PitchSelection): BookingType {
-  const selectedDate = Parse_EN_US(arrival);
-  const nights = differenceInCalendarDays(Parse_EN_US(departure), selectedDate);
+function pickedStay(selection: PitchSelection): BookingType {
   return {
-    ...initialBooking,
-    selectedDate,
-    arrivalDate: stayDate(arrival, nights, true),
-    departureDate: stayDate(departure, nights, false),
-    persons,
+    ...stayBooking(selection),
+    persons: selection.persons,
     bookingStarted: true
   };
 }

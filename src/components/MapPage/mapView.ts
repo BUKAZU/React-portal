@@ -12,10 +12,17 @@ import {
   type SpotAvailability
 } from '../../_lib/camping_map';
 import { Parse_EN_US } from '../../_lib/date_helper';
-import { el } from '../../_lib/dom';
+import { el, setText } from '../../_lib/dom';
 import { loadMap3d } from '../../_lib/map3d_loader';
 import { reportError } from '../../_lib/sentry';
 import type { Map3dView } from './map3d';
+import {
+  createMapFilters,
+  fittingTypes,
+  NO_FILTERS,
+  type MapFilters
+} from './mapFiltersView';
+import { mountPitchCalendar, type PitchCalendar } from './pitchCalendarView';
 
 /** The pitch and stay the guest wants to book. */
 export interface PitchSelection extends Omit<MapStay, 'currency'> {
@@ -40,6 +47,8 @@ interface MapChoice {
   spotId: string | null;
   /** Went back from the 3D map to the flat one. */
   flat: boolean;
+  filters: MapFilters;
+  calendarOpen: boolean;
 }
 
 /** For a map that replaces one, such as for another language. */
@@ -80,6 +89,9 @@ export function mountMapView(
   let view3d: Map3dView | null = null;
   let flat = choice?.flat ?? false;
   let loading3d = false;
+  let filters = choice?.filters ?? NO_FILTERS;
+  let calendarOpen = choice?.calendarOpen ?? false;
+  let calendar: { objectCode: string; view: PitchCalendar } | null = null;
 
   const today = addDays(new Date(), 0);
   const arrival = el('input', { type: 'date', name: 'arrival', min: today });
@@ -143,12 +155,30 @@ export function mountMapView(
     hint
   );
   tools.hidden = true;
+  const filterHost = el('div', { style: 'display: contents' });
+  const calendarToggle = button('', () => {
+    calendarOpen = !calendarOpen;
+    showCalendar();
+  });
+  const calendarNote = el('p', { class: 'bu-map-note' });
+  const calendarHost = el('div', { class: 'bu-map-months' });
+  /** Only there while a pitch is picked. */
+  const calendarBox = el(
+    'div',
+    { class: 'bu-map-calendar' },
+    calendarToggle,
+    calendarNote,
+    calendarHost
+  );
+  calendarBox.hidden = true;
   container.replaceChildren(
     form,
+    filterHost,
     status,
     el('div', { class: 'bu-map-scroll' }, canvas),
     tools,
-    detail
+    detail,
+    calendarBox
   );
 
   /**
@@ -172,6 +202,14 @@ export function mountMapView(
     return availability.get(spot.id)?.available ? 'free' : 'booked';
   }
 
+  /** The pitches that fit the filters. */
+  function shownSpots(): MapSpot[] {
+    const { spots, accommodations } = map!;
+    if (!accommodations) return spots;
+    const types = fittingTypes(accommodations, filters);
+    return spots.filter((spot) => types.has(spot.object_code));
+  }
+
   function label(spot: MapSpot): string {
     const kind = state(spot);
     if (kind === 'unknown') return spot.name;
@@ -192,7 +230,14 @@ export function mountMapView(
       if (!chosen) text = 'map_choose_dates';
       else if (!availability)
         text = failed ? 'something_went_wrong_please_try_again' : 'loading';
-      detail.replaceChildren(title, el('span', {}, t(text)));
+      const others = siblings(spot).filter((other) => state(other) === 'free');
+      detail.replaceChildren(
+        title,
+        el('span', {}, t(text)),
+        others.length
+          ? el('span', {}, t('map_others_free', { count: others.length }))
+          : ''
+      );
       return;
     }
     const book = el(
@@ -225,9 +270,82 @@ export function mountMapView(
     );
   }
 
+  /** Other pitches of the same accommodation, which the calendar shares. */
+  const siblings = (spot: MapSpot) =>
+    map!.spots.filter(
+      (other) => other !== spot && other.object_code === spot.object_code
+    );
+
+  function closeCalendar(): void {
+    calendar?.view.destroy();
+    calendar = null;
+  }
+
+  function showCalendar(): void {
+    calendarBox.hidden = !selected;
+    calendarToggle.textContent = t(
+      calendarOpen ? 'map_hide_calendar' : 'map_show_calendar'
+    );
+    calendarToggle.setAttribute('aria-expanded', String(calendarOpen));
+    calendarNote.hidden = !calendarOpen;
+    if (!selected || !calendarOpen) {
+      closeCalendar();
+      return;
+    }
+    const { object_code: code, name } = selected;
+    setText(
+      calendarNote,
+      siblings(selected).length ? t('map_calendar_shared', { pitch: name }) : ''
+    );
+    const dates = { arrival: arrival.value, departure: departure.value };
+    if (calendar?.objectCode === code) {
+      calendar.view.setDates(dates);
+      return;
+    }
+    closeCalendar();
+    calendar = {
+      objectCode: code,
+      view: mountPitchCalendar(calendarHost, {
+        config,
+        objectCode: code,
+        dates,
+        onChoose: (chosen) => {
+          arrival.value = chosen.arrival;
+          departure.min = addDays(Parse_EN_US(chosen.arrival), 1);
+          departure.value = chosen.departure;
+          void check();
+        }
+      })
+    };
+  }
+
+  function filter(next: MapFilters): void {
+    filters = next;
+    if (selected && !shownSpots().includes(selected)) selected = null;
+    paint();
+    if (availability) sayFree();
+    else if (!stay()) sayChoose();
+  }
+
+  function sayChoose(): void {
+    say(t(shownSpots().length ? 'map_choose_dates' : 'map_no_match'));
+  }
+
+  function sayFree(): void {
+    const isFree = (spot: MapSpot) => state(spot) === 'free';
+    const shown = shownSpots();
+    const free = shown.filter(isFree).length;
+    if (free) say(t('map_free_count', { count: free }));
+    else if (!shown.length) say(t('map_no_match'));
+    else if (map!.spots.some(isFree)) say(t('map_none_free_filtered'));
+    else say(t('map_none_free'));
+  }
+
   function paint(): void {
+    const shown = new Set(shownSpots());
     map!.spots.forEach((spot) => {
       const marker = markers.get(spot.id)!;
+      marker.hidden = !shown.has(spot);
       marker.dataset.state = state(spot);
       marker.setAttribute('aria-label', label(spot));
       marker.setAttribute('title', label(spot));
@@ -235,6 +353,7 @@ export function mountMapView(
     });
     view3d?.show(state, selected);
     showDetail();
+    showCalendar();
   }
 
   function pick(spot: MapSpot): void {
@@ -343,7 +462,7 @@ export function mountMapView(
     if (!map) return;
     paint();
     if (!chosen) {
-      say(t('map_choose_dates'));
+      sayChoose();
       return;
     }
     say(t('loading'));
@@ -351,8 +470,7 @@ export function mountMapView(
       const spots = await fetchMapAvailability(config, map.location_id, chosen);
       if (mine !== run || destroyed) return;
       availability = new Map(spots.map((spot) => [spot.id, spot]));
-      const free = map.spots.filter((spot) => state(spot) === 'free').length;
-      say(free ? t('map_free_count', { count: free }) : t('map_none_free'));
+      sayFree();
       paint();
     } catch (error) {
       if (mine !== run || destroyed) return;
@@ -370,6 +488,7 @@ export function mountMapView(
       if (destroyed) return;
       map = loaded;
       selected = map.spots.find((spot) => spot.id === chosenSpot) ?? null;
+      showFilters(map);
       draw();
       if (flat) {
         tools.hidden = !map.model_url;
@@ -382,6 +501,12 @@ export function mountMapView(
       mapFailed = true;
       fail(error);
     }
+  }
+
+  function showFilters({ accommodations }: CampingMap): void {
+    const node =
+      accommodations && createMapFilters(accommodations, filters, filter);
+    filterHost.replaceChildren(...(node ? [node] : []));
   }
 
   /** Asks for the availability, or for the map when that failed to load. */
@@ -411,9 +536,14 @@ export function mountMapView(
       currency = next;
       refresh();
     },
-    refresh,
+    refresh() {
+      // The calendar may have changed as well.
+      closeCalendar();
+      refresh();
+    },
     destroy() {
       destroyed = true;
+      closeCalendar();
       view3d?.destroy();
       choices.set(container, {
         site,
@@ -422,7 +552,9 @@ export function mountMapView(
           departure: departure.value,
           persons: persons.value,
           spotId: selected?.id ?? chosenSpot,
-          flat
+          flat,
+          filters,
+          calendarOpen
         }
       });
       container.replaceChildren();

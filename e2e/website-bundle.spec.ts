@@ -159,7 +159,7 @@ test.describe('the 3D campground map', () => {
   async function openMap(page: Page, modelUrl: string | null): Promise<void> {
     const pitch = (id: string, x: number) => ({
       id,
-      object_code: 'PITCH1',
+      object_code: `TYPE-${id}`,
       instance_id: 1,
       x,
       y: 50,
@@ -178,7 +178,12 @@ test.describe('the 3D campground map', () => {
           image_url:
             'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"/>',
           model_url: modelUrl,
-          spots: [pitch('a', 25), pitch('b', 75)]
+          spots: [pitch('a', 25), pitch('b', 75)],
+          accommodations: ['a', 'b'].map((id) => ({
+            object_code: `TYPE-${id}`,
+            name: `Type ${id}`,
+            properties: []
+          }))
         }
       })
     );
@@ -220,6 +225,16 @@ test.describe('the 3D campground map', () => {
     await page.getByRole('button', { name: 'Show flat map' }).click();
     await expect(page.locator('.bu-map-canvas img')).toBeAttached();
     await expect(page.locator('.bu-map-detail')).toContainText('Pitch b');
+  });
+
+  test('hides the pitches that do not match the filters', async ({ page }) => {
+    await openMap(page, null);
+    await page.locator('.bu-map-filters summary').click();
+    await page.getByRole('checkbox', { name: 'Type a' }).check();
+    await expect(page.locator('.bu-map-spot').first()).toBeVisible();
+    await expect(page.locator('.bu-map-spot').last()).toBeHidden();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.locator('.bu-map-spot').last()).toBeVisible();
   });
 
   test('keeps the flat map when the 3D engine does not load', async ({

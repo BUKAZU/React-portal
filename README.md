@@ -87,6 +87,12 @@ With the website bundle, set `page="map"` and `object-code` on the host element.
 The map itself is uploaded, and the pitches placed on it, on the location in
 Bukazu.
 
+Guests can filter the pitches on their type and features. Only features that some
+types have and others do not are offered. A picked pitch has a calendar to choose
+the dates in. Availability per day is known per accommodation: when several
+pitches belong to one, the calendar shows the days on which any of them is free,
+and the map tells whether the picked pitch is free for the chosen dates.
+
 When the location also has a 3D model, the map turns into one that can be turned
 and zoomed. Its code is loaded only then: the npm package loads it as a chunk,
 the website bundle as `bukazu-map3d.js` from the folder `portal.website.js` came

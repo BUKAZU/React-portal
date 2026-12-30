@@ -37,7 +37,10 @@ export type PitchState = 'unknown' | 'free' | 'booked';
 export interface Map3dOptions {
   modelUrl: string;
   spots: MapSpot[];
-  /** The marker of each pitch, by its id. They are moved into the 3D map. */
+  /**
+   * The marker of each pitch, by its id. They are moved into the 3D map. A
+   * pitch whose marker is hidden cannot be picked and has no colour of its own.
+   */
   markers: Map<string, HTMLElement>;
   onPick: (spot: MapSpot) => void;
   /** The browser took the 3D map away, for instance when memory runs out. */
@@ -300,7 +303,7 @@ export async function mountMap3d(
     const taken: { x: number; y: number }[] = [];
     pitches.forEach(({ spot, marker, position }) => {
       const at = place(marker, position, 1000);
-      if (!at) return;
+      if (!at || marker.hidden) return;
       taken.push(at);
       const size = Math.max(MARKER.min, at.scale * radius * 0.034);
       const pixels = spot === picked ? MARKER.max : Math.min(MARKER.max, size);
@@ -342,7 +345,9 @@ export async function mountMap3d(
       if (!pitch.model) return;
       const { ground, color } = pitch.model;
       ground.material.color.copy(color);
-      if (pitch.spot === picked || pitch === hovered) {
+      if (pitch.marker.hidden) {
+        ground.material.color.lerp(BOOKED, 0.85);
+      } else if (pitch.spot === picked || pitch === hovered) {
         ground.material.color.copy(PICKED);
       } else if (stateOf(pitch.spot) === 'booked') {
         ground.material.color.lerp(BOOKED, 0.7);
@@ -411,7 +416,7 @@ export async function mountMap3d(
     let found: Pitch | null = null;
     let closest = Infinity;
     pitches.forEach((pitch) => {
-      if (!pitch.model) return;
+      if (!pitch.model || pitch.marker.hidden) return;
       if (!raycaster.ray.intersectBox(pitch.model.box, point)) return;
       const distance = point.distanceTo(camera.position);
       if (distance >= closest) return;
