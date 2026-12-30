@@ -2,6 +2,7 @@
 
 ## Pending
 - Remove cypress
+- Keep the booking form open while a booking request is being sent
 
 ## 3.3.0
 - Booking message && button dynamic translations
